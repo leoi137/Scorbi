@@ -1,10 +1,31 @@
-"""Body of the scorpion spider v0.5: rounded chassis, battery door, deck, hub tray, fuse shelf, pebble head shell, eyes.
+"""Body of the scorpion spider v0.6: rounded chassis, battery door, deck, hub tray, fuse shelf, pebble head shell, eyes.
 Robot frame, millimetres.
 
 What changed from v0.4 (build-pack/, "Findings"): a ready-made 2S pack in a longer bay, charged outside the robot, so the
 charge board, its shelf and its USB-C hole are gone; the battery door is held by flat-head M3 screws into captive nuts;
 eight more deck screws beside the hips; a new deck layout, with the camera rails, a hub tray of lever connectors and a
 fuse shelf on it; captive nuts for the head-shell screws; and a toggle switch with a battery rating on the back.
+
+What changed from v0.5 (v0.6: no USB hub; the bus adapter takes 5 V into its own USB-C socket and talks to the brain's
+UART by three jumper wires; parts drawn at their real sizes, see vendor.py):
+- bus adapter turned 180 degrees on the same four posts: its USB-C, DC jack and screw terminal face the back, its motor
+  sockets and UART pins the front
+- fuse shelf: a notch over the adapter's front edge, so the motor plug and the three jumper plugs stand up through it;
+  the 5 V converter now lies on the shelf's left half (where the USB hub was), with U+ and U- on top of it
+- hub tray 3 mm higher (HUB_Z), so straight USB-C plugs and their cables pass under it
+- motion sensor moved to the deck's left, long side front to back, out of the path of the brain's USB-C cables
+- the tray's left front pad moved in to (-15.5, 2.5); the switch-wire slot (PASS) moved right, out from under the adapter's
+  USB-C cable; the deck's converter tie slots are gone (the converter is on the shelf)
+
+What changed in v0.8 (the Radxa Camera 8M 219 completely inside the head, no hood; see v08cam/cad_report_v08.md):
+- head shell: the v0.6 outside is kept exactly; only the lens hole grows from 7.5 to 15 across (same centre). The v0.7 hood is gone.
+  Inside, four M2 screw posts (14.8 long, 45 degree gussets) hold the camera with its lens front flush with the outside of the face
+- the middle of the deck moves 7.6 mm toward the back to make room behind the camera: the bus adapter (and its plugs and jumpers),
+  the fuse shelf with the converter, U+/U- and fuse bundle, and the hub tray; their posts on the deck move with them
+- shelf: the notch is 0.5 mm wider on the left; its back-left post moves to (-53.8, 21.5), out of the brain's sound lead; the converter
+  (and U+/U-) moves 4.3 mm right, clear of that post's screw head, and its tie slots follow
+- cables re-routed: the brain's sound lead runs left at y 13 (R 15), the power lead goes straight over to U+/U-, the UART jumpers run
+  back at x 4, and the camera ribbon goes up out of the socket, back over the fuse bundle and down at the right
 """
 import math
 from prim import *
@@ -52,21 +73,71 @@ def pebble(inset, h, ch, fr):
     return b.edges(_loop(h - ch)).fillet(fr)
 
 # deck layout (robot x, y) -------------------------------------------------------------
+# v0.8: the middle of the deck moves straight back (toward the tail) to make room for the camera behind the face. Each group keeps its own
+# shape; only its position (and its posts on the deck) changes. 0.0 everywhere gives the v0.6/v0.7 layout.
+ADAPTER_DY = 7.6                 # bus adapter, its 4 posts, its motor plugs and UART jumpers, and the shelf notch they stand up through
+ADAPTER_DX = 0.0                 # (sideways move of the adapter; not used in v0.8)
+SOUND_RUN_Y = 13.0               # v0.8: the brain's sound lead runs left under the hub tray at y 13 (v0.6: 14), bent R 15 (v0.6: R 16), so it stays
+                                 # 1.0 mm clear of the adapter's DC jack, which has moved back with the adapter
+SHELF_DY = 7.6                   # fuse shelf and its 4 posts, with the converter, U+/U- and the fuse bundle on it
+HUB_DY = 7.6                     # hub tray with its connectors and capacitors, its 2 screw posts and its right pad (the left pad stays where
+                                 # it is: it sits between the brain's two USB-C plugs)
+NOTCH_LEFT = -17.5               # left edge of the shelf notch (v0.6: -17.0): 1.5 mm clear of the camera board's edge (x -16) as the shell comes down
+SHELF_POST_BL = (-53.8, 21.5)    # v0.8: the shelf's back-left post. Moved back with the shelf (to y 17.9) it would stand in the brain's sound lead
+                                 # (which runs left at y 13 under the tray), so it goes 3.3 mm further out and 3.6 mm further forward, clear of the sound
+                                 # lead (1.1), of the hip deck-screw head at (-55.2, 32.4) and of the deck's hip cut-out. None: moves with the shelf
+REG_DX = 4.3                     # v0.8: the converter (and U+/U- on it) moves 4.3 mm to the right, 1.1 mm clear of that post's screw head
+CONV_TIE_X = (-36.0, -22.0)      # x of the converter's two tie-slot pairs (v0.6: -40, -21); -22 keeps the front slot clear of the notch
+JUMP_X = 4.0                     # x where the UART jumper wires run back between the converter and the fuse bundle (v0.6: 2.5)
 RADXA = (0.0, -42.0)             # Radxa Zero 3W, 65 x 30, holes 58 x 23 (M2.5). Long side across, pin rows toward the back, USB sockets toward the front
-ADAPTER = (0.0, 39.5)            # Waveshare Bus Servo Adapter (A), 42 x 33, long side across. Holes 37 x 28 (M2)
-REG_B = (52.0, -6.0)             # Hobbywing UBEC 3A (the 5 V converter): flat on the deck, long side front to back, its front end under the hub tray
-IMU = (0.0, 6.5)                 # Adafruit LSM6DS3TR-C, 25.4 x 17.8, long side across, under the hub tray. Holes 20.3 x 12.7
-PASS = (8.0, -16.0)              # slot that takes the switch's wires (5 and 7) down to the belly
-HUB = (0.0, 6.5)                 # hub tray: middle of its bays
-HUB_Z = Z_LIDBASE + 10.0         # underside of the hub tray: clears the motion sensor and the converter
-HUB_TABS = [(35.6, -12.6), (-35.6, -12.6)]   # the hub tray's two screw tabs, toward the back
-HUB_PADS = [(35.6, 17.0), (-35.6, 17.0)]     # and the two pads it rests on at the front
-SHELF_Y = (22.0, 58.5)           # fuse shelf: back and front edge. It sits over the bus adapter
+ADAPTER = (ADAPTER_DX, 39.5 - ADAPTER_DY)            # Waveshare Bus Servo Adapter (A), 42 x 33, long side across. Holes 37 x 28 (M2). v0.6: turned 180 degrees,
+                                 # motor sockets and UART pins at the front edge (y = 56), USB-C, DC jack and screw terminal at the back edge (y = 23)
+REG_B = (-28.5 + REG_DX, 38.0 - SHELF_DY)            # Hobbywing UBEC 3A (the 5 V converter), v0.6: flat on the fuse shelf's left half, long side across, tied down
+                                 # through the shelf's left pair of tie slots. On the deck (v0.5) its real 51 mm length met a hip screw head
+IMU = (-50.0, -15.0)             # Adafruit LSM6DS3TR-C (4503), 25.3 x 17.8. v0.6: on the deck's left, long side FRONT TO BACK (IMU_ALONG_Y), so the
+IMU_ALONG_Y = True               # brain's USB-C cables can run under the hub tray. Holes 20.32 x 12.7
+PASS = (23.0, -20.0)             # slot that takes the switch's wires (5 and 7) down to the belly. v0.6: moved right, out from under the adapter's USB-C cable
+PASS_HALF = (8.0, 5.0)           # half sizes of that slot (v0.5: 9 x 5)
+HUB = (0.0, 6.5 - HUB_DY)                 # hub tray: middle of its bays
+HUB_Z = Z_LIDBASE + 13.0         # underside of the hub tray. v0.6: 3 mm higher, so USB-C plugs and their cables pass under it
+HUB_TABS = [(35.6, -12.6 - HUB_DY), (-35.6, -12.6 - HUB_DY)]   # the hub tray's two screw tabs, toward the back
+HUB_PADS = [(35.6, 17.0 - HUB_DY), (-15.5, 2.5)]      # and the two pads it rests on. v0.6: the left one moved in from (-35.6, 17), where the brain's
+                                             # USB-C cables now pass; it sits between their two bends, under the wall between the left and middle bays
+SHELF_Y0 = (22.0, 58.5)          # v0.6 shape (the outline is drawn here, then moved back by SHELF_DY)
+SHELF_Y = (22.0 - SHELF_DY, 58.5 - SHELF_DY)           # fuse shelf: back and front edge. It sits over the bus adapter
 SHELF_X = 57.0                   # half width at the back edge; the front corners follow the eye panels
 SHELF_Z = Z_LIDBASE + 20.5       # underside of the fuse shelf
-SHELF_POSTS = [(26.5, 55.0), (-26.5, 55.0), (50.5, 25.5), (-50.5, 25.5)]
-TIE_SLOTS = [(REG_B[0] + sx * 8.8, y) for sx in (1, -1) for y in (-22.0, -11.0)]   # two cable ties round the back half of the converter, behind the hub tray
+SHELF_POSTS = [(26.5 + ADAPTER_DX, 55.0 - SHELF_DY), (-26.5, 55.0 - SHELF_DY), (50.5, 25.5 - SHELF_DY), SHELF_POST_BL or (-50.5, 25.5 - SHELF_DY)]
+SHELF_NOTCH = [(17.2 + ADAPTER_DX, 52.4 - ADAPTER_DY), (8.0 + ADAPTER_DX, 52.4 - ADAPTER_DY), (8.0 + ADAPTER_DX, 48.5 - ADAPTER_DY), (NOTCH_LEFT, 48.5 - ADAPTER_DY)]   # v0.6: notch in the shelf's front edge, open to the front: the two motor
+                                 # sockets (x -15.6 to 7.0) and the three UART pins (x 9.6 to 14.7) stand under it; it steps back only where the fuse bundle is not
+SHELF_TIES = [(x, y - SHELF_DY) for x in CONV_TIE_X for y in (28.0, 48.0)]          # converter: two cable ties across it, front to back (slots long in x)
+SHELF_TIES_X = [(x, y - SHELF_DY) for x, y in ((6.0, 33.0), (6.0, 44.0), (50.0, 33.0), (50.0, 44.0))]              # v0.7 fuse bundle: two ties across it, left to right (slots long in y),
+                                 # just outside its 8..48 footprint. v0.6's fuse slots (x 11 / 46, y 28 / 48) sat 4 mm INSIDE the bundle's footprint
+                                 # (y 24..52), so a tie could not go round it
+SPK_CRADLE = True                # v0.7: a saddle on the deck under the speaker. The head shell's speaker grooves are open at the bottom, so without it
+                                 # the speaker slides out (or drops 6.5 mm onto the deck); now it stands in the saddle and the rails slide down over it
+TIE_SLOTS = []                   # v0.6: the deck no longer carries the converter
 LID_SCREW_Y = (-12.0, 12.0)
+# v0.7 camera: Radxa Camera 8M 219 (32 x 32 board, lens 15.98 in front of it, holes 2.0 on 28 x 28; see radxa_cam.py). It no longer stands in
+# rails on the deck: four M2 x 6 pan-head tapping screws hold its board to four posts on the inside of the head shell's face, and its lens
+# passes through a 15 mm square opening in the face into a short hood. The board sits as far forward as the parts behind it allow:
+# its socket (top edge, camera turned 180 degrees) and its back screw heads stay 1.0 mm in front of the motor plugs and UART jumper plugs (y = 56.0)
+CAM_RAILS = False                # v0.6 deck rails for the Pi Camera 2: removed
+CAM_FACE = 'v08'                 # v0.8 work: which camera face the head shell gets. 'v06': the v0.6 face (7.5 mm lens hole at CAM_Z, nothing inside);
+                                 # 'v07': posts, 15 mm square opening and hood (v0.7); 'v08': see below
+CAM_X = 0.0                      # v0.8: lens centre across (the v0.6 lens hole's centre) ...
+CAM_LENS_Y = BODY_Y              # ... and the lens front: flush with the OUTSIDE of the face (nothing sticks out)
+CAM_YF = CAM_LENS_Y - 15.98      # y of the camera board's FRONT face (= the posts' ends): 53.02. (v0.7: 62.6, with the lens 9.6 mm out in a hood)
+CAM_HOLE_R = 7.5                 # v0.8 lens opening: round, 15 across (lens 14 + 0.5 each side), centred on the v0.6 7.5 mm hole
+CAM_SHIM = 0.0                   # build fallback only (nominal 0): if the real lens stands d mm proud of the face (its front more than 15.98 above the
+                                 # board's front face), put shims d thick between each post end and the board; the camera then sits d further back
+CAM_FLIP = True                  # turned 180 degrees: ribbon socket at the TOP edge (picture turned 180 in software)
+CAM_OPEN = 15.0                  # square opening in the face: 13.2 holder + 0.9 each side, 14 lens + 0.5 each side
+CAM_POST_R = 2.4                 # the four screw posts, at +-14, +-14 round the lens centre (Radxa's 28 x 28 hole square)
+HOOD_W = 18.0                    # lens hood: outside width and height (1.5 mm walls round the opening)
+HOOD_RECESS = 1.0                # the lens front sits this far inside the hood's front edge
+BROW_ANG = 50.0                  # the hood's top slopes back to the face at this angle from horizontal (45 is the print limit; 5 degrees of margin)
+SPK_TAB = True                   # v0.7 check: a tab on the inside of the back wall, 0.3 mm over the speaker's top, so it cannot lift out of its saddle
 NUT25_AF, NUT25_T = 5.0, 2.0     # M2.5 nut for the head-shell screws
 # eight more deck screws, beside the hips (v0.5): two per hip, either side of the turn motor's tail
 HIP_POSTS = [hip_point(sx, sy, -18.0, s * 14.0) for sx, sy in LEGS for s in (1, -1)]
@@ -157,8 +228,9 @@ def deck(inside=True):
     for sx in (18.5, -18.5):                                                       # bus adapter: M2 x 6
         for sy in (14.0, -14.0):
             post(ADAPTER[0] + sx, ADAPTER[1] + sy, 2.4, 3.0, M2_PILOT)
+    hx, hy = (6.35, 10.16) if IMU_ALONG_Y else (10.16, 6.35)                     # motion sensor's hole pattern, half sizes in x and y
     for k, (sx, sy) in enumerate(((1, 1), (-1, -1), (1, -1), (-1, 1))):            # motion sensor: four posts, M2 x 6 into two opposite corners
-        post(IMU[0] + sx * 10.16, IMU[1] + sy * 6.35, 1.8, 2.5, M2_PILOT if k < 2 else None)
+        post(IMU[0] + sx * hx, IMU[1] + sy * hy, 1.8, 2.5, M2_PILOT if k < 2 else None)
     for x, y in HUB_TABS:                                                           # hub tray: two posts (M2.5 x 6) and two pads
         post(x, y, 3.0, HUB_Z - z1, M25_PILOT)
     for x, y in HUB_PADS:
@@ -167,17 +239,21 @@ def deck(inside=True):
         post(x, y, 5.0, SHELF_Z - z1, M25_PILOT, r_top=3.2)
     for x, y in TIE_SLOTS:
         tools.append(box(x - 0.8, x + 0.8, y - 2.0, y + 2.0, z0 - 1, z1 + 1))
-    tools.append(box(PASS[0] - 9, PASS[0] + 9, PASS[1] - 5, PASS[1] + 5, z0 - 1, z1 + 1))
-    # camera rails at the front: the board slides down into their grooves, lens forward
-    yi = BODY_Y - LW                                                              # inner face of the head shell's front wall
-    for s in (1, -1):
-        x0, x1 = sorted((s * 11.3, s * 14.3))
-        adds.append(box(x0, x1, yi - 8.0, yi - 0.6, z1 - 0.1, CAM_Z + 16.0))
-        g0, g1 = sorted((s * 11.2, s * 12.8))
-        tools.append(box(g0, g1, yi - 6.95, yi - 5.45, CAM_Z - 9.5, CAM_Z + 16.1))                                # groove for the 25 mm wide, 1.0 mm thick board: 0.25 each side
-        f0, f1 = sorted((s * 11.3, s * 16.5))                                                                     # stops short of the deck screw heads at x = +-20
-        adds.append(cq.Workplane("XZ").polyline([(f0, z1 - 0.1), (f1, z1 - 0.1), (f0, z1 + 7.0)]).close().extrude(-5.0).translate((0, yi - 6.4, 0)) if s > 0
-                    else cq.Workplane("XZ").polyline([(f1, z1 - 0.1), (f0, z1 - 0.1), (f1, z1 + 7.0)]).close().extrude(-5.0).translate((0, yi - 6.4, 0)))   # gusset on the outside of each rail
+    tools.append(box(PASS[0] - PASS_HALF[0], PASS[0] + PASS_HALF[0], PASS[1] - PASS_HALF[1], PASS[1] + PASS_HALF[1], z0 - 1, z1 + 1))
+    if SPK_CRADLE:                                                                 # v0.7 speaker saddle: the speaker's lower rim sits in it, 0.3 clear
+        ys0 = -BODY_Y + LW + 1.2                                                   # speaker front... back face 1.2 from the back wall, 5.2 thick
+        adds.append(box(-6.0, 6.0, ys0, ys0 + 5.2 + 1.2, z1 - 0.1, SPK_Z - 14.0 + 3.5))
+        tools.append(cyl('y', 0, SPK_Z, 14.3, ys0 - 0.1, ys0 + 5.2 + 0.2))
+    if CAM_RAILS:                                                                  # v0.6 camera rails (Pi Camera 2). v0.7: off, the camera is screwed to the head shell
+        yi = BODY_Y - LW                                                          # inner face of the head shell's front wall
+        for s in (1, -1):
+            x0, x1 = sorted((s * 11.3, s * 14.3))
+            adds.append(box(x0, x1, yi - 8.0, yi - 0.6, z1 - 0.1, CAM_Z + 16.0))
+            g0, g1 = sorted((s * 11.2, s * 12.8))
+            tools.append(box(g0, g1, yi - 6.95, yi - 5.45, CAM_Z - 9.5, CAM_Z + 16.1))                            # groove for the 25 mm wide, 1.0 mm thick board: 0.25 each side
+            f0, f1 = sorted((s * 11.3, s * 16.5))                                                                 # stops short of the deck screw heads at x = +-20
+            adds.append(cq.Workplane("XZ").polyline([(f0, z1 - 0.1), (f1, z1 - 0.1), (f0, z1 + 7.0)]).close().extrude(-5.0).translate((0, yi - 6.4, 0)) if s > 0
+                        else cq.Workplane("XZ").polyline([(f1, z1 - 0.1), (f0, z1 - 0.1), (f1, z1 + 7.0)]).close().extrude(-5.0).translate((0, yi - 6.4, 0)))   # gusset on the outside of each rail
     for s in (1, -1):                                                              # blocks the head shell screws into: an M2.5 nut drops into each from the top
         for y in LID_SCREW_Y:
             xo = s * (BODY_X - LW - 0.3)
@@ -218,30 +294,41 @@ def hub_tray():
     body = cut(p[0], *tools[:1])
     return cut(union(body, *p[1:]), *tools[1:])
 
-def shelf_outline():
-    """Plan of the fuse shelf: back edge across the deck, front corners cut along the eye panels (2 mm inside the head shell)."""
+def shelf_outline(notch=False):
+    """Plan of the fuse shelf: back edge across the deck, front corners cut along the eye panels (2 mm inside the head shell).
+    notch=True adds the v0.6 notch in the front edge (SHELF_NOTCH). v0.8: the outline keeps its v0.6 shape and moves back by SHELF_DY."""
     n, d, _P = panel(1)
     dn = d - LW - 2.0
-    xf = (dn - n[1] * SHELF_Y[1]) / n[0]                                           # front corner, on the panel line
+    y0, y1 = SHELF_Y0
+    xf = (dn - n[1] * y1) / n[0]                                                   # front corner, on the panel line (v0.6 place)
     ys = (dn - n[0] * SHELF_X) / n[1]                                              # where the panel line meets the side
-    return [(-SHELF_X, SHELF_Y[0]), (SHELF_X, SHELF_Y[0]), (SHELF_X, ys), (xf, SHELF_Y[1]), (-xf, SHELF_Y[1]), (-SHELF_X, ys)]
+    nt = [(x, y + SHELF_DY) for x, y in SHELF_NOTCH]                               # notch in the shelf's own (v0.6) coordinates
+    front = [(xf, y1)] + ([(nt[0][0], y1)] + nt + [(nt[-1][0], y1)] if notch else []) + [(-xf, y1)]
+    pts = [(-SHELF_X, y0), (SHELF_X, y0), (SHELF_X, ys)] + front + [(-SHELF_X, ys)]
+    return [(x, y - SHELF_DY) for x, y in pts]
 
 def shelf():
-    """Fuse shelf on four tall posts over the bus adapter: the five chain fuses tied on the right half, the USB hub on the left.
-    Prints flat plate down, rim up."""
+    """Fuse shelf on four tall posts over the bus adapter: the five chain fuses tied on the right half, the 5 V converter
+    (with U+ and U- on it) on the left half. A notch in the front edge lets the adapter's motor plug and its three UART
+    jumper plugs stand up through the shelf. Prints flat plate down, rim up."""
     pts = shelf_outline()
     z0 = SHELF_Z
-    plate = cq.Workplane("XY").polyline(pts).close().extrude(2.0).translate((0, 0, z0))
+    plate = cq.Workplane("XY").polyline(shelf_outline(notch=True)).close().extrude(2.0).translate((0, 0, z0))
     inner = cq.Workplane("XY").polyline(pts).close().offset2D(-1.6).extrude(3.1).translate((0, 0, z0 + 2.0))
     rim = cq.Workplane("XY").polyline(pts).close().extrude(3.0).translate((0, 0, z0 + 2.0)).cut(inner)
+    (xr, yr), (_x, _y), (_x2, _y2), (xl, yb) = SHELF_NOTCH
+    rim = rim.cut(box(xl, xr, yb - 0.1, SHELF_Y[1] + 1, z0 + 1.9, z0 + 5.1))       # the rim opens over the notch...
+    adds = [box(xl - 1.6, xl, yb - 0.01, SHELF_Y[1] - 0.8, z0 + 1.9, z0 + 5.0),        # ...and runs down both sides of it, so each front finger stays stiff
+            box(xr, xr + 1.6, yr - 0.01, SHELF_Y[1] - 0.8, z0 + 1.9, z0 + 5.0)]
     tools = [cyl('z', x, y, M25_CLEAR, z0 - 0.1, z0 + 5.1) for x, y in SHELF_POSTS]
     tools += [cyl('z', x, y, 3.0, z0 + 2.0, z0 + 5.1) for x, y in SHELF_POSTS]    # the rim stops round each screw, so its head seats on the plate
-    for x in (-40.0, -16.0, 10.0, 46.0):                                           # pairs of slots for cable ties
-        for y in (28.0, 48.0):
-            tools.append(box(x - 2.0, x + 2.0, y - 0.8, y + 0.8, z0 - 0.1, z0 + 2.1))
+    for x, y in SHELF_TIES:                                                        # pairs of slots for cable ties
+        tools.append(box(x - 2.0, x + 2.0, y - 0.8, y + 0.8, z0 - 0.1, z0 + 2.1))
+    for x, y in SHELF_TIES_X:                                                      # v0.7: fuse bundle ties, left to right
+        tools.append(box(x - 0.8, x + 0.8, y - 2.0, y + 2.0, z0 - 0.1, z0 + 2.1))
     for x in (-4.0, 4.0):                                                          # gaps in the back rim for the leads
         tools.append(box(x - 3.0, x + 3.0, SHELF_Y[0] - 0.1, SHELF_Y[0] + 1.7, z0 + 2.0, z0 + 5.1))
-    return cut(union(plate, rim), *tools)
+    return cut(union(plate, rim, *adds), *tools)
 
 def lid():
     """Head shell: a pebble with two flat eye panels, the roof that carries the shoulder, and arches over the four hips.
@@ -254,10 +341,43 @@ def lid():
     for sx, sy in LEGS:                                                            # arch over each hip
         tools.append(place(box(C_FACE, 160, -90, 90, Z_LIDBASE - 1, Z_NOTCH), Rz(math.atan2(sy, sx))))
     yf, yb = BODY_Y, -BODY_Y
-    # face: a shallow seat for each eye, and the camera hole (the camera itself stands in rails on the deck)
+    # face: a shallow seat for each eye, and (v0.7) the camera's posts, opening and hood
     for s in (1, -1):
         tools.append(place(cyl('z', 0, 0, 20.7, -0.4, 2.0), panel_frame(s, EYE_Z)))
-    tools.append(cyl('y', 0, CAM_Z, 3.75, yf - LW - 1, yf + 1))
+    yi_f = yf - LW
+    hood = None
+    if CAM_FACE == 'v06':                                                          # v0.6: the Pi Camera 2 stood in rails on the deck; a 7.5 mm hole
+        tools.append(cyl('y', 0, CAM_Z, 3.75, yf - LW - 1, yf + 1))
+    if CAM_FACE == 'v07':
+        # v0.7 camera: four screw posts on the inside of the face, each with a 45 degree gusset on its upper side (the shell prints roof down, so
+        # that side faces the bed); a square opening through the face; the hood is added after the outside trim (below)
+        for sx in (1, -1):
+            for sz in (1, -1):
+                px, pz = sx * 14.0, CAM_Z + sz * 14.0
+                adds.append(cyl('y', px, pz, CAM_POST_R, CAM_YF, yi_f + 0.3))
+                run = yi_f + 0.3 - CAM_YF
+                adds.append(cq.Workplane("YZ").polyline([(CAM_YF, pz), (CAM_YF, pz + CAM_POST_R), (yi_f + 0.3, pz + CAM_POST_R + run), (yi_f + 0.3, pz)]).close()
+                            .extrude(2 * CAM_POST_R).translate((px - CAM_POST_R, 0, 0)))
+                tools.append(cyl('y', px, pz, M2_PILOT, CAM_YF - 0.1, yi_f))                     # M2 x 6 tapping: 1.6 board + 4.4 into the post; stops at the wall
+        hood_front = CAM_YF + 15.98 + HOOD_RECESS
+        ho = HOOD_W / 2; ht = CAM_Z + ho
+        hood = union(box(-ho, ho, yi_f + 0.2, hood_front, CAM_Z - ho, ht),
+                     cq.Workplane("YZ").polyline([(yi_f + 0.2, ht - 0.1), (hood_front, ht - 0.1), (yi_f + 0.2, ht + (hood_front - yi_f - 0.2) * math.tan(math.radians(BROW_ANG)))]).close()
+                     .extrude(2 * ho).translate((-ho, 0, 0)))                                     # brow: the hood's top slopes back to the face at BROW_ANG
+        co = CAM_OPEN / 2
+        tools.append(box(-co, co, yi_f - 0.5, hood_front + 1, CAM_Z - co, CAM_Z + co))           # opening: a 15 mm bridge in print, no support
+    if CAM_FACE == 'v08':
+        # v0.8 camera: the v0.6 face is kept; only its lens hole grows from 7.5 to 15 across (same centre). Inside, four M2 screw posts reach
+        # back from the face to the camera board (14.8 long), each with a 45 degree gusset on its upper side (the shell prints roof down)
+        for sx in (1, -1):
+            for sz in (1, -1):
+                px, pz = CAM_X + sx * 14.0, CAM_Z + sz * 14.0
+                adds.append(cyl('y', px, pz, CAM_POST_R, CAM_YF, yi_f + 0.3))
+                run = yi_f + 0.3 - CAM_YF
+                adds.append(cq.Workplane("YZ").polyline([(CAM_YF, pz), (CAM_YF, pz + CAM_POST_R), (yi_f + 0.3, pz + CAM_POST_R + run), (yi_f + 0.3, pz)]).close()
+                            .extrude(2 * CAM_POST_R).translate((px - CAM_POST_R, 0, 0)))
+                tools.append(cyl('y', px, pz, M2_PILOT, CAM_YF - 0.1, CAM_YF + 6.0))           # M2 x 6 tapping: 1.6 board + 4.4 into the post (pilot 6.0 deep)
+        tools.append(cyl('y', CAM_X, CAM_Z, CAM_HOLE_R, yi_f - 1, yf + 1))
     def ease(x0, x1, ywall, depth, zend, inward):
         """Cut the roof-side end of a rail at 45 degrees so it prints without support (the shell prints roof down)."""
         yin = ywall + inward * (depth + 0.1)
@@ -292,6 +412,10 @@ def lid():
         adds.append(box(x0, x1, yi - 0.6, yi + 9.0, Z_LIDBASE + 8, 112.0))
         g0, g1 = sorted((s * 14.0, s * 16.2))
         tools.append(box(g0, g1, yi + 1.0, yi + 7.6, Z_LIDBASE + 7, 111.0))
+    if SPK_TAB:                                                                    # speaker hold-down: 0.3 above the speaker's top, 45 degree gusset above it
+        zt0 = SPK_Z + 14.0 + 0.3; dep = 7.6
+        adds.append(cq.Workplane("YZ").polyline([(yi - 0.3, zt0), (yi + dep, zt0), (yi + dep, zt0 + 1.5), (yi - 0.3, zt0 + 1.5 + dep + 0.3)]).close()
+                    .extrude(8.0).translate((-4.0, 0, 0)))
     for i in range(-2, 3):
         for j in range(-2, 3):
             if abs(i) + abs(j) <= 3:
@@ -304,7 +428,8 @@ def lid():
         for k in range(4):
             y = -20.0 + k * 7.0
             tools.append(box(BODY_X - LW - 1, BODY_X + 1, y - 1.0, y + 1.0, 96.0, 110.0) if s > 0 else box(-BODY_X - 1, -BODY_X + LW + 1, y - 1.0, y + 1.0, 96.0, 110.0))
-    return cut(union(shell, *adds).intersect(outer), *tools)
+    body = union(shell, *adds).intersect(outer)
+    return cut(union(body, hood) if hood is not None else body, *tools)
 
 SPK_Z = 97.0                     # speaker centre height on the back wall
 MIC = (29.0, -22.0)              # the two groups of five sound holes in the roof (x is +-); the sound card is taped under the left one
