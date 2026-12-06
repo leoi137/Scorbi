@@ -114,6 +114,10 @@ def start_from(runner: OnPolicyRunner, path: str) -> dict:
         old = ((x[:, live] - saved["actor_state_dict"]["obs_normalizer._mean"]) / saved["actor_state_dict"]["obs_normalizer._std"]) @ first.T
         assert torch.allclose(new, old, atol=1e-4), "the saved policy was not carried over as it was"
         remembered = {"inputs": [had, has], "newest_reading_at": [i for i, n in enumerate(newest) if n][:3] + ["..."]}
+    noise = os.environ.get("SCORBI_START_NOISE")  # a saved walk explores little: start with this spread on every action instead of its own
+    saved_noise = float(actor_state["distribution.std_param"].mean())
+    if noise:
+        actor_state["distribution.std_param"] = torch.full_like(actor_state["distribution.std_param"], float(noise))
     actor.load_state_dict(actor_state, strict=True)
     critic = runner.alg._raw_critic
     state, widened = critic.state_dict(), {}
@@ -129,7 +133,8 @@ def start_from(runner: OnPolicyRunner, path: str) -> dict:
         else:
             raise ValueError(f"{key}: saved {tuple(old.shape)} does not fit {tuple(new.shape)}")
     critic.load_state_dict(state, strict=True)
-    return {"file": os.path.abspath(path), "sha256": sha256(path), "saved_iteration": saved.get("iter"), "critic_inputs_widened": widened, "policy_inputs_widened": remembered}
+    return {"file": os.path.abspath(path), "sha256": sha256(path), "saved_iteration": saved.get("iter"), "critic_inputs_widened": widened, "policy_inputs_widened": remembered,
+            "action_noise": {"saved": saved_noise, "set_to": float(noise) if noise else None}}
 
 
 def write_manifest(runner: OnPolicyRunner, out: str, started_from: dict | None = None) -> None:

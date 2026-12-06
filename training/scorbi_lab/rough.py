@@ -33,7 +33,7 @@ from isaaclab.utils.noise import UniformNoiseCfg as Unoise
 
 from .env_cfg import ObservationsCfg, TerminationsCfg
 from .ladder import Ladder2SpeedRewardsCfg
-from .ground import foot_forces, foot_grip, ground_scan, height_above_ground, terrain_levels
+from .ground import foot_forces, foot_grip, ground, ground_scan, height_above_ground, terrain_levels
 from .production import RemoteEnvCfg
 from .terrain import house_terrain
 
@@ -131,6 +131,42 @@ class RoughStumbleEnvCfg(RoughEnvCfg):
     """Task ``Scorbi-Velocity-Rough-Stumble``: a cost on feet hitting things side-on."""
 
     rewards: RoughStumbleRewardsCfg = RoughStumbleRewardsCfg()
+
+
+def foot_low(env, asset_cfg: SceneEntityCfg, lift: float = 0.025, ahead: float = 0.02, speed_ref: float = 0.2, at_rest: float = 0.0125) -> torch.Tensor:
+    """A foot that moves along the ground without being lifted over it: `ladder.foot_drag` on ground that is not flat.
+
+    For each foot: (how far it is from `lift` over the ground, as a share of `lift`)^2 x (its speed along
+    the ground / 0.2 m/s). The ground is the higher of the ground under the foot and the ground `ahead`
+    of it the way it is moving, so a foot nearing a threshold is asked to be over the threshold. A foot
+    that stands still costs nothing. The walk of every run so far stops at ridges and steps taller
+    than about 15 mm (research 0038 to 0040): nothing asked its feet to go higher than a flat floor needs.
+    """
+    data = env.scene[asset_cfg.name].data
+    pos = torch.nan_to_num(data.body_link_pos_w.torch[:, asset_cfg.body_ids], nan=0.0)
+    vel = torch.nan_to_num(data.body_link_lin_vel_w.torch[:, asset_cfg.body_ids, :2], nan=0.0)
+    speed = vel.norm(dim=-1)
+    g = ground(env)
+    if g is None:
+        floor = env.scene.env_origins[:, 2:3]
+    else:
+        floor = torch.maximum(g.height(pos[..., :2]), g.height(pos[..., :2] + ahead * vel / speed.clamp(min=1e-3)[..., None]))
+    short = torch.clamp((at_rest + lift - (pos[..., 2] - floor)) / lift, min=0.0, max=1.5)
+    return torch.sum(torch.square(short) * speed / speed_ref, dim=1)
+
+
+@configclass
+class RoughLiftRewardsCfg(Ladder2SpeedRewardsCfg):
+    # Priced on remote_a's own walk on this ground (research 0040): at -0.3, the weight of the flat ladder's foot_drag, it cost
+    # 1.6 times what following the command pays, and that term parked the robot once (research 0010). At -0.05 it costs a quarter.
+    foot_low = RewTerm(func=foot_low, weight=-0.05, params={"asset_cfg": SceneEntityCfg("robot", body_names=".*_foot")})
+
+
+@configclass
+class RoughLiftEnvCfg(RoughEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Lift``: a cost on feet that move low over the ground."""
+
+    rewards: RoughLiftRewardsCfg = RoughLiftRewardsCfg()
 
 
 def _one_step_old(env, key: str, now: torch.Tensor) -> torch.Tensor:
