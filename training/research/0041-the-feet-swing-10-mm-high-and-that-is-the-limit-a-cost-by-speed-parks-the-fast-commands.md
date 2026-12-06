@@ -86,3 +86,27 @@ foot has no speed). Two weights, one run each, 1,500 updates from `remote_a`, se
 | `rough_under2_a`: 99th percentile of foot height on flat tiles 25 mm or more. | 50% |
 | `rough_under2_a` parks at least one flat-floor command. | 50% |
 | `rough_under2_a`: share on steps up 0.45 or more (the plain seeds: 0.34 and 0.32). | 30% |
+
+## Added at 21:20 UTC: a first look at `rough_long_a` at 4,000 updates, while it trains
+
+One small test beside the training run (1,024 robots, 20 s, the house ground, Newton's contacts; `run_rec.sh`). Its
+own tests at 4,096 robots follow when it ends. `rough_start_a` at 1,500 updates gave the same numbers with 1,024
+robots as with 4,096 (0038).
+
+| | `rough_start_a`, 1,500 updates | `rough_long_a`, 4,000 updates |
+|---|---|---|
+| All levels, m/s; flat tiles | 0.132; 0.173 | 0.143; 0.178 |
+| Share, all levels | 0.76 | **0.81** |
+| Share, ridges | 0.57 | **0.67** |
+| Share, steps up | 0.34 | 0.39 |
+| Ridges at levels 4, 5, 6 (14, 16, 18 mm), m/s | 0.095, 0.090, 0.050 | 0.151, 0.135, 0.091 |
+| Steps up at level 3 (17 mm), m/s | 0.048 | 0.068 |
+| Falls per robot-minute | 0.36 | 0.59 |
+| Foot height on flat tiles: 90th percentile, 99th | 10.2 mm, 17.0 mm | 9.7 mm, 22.4 mm |
+| Foot height in front of steps up: 99th percentile | 14.7 mm | 22.3 mm |
+
+What I wrote above, that training on this ground does not raise the swing, holds for 1,500 updates and not for 4,000:
+the top of the swing is 5 mm higher and it crosses 16 mm ridges at three quarters of its flat speed. It also falls
+more. My 0040 prediction that the share stays within 0.03 of 0.76 looks wrong; the run's own tests decide it.
+The plain task learns this slowly by itself, so the `foot_under` probes are now a question of speed (does a cost get
+there in 1,500 updates) and not of whether it can be learned.
