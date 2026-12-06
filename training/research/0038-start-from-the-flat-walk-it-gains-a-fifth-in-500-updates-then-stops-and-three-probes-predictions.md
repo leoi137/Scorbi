@@ -113,3 +113,29 @@ All start from `remote_a` at 5,800 updates, seed 1, 1,500 updates, and get the s
 Not in this queue, and why: the foot-lift part of the natural-gait probe. A cost on feet moving low parked the
 robot on three legs in research 0010, so that term is designed against parking before it runs. The motor whose
 torque falls with speed needs the motor comparison's actuator ported and the oracle run on it first.
+
+## Added at 13:46 UTC, before either run below had started: two more predictions
+
+**`rough_start_a` on the flat floor with Newton's contacts** (batch `newton_flat`, first in the next queue). It
+separates "trained on other contacts" from the other two causes of the worse flat floor.
+
+| Prediction | How sure |
+|---|---|
+| It still fails the standing tests (fewer than 16 of 64): the crouch is the walk's own, not the contacts'. | 65% |
+| It passes more of the 736 than the 647 it passes with MuJoCo-Warp's contacts. | 55% |
+
+**`rough_start_b`: the same task and start as `rough_start_a`, seed 2.** No change at all. It says how far two
+seeds differ, which every probe above is read against. It runs after the three probes.
+
+| Prediction | How sure |
+|---|---|
+| House ground, all levels: within 0.010 m/s of `rough_start_a`'s 0.132. | 70% |
+| Flat floor: between 600 and 700 of 736, and it also fails standing. | 60% |
+| Falls among the small things at 1,500 updates: within a third of 1.69 per robot-minute (1.13 to 2.25). | 55% |
+
+## Terrain walks can be drawn
+
+`check_terrain.py --record_dir` keeps one robot per tile, with the ground, and `render.py` draws the ground under
+it. `rough_start_a` at 1,500 updates, 1,024 robots: 0.132 m/s and 0.35 falls per robot-minute, the same as its
+4,096-robot test (0.132, 0.36). 199 of 200 tiles got a robot; 13 of the 199 kept robots fell. Every run from
+commit 053926b keeps these walks at each house test (`scorbi/terrain/walks_<update>/`).
