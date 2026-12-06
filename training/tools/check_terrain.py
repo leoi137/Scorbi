@@ -21,6 +21,10 @@ copy of the ground's heights (scorbi_lab/ground.py): a foot's centre is never le
 above the ground straight under it, unless the copy is in the wrong place.
 
 Writes one JSON object and prints it after the word RESULT. It reports; the pass lines are in the note.
+
+--record_dir FOLDER also keeps the poses of a few robots per tile (--record_per_tile), up to each one's
+first fall, and the ground's heights, so render.py can draw them: FOLDER/episodes.json, poses.npz
+(world coordinates) and ground.npz.
 """
 import argparse
 import contextlib
@@ -44,7 +48,7 @@ from isaaclab_tasks.utils import resolve_task_config, setup_preset_cli  # noqa: 
 
 import scorbi_lab  # noqa: E402,F401
 from scorbi_lab.ground import ground  # noqa: E402
-from scorbi_lab.robot import FEET, MODEL, STAND_HEIGHT  # noqa: E402
+from scorbi_lab.robot import FEET, JOINTS, MODEL, STAND_HEIGHT  # noqa: E402
 from scorbi_lab.terrain import KINDS, check_terrain  # noqa: E402
 
 FORWARD = 0.18  # m/s, 0.4 mph: the terrain battery's command
@@ -69,6 +73,8 @@ parser.add_argument("--iteration", default="last")
 parser.add_argument("--seconds", type=float, default=20.0)
 parser.add_argument("--num_envs", type=int, default=1024)
 parser.add_argument("--out", required=True)
+parser.add_argument("--record_dir", default=None, help="keep poses and the ground here for render.py; needs ground with pieces and levels")
+parser.add_argument("--record_per_tile", type=int, default=1, help="robots kept per tile: the first ones that start on it")
 add_launcher_args(parser)
 parser.set_defaults(device=None, visualizer=["newton_gl"])
 args, hydra_args = setup_preset_cli(parser, sys.argv[1:])
@@ -203,10 +209,28 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     fastest_up = torch.zeros(N, device=device)
     speed_sum, height_sum, ground_height_sum, counted = torch.zeros(N, device=device), torch.zeros(N, device=device), torch.zeros(N, device=device), 0
     gaps = []
+    rec = None
     with torch.inference_mode():
         obs = env.get_observations()
         command()
         obs = env.get_observations()
+        if args.record_dir:
+            assert tiles is not None and g is not None, "--record_dir needs ground with pieces and levels (--kind house or task)"
+            start_tile, on = tile_of(torch.nan_to_num(d.root_link_pos_w.torch, nan=0.0))
+            start_tile = torch.where(on, start_tile, torch.full_like(start_tile, -1)).cpu().numpy()
+            chosen = [int(i) for tile in range(rows * cols) for i in np.flatnonzero(start_tile == tile)[: args.record_per_tile]]
+            rec = torch.tensor(chosen, dtype=torch.long, device=device)
+            joint_order = [list(robot.joint_names).index(j) for j in JOINTS]
+            rec_pos, rec_quat, rec_joint = (torch.full((STEPS + 1, len(chosen), n), float("nan"), device=device) for n in (3, 4, len(JOINTS)))
+            rec_alive = torch.ones(len(chosen), dtype=torch.bool, device=device)
+            rec_speed = torch.zeros(len(chosen), device=device)
+
+            def record(t: int) -> None:
+                rec_pos[t, rec_alive] = d.root_link_pos_w.torch[rec][rec_alive]
+                rec_quat[t, rec_alive] = d.root_link_quat_w.torch[rec][rec_alive]
+                rec_joint[t, rec_alive] = d.joint_pos.torch[rec][:, joint_order][rec_alive]
+
+            record(0)
         for t in range(1, STEPS + 1):
             if t == WARM_UP + 1:
                 t0 = time.time()
@@ -236,6 +260,10 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                 tiles["falls"].index_add_(0, where, (fell & on).float())
                 tiles["steps"].index_add_(0, where, (~fell & on).float())
                 tiles["speed"].index_add_(0, where, forward * (~fell & on))
+            if rec is not None:  # up to the first fall: the pose after it is the reset's
+                rec_alive &= ~fell[rec] & ~bad[rec]
+                rec_speed += forward[rec] * rec_alive
+                record(t)
             if t > WARM_UP:
                 speed_sum += forward
                 height_sum += height
@@ -285,5 +313,21 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
         out["by_level"] = [{"level": r, "falls_per_robot_minute": per_minute(grid["falls"][r], grid["steps"][r]), "forward_m_s": speed(grid["speed"][r], grid["steps"][r])} for r in range(rows)]
         out["falls_per_robot_minute_piece_by_level"] = {p: [per_minute(grid["falls"][r, m], grid["steps"][r, m]) for r in range(rows)] for p, m in col_mask.items()}
         out["forward_m_s_piece_by_level"] = {p: [speed(grid["speed"][r, m], grid["steps"][r, m]) for r in range(rows)] for p, m in col_mask.items()}
+    if rec is not None:
+        os.makedirs(args.record_dir, exist_ok=True)
+        pos = rec_pos.cpu().numpy()
+        length = np.isfinite(pos[:, :, 0]).sum(axis=0) - 1  # the last step with a pose
+        identity = d.default_root_pose.torch[0, 3:7].tolist()
+        np.savez_compressed(os.path.join(args.record_dir, "poses.npz"), root_pos=pos, root_quat=rec_quat.cpu().numpy(), joint_pos=rec_joint.cpu().numpy(), length=length)
+        np.savez_compressed(os.path.join(args.record_dir, "ground.npz"), heights=g.heights.cpu().numpy().astype(np.float32), x0=g.x0, y0=g.y0, cell=g.cell)
+        meta = {"rate_hz": 50, "steps": STEPS, "joints": JOINTS, "quat_order": "xyzw" if abs(identity[3]) > 0.5 else "wxyz", "frame": "world",
+                "channels": {"root_pos": "metres, world coordinates, as the ground's", "joint_pos": "radians, in the order of `joints`", "length": "the last step with a pose: the step before the first fall, or `steps`"},
+                "ground": {"file": "ground.npz", "heights": "metres, heights[i, j] at x = x0 + i * cell, y = y0 + j * cell; scorbi_lab/ground.py's copy of the ground"},
+                "task": TASK, "kind": args.kind, "contacts": out["contacts"], "run": out.get("run"), "iteration": out.get("iteration"), "forward_told_m_s": float(commands[0, 0])}
+        episodes = [{"episode": k, "robot": i, "piece": piece_of_col[start_tile[i] % cols], "level": int(start_tile[i] // cols), "fell": bool(length[k] < STEPS),
+                     "seconds": round(float(length[k]) * 0.02, 2), "forward_m_s": round(float(rec_speed[k]) / max(int(length[k]), 1), 3),
+                     "moved_m": round(float(np.linalg.norm(pos[length[k], k, :2] - pos[0, k, :2])), 3)} for k, i in enumerate(chosen)]
+        json.dump({"meta": meta, "episodes": episodes}, open(os.path.join(args.record_dir, "episodes.json"), "w"), separators=(",", ":"))
+        out["recorded"] = {"folder": os.path.basename(os.path.abspath(args.record_dir)), "robots": len(chosen), "fell": int(sum(e["fell"] for e in episodes))}
     json.dump(out, open(args.out, "w"), indent=1)
     print("RESULT", json.dumps(out))

@@ -3,6 +3,9 @@
 
     MUJOCO_GL=egl python training/tools/render.py <eval folder> --episode 3 --camera pet --out clip.mp4
 
+A folder that also holds ground.npz (check_terrain.py --record_dir) is a walk on ground that is not flat:
+its poses are in world coordinates and the ground within --ground_margin of the walk is drawn under them.
+
 Needs mujoco, numpy and ffmpeg. Works on a machine with no GPU.
 """
 import argparse
@@ -25,7 +28,32 @@ LOOKS = {
 }
 
 
-def studio(ball: dict | None = None, look: str = "cream") -> mujoco.MjModel:
+def recorded_ground(folder: pathlib.Path, path_xy: np.ndarray, margin: float) -> dict | None:
+    """The recorded ground within `margin` of the walk, as MuJoCo takes a height field; None for a flat floor.
+
+    Everything is moved so the walk starts at x = y = 0 (`shift`): the shadow is only drawn near the world's origin.
+    """
+    if not (folder / "ground.npz").exists():
+        return None
+    g = np.load(folder / "ground.npz")
+    h, start, cell = g["heights"], (float(g["x0"]), float(g["y0"])), float(g["cell"])  # h[i, j] at x0 + i * cell, y0 + j * cell
+    lo = [max(int((path_xy[:, k].min() - margin - start[k]) / cell), 0) for k in (0, 1)]
+    hi = [min(int((path_xy[:, k].max() + margin - start[k]) / cell) + 1, h.shape[k] - 1) for k in (0, 1)]
+    part = h[lo[0] : hi[0] + 1, lo[1] : hi[1] + 1]
+    low, rise = float(part.min()), max(float(part.max() - part.min()), 1e-3)
+
+    shift = path_xy[0].copy()
+
+    def at(x: float, y: float) -> float:
+        i, j = (min(max(int(round((v + shift[k] - start[k]) / cell)), 0), h.shape[k] - 1) for k, v in ((0, x), (1, y)))
+        return float(h[i, j])
+
+    return {"heights": ((part - low) / rise).T.astype(np.float32),  # MuJoCo's rows run along y, from 0 to 1
+            "half": [(hi[k] - lo[k]) * cell / 2 for k in (0, 1)], "rise": rise,
+            "pos": [start[0] + (lo[0] + hi[0]) / 2 * cell - shift[0], start[1] + (lo[1] + hi[1]) / 2 * cell - shift[1], low], "at": at, "shift": shift}
+
+
+def studio(ball: dict | None = None, look: str = "cream", ground: dict | None = None) -> mujoco.MjModel:
     """The robot on a floor with a faint grid, soft shadows and no horizon, in one of the LOOKS."""
     colours = LOOKS[look]
     spec = mujoco.MjSpec.from_file(str(ROOT / "scorpion" / "scene.xml"))
@@ -43,6 +71,11 @@ def studio(ball: dict | None = None, look: str = "cream") -> mujoco.MjModel:
     floor_material.texuniform = True
     floor = spec.geom("floor")
     floor.size = (0, 0, 0.05)  # no edge
+    if ground is not None:  # the recorded ground instead of the plane, in the same colours
+        spec.delete(floor)
+        rows, cols = ground["heights"].shape
+        spec.add_hfield(name="ground", nrow=rows, ncol=cols, size=[*ground["half"], ground["rise"], 0.05], userdata=ground["heights"].ravel())
+        spec.worldbody.add_geom(name="ground", type=mujoco.mjtGeom.mjGEOM_HFIELD, hfieldname="ground", pos=ground["pos"], material="grid", contype=0, conaffinity=0)
     spec.add_texture(name="sky", type=mujoco.mjtTexture.mjTEXTURE_SKYBOX, builtin=mujoco.mjtBuiltin.mjBUILTIN_FLAT, rgb1=colours["sky"], rgb2=colours["sky"], width=64, height=384)
     for light in list(spec.lights):
         spec.delete(light)
@@ -55,6 +88,8 @@ def studio(ball: dict | None = None, look: str = "cream") -> mujoco.MjModel:
         body = spec.worldbody.add_body(name="ball", mocap=True, pos=(0, 0, -1))
         body.add_geom(type=mujoco.mjtGeom.mjGEOM_SPHERE, size=(ball["radius_m"], 0, 0), rgba=(*ball["colour_rgb"], 1.0), contype=0, conaffinity=0)
     m = spec.compile()
+    if ground is not None:
+        m.hfield_data[:] = ground["heights"].ravel()
     m.vis.headlight.ambient[:] = 0.50
     m.vis.headlight.diffuse[:] = 0.0  # a light on the camera would make the floor's colour depend on the camera
     m.vis.headlight.specular[:] = 0.0
@@ -89,6 +124,7 @@ parser.add_argument("--start", type=float, default=0.0)
 parser.add_argument("--end", type=float, default=None)
 parser.add_argument("--hold", type=float, default=0.0, help="for a camera that stays put: frame a path at least this long [m], so two clips can share one framing")
 parser.add_argument("--look", choices=sorted(LOOKS), default="cream", help="the world's colours; the robot keeps its own")
+parser.add_argument("--ground_margin", type=float, default=4.0, help="how far around the walk recorded ground is drawn [m]; the fog hides it from 5 m")
 parser.add_argument("--still", type=float, default=None, help="write one PNG of this moment (seconds) instead of a video")
 args = parser.parse_args()
 
@@ -106,7 +142,18 @@ if meta["quat_order"] == "xyzw":
 
 width, height = (int(v) for v in args.size.split("x"))
 ball_pos = poses["ball_pos"][: length + 1, i][good] if "ball_pos" in poses else None
-m = studio(meta.get("ball") if ball_pos is not None else None, args.look)
+terrain = recorded_ground(folder, pos[:, :2], args.ground_margin)
+if terrain:
+    pos = pos.copy()
+    pos[:, :2] -= terrain["shift"]
+m = studio(meta.get("ball") if ball_pos is not None else None, args.look, terrain)
+
+
+def aim(x: float, y: float) -> list[float]:
+    """Where the camera looks for a robot at x, y: 60 mm over the ground under it."""
+    return [x, y, (terrain["at"](x, y) if terrain else 0.0) + 0.06]
+
+
 m.vis.global_.offwidth, m.vis.global_.offheight = width, height
 names = [m.joint(j).name for j in range(1, m.njnt)]
 assert names == meta["joints"], "the recording's joint order is not the model's"
@@ -120,16 +167,19 @@ cam.distance, cam.azimuth, cam.elevation = distance, azimuth, elevation
 
 first = int(args.start * rate)
 last = min(int((args.end if args.end is not None else len(pos) / rate) * rate), len(pos) - 1)
-look = np.array([pos[first, 0], pos[first, 1], 0.06])  # the camera starts on the robot, wherever the clip starts
+if terrain:  # on recorded ground a robot starts facing any way: turn the camera with it, so "pet" is always the same side
+    w, x, y, z = quat[first]
+    cam.azimuth += math.degrees(math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)))
+look = np.array(aim(pos[first, 0], pos[first, 1]))  # the camera starts on the robot, wherever the clip starts
 cam.lookat[:] = look
 if not follows:
     # A camera that stays put must hold the whole clip: aim at the middle of the robot's path and
     # stand back until every point of the path, plus the robot's own width, is inside the frame.
-    path = np.column_stack([pos[first : last + 1, :2], np.full(last + 1 - first, 0.06)])
+    path = np.array([aim(x, y) for x, y in pos[first : last + 1, :2]])
     travelled = float(np.linalg.norm(path[-1, :2] - path[0, :2]))
     if travelled > 1e-3 and travelled < args.hold:  # stretch the framed path along the walk to the asked length, from the same start
-        path = np.vstack([path, np.append(path[0, :2] + (path[-1, :2] - path[0, :2]) * args.hold / travelled, 0.06)])
-    look[:2] = (path[:, :2].min(axis=0) + path[:, :2].max(axis=0)) / 2
+        path = np.vstack([path, np.append(path[0, :2] + (path[-1, :2] - path[0, :2]) * args.hold / travelled, path[-1, 2])])
+    look[:] = (path.min(axis=0) + path.max(axis=0)) / 2
     cam.lookat[:] = look
     az, el = math.radians(cam.azimuth), math.radians(cam.elevation)
     forward = np.array([math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el)])
@@ -147,7 +197,7 @@ if args.still is not None:
     if ball_pos is not None:
         d.mocap_pos[0] = ball_pos[t]
     mujoco.mj_forward(m, d)
-    cam.lookat[:] = [pos[t, 0], pos[t, 1], 0.06]
+    cam.lookat[:] = aim(pos[t, 0], pos[t, 1])
     renderer.update_scene(d, cam)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}", "-i", "-", "-frames:v", "1", args.out],
                    input=renderer.render().tobytes(), check=True)
@@ -164,7 +214,7 @@ for t in frames:
         d.mocap_pos[0] = ball_pos[t]
     mujoco.mj_forward(m, d)
     if follows:  # a slight lag, so the robot moves in the frame
-        look += 0.15 * (np.array([pos[t, 0], pos[t, 1], 0.06]) - look)
+        look += 0.15 * (np.array(aim(pos[t, 0], pos[t, 1])) - look)
         cam.lookat[:] = look
     renderer.update_scene(d, cam)
     ffmpeg.stdin.write(renderer.render().tobytes())
