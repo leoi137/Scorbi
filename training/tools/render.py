@@ -16,33 +16,41 @@ import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CREAM = (1.0, 0.957, 0.878)  # #FFF4E0, the floor and sky of the sim world (Account 1 strategy, part 4)
+# The world's look: floor, grid line, sky, and how much the floor glows by itself. The robot's colours are the model's.
+# "isaaclab" is the look of NVIDIA's Isaac Lab pictures the owner picked (6 December 2026): pale grey stone slabs
+# with thin seams, a pale sky and a clear sun shadow. The values are matched by eye to those pictures.
+LOOKS = {
+    "cream": {"floor": CREAM, "line": (0.86, 0.80, 0.70), "sky": CREAM, "emission": 0.155, "key": 0.30, "fill": 0.14},
+    "isaaclab": {"floor": (0.66, 0.67, 0.69), "line": (0.47, 0.48, 0.51), "sky": (0.85, 0.85, 0.86), "emission": 0.0, "key": 0.62, "fill": 0.12},
+}
 
 
-def studio(ball: dict | None = None) -> mujoco.MjModel:
-    """The robot in the content look: a cream floor with a faint grid, soft shadows, no horizon."""
+def studio(ball: dict | None = None, look: str = "cream") -> mujoco.MjModel:
+    """The robot on a floor with a faint grid, soft shadows and no horizon, in one of the LOOKS."""
+    colours = LOOKS[look]
     spec = mujoco.MjSpec.from_file(str(ROOT / "scorpion" / "scene.xml"))
     grid = spec.texture("grid")
-    grid.rgb1 = grid.rgb2 = CREAM
+    grid.rgb1 = grid.rgb2 = colours["floor"]
     grid.mark = mujoco.mjtMark.mjMARK_EDGE
-    grid.markrgb = (0.86, 0.80, 0.70)
+    grid.markrgb = colours["line"]
     grid.width = grid.height = 512
     floor_material = spec.material("grid")
     floor_material.reflectance = 0.0
     floor_material.specular = 0.0
     floor_material.shininess = 0.0
-    floor_material.emission = 0.155  # with the fill light this keeps lit floor at full cream; a shadow is the same cream, a little darker
+    floor_material.emission = colours["emission"]  # cream: with the fill light this keeps lit floor at full cream; a shadow is the same cream, a little darker
     floor_material.texrepeat = (10, 10)  # per metre: a line every 10 cm
     floor_material.texuniform = True
     floor = spec.geom("floor")
     floor.size = (0, 0, 0.05)  # no edge
-    spec.add_texture(name="sky", type=mujoco.mjtTexture.mjTEXTURE_SKYBOX, builtin=mujoco.mjtBuiltin.mjBUILTIN_FLAT, rgb1=CREAM, rgb2=CREAM, width=64, height=384)
+    spec.add_texture(name="sky", type=mujoco.mjtTexture.mjTEXTURE_SKYBOX, builtin=mujoco.mjtBuiltin.mjBUILTIN_FLAT, rgb1=colours["sky"], rgb2=colours["sky"], width=64, height=384)
     for light in list(spec.lights):
         spec.delete(light)
     # one soft key light from above and to the side for the shadow, and a strong fill so nothing goes dark
     spec.worldbody.add_light(pos=(0.4, -0.5, 2.0), dir=(-0.18, 0.22, -1.0), type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL, castshadow=True,
-                             diffuse=(0.30, 0.30, 0.30), specular=(0.12, 0.12, 0.12), ambient=(0, 0, 0))
+                             diffuse=(colours["key"],) * 3, specular=(0.12, 0.12, 0.12), ambient=(0, 0, 0))
     spec.worldbody.add_light(pos=(-1.0, 1.0, 0.6), dir=(0.64, -0.64, -0.42), type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL, castshadow=False,
-                             diffuse=(0.14, 0.14, 0.14), specular=(0, 0, 0), ambient=(0, 0, 0))
+                             diffuse=(colours["fill"],) * 3, specular=(0, 0, 0), ambient=(0, 0, 0))
     if ball:  # the coral ball of skill 5, moved by hand to where the recording says it was
         body = spec.worldbody.add_body(name="ball", mocap=True, pos=(0, 0, -1))
         body.add_geom(type=mujoco.mjtGeom.mjGEOM_SPHERE, size=(ball["radius_m"], 0, 0), rgba=(*ball["colour_rgb"], 1.0), contype=0, conaffinity=0)
@@ -55,7 +63,7 @@ def studio(ball: dict | None = None) -> mujoco.MjModel:
     # camera's target is speckled with dots.
     m.vis.map.shadowclip = 3.0
     m.vis.quality.offsamples = 8
-    m.vis.rgba.fog[:] = (*CREAM, 1.0)
+    m.vis.rgba.fog[:] = (*colours["sky"], 1.0)
     m.vis.map.fogstart, m.vis.map.fogend = 1.5, 5.0
     m.stat.extent = 1.0
     return m
@@ -80,6 +88,7 @@ parser.add_argument("--fps", type=int, default=30)
 parser.add_argument("--start", type=float, default=0.0)
 parser.add_argument("--end", type=float, default=None)
 parser.add_argument("--hold", type=float, default=0.0, help="for a camera that stays put: frame a path at least this long [m], so two clips can share one framing")
+parser.add_argument("--look", choices=sorted(LOOKS), default="cream", help="the world's colours; the robot keeps its own")
 parser.add_argument("--still", type=float, default=None, help="write one PNG of this moment (seconds) instead of a video")
 args = parser.parse_args()
 
@@ -97,7 +106,7 @@ if meta["quat_order"] == "xyzw":
 
 width, height = (int(v) for v in args.size.split("x"))
 ball_pos = poses["ball_pos"][: length + 1, i][good] if "ball_pos" in poses else None
-m = studio(meta.get("ball") if ball_pos is not None else None)
+m = studio(meta.get("ball") if ball_pos is not None else None, args.look)
 m.vis.global_.offwidth, m.vis.global_.offheight = width, height
 names = [m.joint(j).name for j in range(1, m.njnt)]
 assert names == meta["joints"], "the recording's joint order is not the model's"
