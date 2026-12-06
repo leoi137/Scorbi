@@ -7,7 +7,7 @@
   <material name="eye"><color rgba="0.06 0.07 0.08 1"/></material>
   <material name="motor"><color rgba="0.16 0.17 0.19 1"/></material>
   <link name="base">
-    <inertial><origin xyz="0.003126 -0.000025 0.016796" rpy="0 0 0"/><mass value="0.72396"/><inertia ixx="0.001615070" ixy="0.000065108" ixz="-0.000098396" iyy="0.001795702" iyz="-0.000008134" izz="0.002042053"/></inertial>
+    <inertial><origin xyz="0.001504 0.00026 0.01793" rpy="0 0 0"/><mass value="0.72396"/><inertia ixx="0.001615547" ixy="0.000054328" ixz="-0.000068567" iyy="0.001802680" iyz="0.000012547" izz="0.001978441"/></inertial>
     <visual><origin xyz="0 0 -0.063" rpy="0 0 -1.570796"/><geometry><mesh filename="meshes/tub.stl"/></geometry><material name="coral"/></visual>
     <visual><origin xyz="0 0 -0.063" rpy="0 0 -1.570796"/><geometry><mesh filename="meshes/battery_door.stl"/></geometry><material name="coral"/></visual>
     <visual><origin xyz="0 0 -0.063" rpy="0 0 -1.570796"/><geometry><mesh filename="meshes/deck.stl"/></geometry><material name="coral"/></visual>
@@ -37,19 +37,19 @@
     <collision><origin xyz="0.03 0 0" rpy="0 1.570796 0"/><geometry><cylinder radius="0.0125" length="0.069"/></geometry></collision>
   </link>
   <link name="fl_shin">
-    <inertial><origin xyz="0.03394 -0.000005 0.005438" rpy="0 0 0"/><mass value="0.02893"/><inertia ixx="0.000004727" ixy="0.000000004" ixz="0.000002309" iyy="0.000030129" iyz="-0.000000000" izz="0.000032157"/></inertial>
+    <inertial><origin xyz="0.033946 -0.000004 0.005436" rpy="0 0 0"/><mass value="0.02893"/><inertia ixx="0.000004728" ixy="0.000000003" ixz="0.000002311" iyy="0.000030134" iyz="-0.000000000" izz="0.000032161"/></inertial>
     <visual><origin xyz="0 0 0" rpy="0 0 0"/><geometry><mesh filename="meshes/shin.stl"/></geometry><material name="cream"/></visual>
     <collision><origin xyz="0.04 0 0" rpy="0 1.570796 0"/><geometry><cylinder radius="0.011" length="0.082"/></geometry></collision>
   </link>
   <link name="fl_foot">
-    <inertial><origin xyz="0.001598 0.000001 0" rpy="0 0 0"/><mass value="0.00570"/><inertia ixx="0.000000491" ixy="-0.000000000" ixz="0.000000000" iyy="0.000000394" iyz="0.000000000" izz="0.000000394"/></inertial>
+    <inertial><origin xyz="0.001598 0.000001 0" rpy="0 0 0"/><mass value="0.00570"/><inertia ixx="0.000000491" ixy="-0.000000000" ixz="-0.000000000" iyy="0.000000394" iyz="-0.000000000" izz="0.000000394"/></inertial>
     <visual><origin xyz="0 0 0" rpy="0 0 0"/><geometry><mesh filename="meshes/foot.stl"/></geometry><material name="mint"/></visual>
     <collision><origin xyz="0 0 0" rpy="0 0 0"/><geometry><sphere radius="0.0135"/></geometry></collision>
   </link>
   <link name="fr_hip">
     <inertial><origin xyz="0.024508 0.000291 -0.007096" rpy="0 0 0"/><mass value="0.03359"/><inertia ixx="0.000007377" ixy="-0.000000005" ixz="0.000000982" iyy="0.000009094" iyz="0.000000027" izz="0.000005970"/></inertial>
     <visual><origin xyz="0 0 0" rpy="0 0 0"/><geometry><mesh filename="meshes/hip.stl"/></geometry><material name="coral"/></visual>
-    <visual><origin xyz="0.03 0 0" rpy="1.570796 0 3.141593"/><geometry><mesh filename="meshes/motor.stl"/></geometry><material name="motor"/></visual>
+    <visual><origin xyz="0.03 0 0" rpy="1.570796 0 -3.141593"/><geometry><mesh filename="meshes/motor.stl"/></geometry><material name="motor"/></visual>
   </link>
   <link name="fr_thigh">
     <inertial><origin xyz="0.040528 0.000244 -0.000451" rpy="0 0 0"/><mass value="0.03824"/><inertia ixx="0.000005492" ixy="-0.000000051" ixz="-0.000000258" iyy="0.000014947" iyz="-0.000000004" izz="0.000016189"/></inertial>
@@ -58,7 +58,7 @@
     <collision><origin xyz="0.03 0 0" rpy="0 1.570796 0"/><geometry><cylinder radius="0.0125" length="0.069"/></geometry></collision>
   </link>
   <link name="fr_shin">
-    <inertial><origin xyz="0.03394 -0.000005 0.005438" rpy="0 0 0"/><mass value="0.02893"/><inertia ixx="0.000004727" ixy="0.000000004" ixz="0.000002309" iyy="0.000030129" iyz="-0.000000000" izz="0.000032157"/></inertial>
+    <inertial><origin xyz="0.033946 -0.000004 0.005436" rpy="0 0 0"/><mass value="0.02893"/><inertia ixx="0.000004728" ixy="0.000000003" ixz="0.000002311" iyy="0.000030134" iyz="-0.000000000" izz="0.000032161"/></inertial>
     <visual><origin xyz="0 0 0" rpy="0 0 0"/><geometry><mesh filename="meshes/shin.stl"/></geometry><material name="cream"/></visual>
     <collision><origin xyz="0.04 0 0" rpy="0 1.570796 0"/><geometry><cylinder radius="0.011" length="0.082"/></geometry></collision>
   </link>
@@ -70,7 +70,7 @@
   <link name="rl_hip">
     <inertial><origin xyz="0.024508 0.000291 -0.007096" rpy="0 0 0"/><mass value="0.03359"/><inertia ixx="0.000007377" ixy="-0.000000005" ixz="0.000000982" iyy="0.000009094" iyz="0.000000027" izz="0.000005970"/></inertial>
     <visual><origin xyz="0 0 0" rpy="0 0 0"/><geometry><mesh filename="meshes/hip.stl"/></geometry><material name="coral"/></visual>
-    <visual><origin xyz="0.03 0 0" rpy="1.570796 0 3.141593"/><geometry><mesh filename="meshes/motor.stl"/></geometry><material name="motor"/></visual>
+    <visual><origin xyz="0.03 0 0" rpy="1.570796 0 -3.141593"/><geometry><mesh filename="meshes/motor.stl"/></geometry><material name="motor"/></visual>
   </link>
   <link name="rl_thigh">
     <inertial><origin xyz="0.040528 0.000244 -0.000451" rpy="0 0 0"/><mass value="0.03824"/><inertia ixx="0.000005492" ixy="-0.000000051" ixz="-0.000000258" iyy="0.000014947" iyz="-0.000000004" izz="0.000016189"/></inertial>
@@ -79,12 +79,12 @@
     <collision><origin xyz="0.03 0 0" rpy="0 1.570796 0"/><geometry><cylinder radius="0.0125" length="0.069"/></geometry></collision>
   </link>
   <link name="rl_shin">
-    <inertial><origin xyz="0.03394 -0.000005 0.005438" rpy="0 0 0"/><mass value="0.02893"/><inertia ixx="0.000004727" ixy="0.000000004" ixz="0.000002309" iyy="0.000030129" iyz="-0.000000000" izz="0.000032157"/></inertial>
+    <inertial><origin xyz="0.033946 -0.000004 0.005436" rpy="0 0 0"/><mass value="0.02893"/><inertia ixx="0.000004728" ixy="0.000000003" ixz="0.000002311" iyy="0.000030134" iyz="-0.000000000" izz="0.000032161"/></inertial>
     <visual><origin xyz="0 0 0" rpy="0 0 0"/><geometry><mesh filename="meshes/shin.stl"/></geometry><material name="cream"/></visual>
     <collision><origin xyz="0.04 0 0" rpy="0 1.570796 0"/><geometry><cylinder radius="0.011" length="0.082"/></geometry></collision>
   </link>
   <link name="rl_foot">
-    <inertial><origin xyz="0.001598 0.000001 0" rpy="0 0 0"/><mass value="0.00570"/><inertia ixx="0.000000491" ixy="-0.000000000" ixz="0.000000000" iyy="0.000000394" iyz="0.000000000" izz="0.000000394"/></inertial>
+    <inertial><origin xyz="0.001598 0.000001 0" rpy="0 0 0"/><mass value="0.00570"/><inertia ixx="0.000000491" ixy="-0.000000000" ixz="-0.000000000" iyy="0.000000394" iyz="-0.000000000" izz="0.000000394"/></inertial>
     <visual><origin xyz="0 0 0" rpy="0 0 0"/><geometry><mesh filename="meshes/foot.stl"/></geometry><material name="mint"/></visual>
     <collision><origin xyz="0 0 0" rpy="0 0 0"/><geometry><sphere radius="0.0135"/></geometry></collision>
   </link>
@@ -100,12 +100,12 @@
     <collision><origin xyz="0.03 0 0" rpy="0 1.570796 0"/><geometry><cylinder radius="0.0125" length="0.069"/></geometry></collision>
   </link>
   <link name="rr_shin">
-    <inertial><origin xyz="0.03394 -0.000005 0.005438" rpy="0 0 0"/><mass value="0.02893"/><inertia ixx="0.000004727" ixy="0.000000004" ixz="0.000002309" iyy="0.000030129" iyz="-0.000000000" izz="0.000032157"/></inertial>
+    <inertial><origin xyz="0.033946 -0.000004 0.005436" rpy="0 0 0"/><mass value="0.02893"/><inertia ixx="0.000004728" ixy="0.000000003" ixz="0.000002311" iyy="0.000030134" iyz="-0.000000000" izz="0.000032161"/></inertial>
     <visual><origin xyz="0 0 0" rpy="0 0 0"/><geometry><mesh filename="meshes/shin.stl"/></geometry><material name="cream"/></visual>
     <collision><origin xyz="0.04 0 0" rpy="0 1.570796 0"/><geometry><cylinder radius="0.011" length="0.082"/></geometry></collision>
   </link>
   <link name="rr_foot">
-    <inertial><origin xyz="0.001598 0.000001 0" rpy="0 0 0"/><mass value="0.00570"/><inertia ixx="0.000000491" ixy="-0.000000000" ixz="-0.000000000" iyy="0.000000394" iyz="0.000000000" izz="0.000000394"/></inertial>
+    <inertial><origin xyz="0.001598 0.000001 0" rpy="0 0 0"/><mass value="0.00570"/><inertia ixx="0.000000491" ixy="-0.000000000" ixz="-0.000000000" iyy="0.000000394" iyz="-0.000000000" izz="0.000000394"/></inertial>
     <visual><origin xyz="0 0 0" rpy="0 0 0"/><geometry><mesh filename="meshes/foot.stl"/></geometry><material name="mint"/></visual>
     <collision><origin xyz="0 0 0" rpy="0 0 0"/><geometry><sphere radius="0.0135"/></geometry></collision>
   </link>
