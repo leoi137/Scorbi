@@ -169,6 +169,63 @@ class RoughLiftEnvCfg(RoughEnvCfg):
     rewards: RoughLiftRewardsCfg = RoughLiftRewardsCfg()
 
 
+def foot_under(env, asset_cfg: SceneEntityCfg, sensor_cfg: SceneEntityCfg, command_name: str = "base_velocity", lift: float = 0.025, ahead: float = 0.02,
+               radius: float = 0.0135, rise: float = 0.005) -> torch.Tensor:
+    """Feet that are not over what is in front of them, counted per time and not per speed (research 0041).
+
+    `foot_low` charged by the foot's speed, so the fastest commands paid most and the robot stopped
+    obeying them. Here each foot costs (how far its underside is from `lift` over the ground, as a
+    share of `lift`)^2 while it is in the air, or while the ground `ahead` of it, the way the robot is
+    told to go, is more than `rise` higher than the ground under it: a foot stopped against a
+    threshold keeps costing until it is lifted. "The ground" is the higher of the two. A foot that
+    stands on level ground costs nothing, and so does any foot `lift` over the ground.
+    """
+    data = env.scene[asset_cfg.name].data
+    pos = torch.nan_to_num(data.body_link_pos_w.torch[:, asset_cfg.body_ids], nan=0.0)
+    vel = torch.nan_to_num(data.body_link_lin_vel_w.torch[:, asset_cfg.body_ids, :2], nan=0.0)
+    forces = env.scene.sensors[sensor_cfg.name].data.net_forces_w_history.torch[:, :, sensor_cfg.body_ids]
+    in_air = torch.nan_to_num(forces, nan=0.0).norm(dim=-1).amax(dim=1) < 0.3
+    g = ground(env)
+    if g is None:
+        under = front = env.scene.env_origins[:, 2:3].expand(-1, pos.shape[1])
+    else:
+        told = env.command_manager.get_command(command_name)[:, :2]
+        yaw = torch.nan_to_num(data.heading_w.torch, nan=0.0)
+        cos, sin = torch.cos(yaw), torch.sin(yaw)
+        way = torch.stack([cos * told[:, 0] - sin * told[:, 1], sin * told[:, 0] + cos * told[:, 1]], dim=-1)[:, None, :].expand(-1, pos.shape[1], -1)
+        way = torch.where((told.norm(dim=-1) > 0.01)[:, None, None], way, vel)  # told only to turn or stand: the way the foot itself moves
+        way = way / way.norm(dim=-1, keepdim=True).clamp(min=1e-3)
+        under, front = g.height(pos[..., :2]), g.height(pos[..., :2] + ahead * way)
+    short = torch.clamp((lift - (pos[..., 2] - radius - torch.maximum(under, front))) / lift, min=0.0, max=1.0)
+    return torch.sum(torch.square(short) * (in_air | (front - under > rise)), dim=1)
+
+
+@configclass
+class RoughUnder1RewardsCfg(Ladder2SpeedRewardsCfg):
+    # priced on remote_a's own walk on this ground: 15 to 20% of what following the command pays (research 0041)
+    foot_under = RewTerm(func=foot_under, weight=-0.1, params={"asset_cfg": SceneEntityCfg("robot", body_names=".*_foot"), "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_foot")})
+
+
+@configclass
+class RoughUnder1EnvCfg(RoughEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Under1``: a cost per time on feet that are not over what is in front of them."""
+
+    rewards: RoughUnder1RewardsCfg = RoughUnder1RewardsCfg()
+
+
+@configclass
+class RoughUnder2RewardsCfg(Ladder2SpeedRewardsCfg):
+    # 31 to 43% of what following the command pays
+    foot_under = RewTerm(func=foot_under, weight=-0.2, params={"asset_cfg": SceneEntityCfg("robot", body_names=".*_foot"), "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_foot")})
+
+
+@configclass
+class RoughUnder2EnvCfg(RoughEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Under2``: Under1 at twice the weight."""
+
+    rewards: RoughUnder2RewardsCfg = RoughUnder2RewardsCfg()
+
+
 def _one_step_old(env, key: str, now: torch.Tensor) -> torch.Tensor:
     """`now` as it was one control step ago; after a reset there is nothing older, and it is `now`."""
     store = env.__dict__.setdefault("_scorbi_old", {})

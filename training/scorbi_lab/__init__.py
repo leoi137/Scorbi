@@ -40,6 +40,7 @@ _VARIANTS += [("Scorbi-Velocity-Rough-Stumble", "rough:RoughStumbleEnvCfg")]  # 
 _VARIANTS += [("Scorbi-Velocity-Rough-OldJoints", "rough:RoughOldJointsEnvCfg"), ("Scorbi-Velocity-Flat-Remote-OldJoints", "rough:RemoteOldJointsEnvCfg")]  # probe: joint readings one control step old
 _VARIANTS += [("Scorbi-Velocity-Rough-Memory", "rough:RoughMemoryEnvCfg"), ("Scorbi-Velocity-Flat-Remote-Memory", "rough:RemoteMemoryEnvCfg")]  # probe: the policy also gets its four last readings
 _VARIANTS += [("Scorbi-Velocity-Rough-Lift", "rough:RoughLiftEnvCfg")]  # probe: a cost on feet that move low over the ground
+_VARIANTS += [("Scorbi-Velocity-Rough-Under1", "rough:RoughUnder1EnvCfg"), ("Scorbi-Velocity-Rough-Under2", "rough:RoughUnder2EnvCfg")]  # probes: the same cost per time, at two weights
 for _id, _cfg in _VARIANTS:
     gym.register(
         id=_id,
