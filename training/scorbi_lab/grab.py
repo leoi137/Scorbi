@@ -1,0 +1,251 @@
+"""The grab, version 0: one network drives all 15 joints, and is told exactly where the item is.
+
+The robot stands on a flat floor, a small item lies ahead of it, and it must bring the claw to the
+item, close, and lift it 30 mm. `Scorbi-Grab` answers one question before anything else is built:
+can this body do it at all? Sight as a camera gives it (late, noisy, hidden by the arm), the set of
+household items, slippery and soft fingertips and the walk's disturbances come after.
+
+Where the item lies comes from tools/reach_scan.py (research 0043): standing level, the claw's
+lowest point is 42 mm over the floor. It reaches the floor only with a bow of 10 degrees or more,
+or a crouch to 40 mm, and then 0.07 to 0.22 m ahead of the body's origin. The body's front is at 0.07 m.
+
+The walk's speed command is still in the task and still drawn, so train.py and the walk's measured
+terms run unchanged. Nothing here reads it: not the policy, not the critic, not the reward.
+"""
+
+import math
+
+import torch
+
+import isaaclab.sim as sim_utils
+from isaaclab.assets import RigidObjectCfg
+from isaaclab.envs.mdp.actions.actions_cfg import JointPositionActionCfg
+from isaaclab.managers import EventTermCfg as EventTerm
+from isaaclab.managers import ObservationGroupCfg as ObsGroup
+from isaaclab.managers import ObservationTermCfg as ObsTerm
+from isaaclab.managers import RewardTermCfg as RewTerm
+from isaaclab.managers import SceneEntityCfg
+from isaaclab.managers import TerminationTermCfg as DoneTerm
+from isaaclab.utils import configclass
+from isaaclab.utils.math import quat_apply, quat_apply_inverse
+from isaaclab.utils.noise import UniformNoiseCfg as Unoise
+
+import isaaclab_tasks.core.velocity.mdp as mdp
+
+from .env_cfg import ScorbiFlatEnvCfg, ScorbiSceneCfg, TerminationsCfg
+from .ladder import action_rate
+from .robot import JOINTS, MOTOR, STAND
+
+GRIP_ON_FOREARM = (0.111, 0.0, -0.00125)
+"""The `grip` site of scorpion.xml, between the two fingers near their tips, in the forearm's frame [m]."""
+ITEM_SIZE = 0.025  # m: a cube the size of a toy brick
+ITEM_MASS = 0.02  # kg
+LIFT = 0.03  # m: how far off the floor counts as picked up
+CLAW_OPEN = 0.4  # rad: where a zero action puts the claw. The stance holds it shut (-0.38), and a shut claw pushes the item away.
+
+FOREARM = SceneEntityCfg("robot", body_names="forearm")
+CLAW = SceneEntityCfg("robot", joint_names=["claw"])
+
+
+def grip_pos_w(env, asset_cfg: SceneEntityCfg) -> torch.Tensor:
+    """The point between the fingers, in the world [m]."""
+    data = env.scene[asset_cfg.name].data
+    pos = data.body_link_pos_w.torch[:, asset_cfg.body_ids].reshape(-1, 3)
+    quat = data.body_link_quat_w.torch[:, asset_cfg.body_ids].reshape(-1, 4)
+    offset = torch.tensor(GRIP_ON_FOREARM, device=pos.device).expand_as(pos)
+    return torch.nan_to_num(pos + quat_apply(quat, offset), nan=0.0)
+
+
+def item_pos_w(env) -> torch.Tensor:
+    return torch.nan_to_num(env.scene["item"].data.root_link_pos_w.torch, nan=0.0)
+
+
+def item_pos_b(env) -> torch.Tensor:
+    """Where the item is from the body, in the body's frame [m]: what a camera and the tilt sensor could give."""
+    robot = env.scene["robot"].data
+    return torch.nan_to_num(quat_apply_inverse(robot.root_link_quat_w.torch, item_pos_w(env) - robot.root_link_pos_w.torch), nan=0.0)
+
+
+def grip_to_item(env, asset_cfg: SceneEntityCfg) -> torch.Tensor:
+    """From the point between the fingers to the item, in the world [m]. For the critic."""
+    return item_pos_w(env) - grip_pos_w(env, asset_cfg)
+
+
+def item_rise(env) -> torch.Tensor:
+    """How far the item is over where it rests on the floor [m]."""
+    return item_pos_w(env)[:, 2] - env.scene.env_origins[:, 2] - ITEM_SIZE / 2
+
+
+def item_rise_obs(env) -> torch.Tensor:
+    return item_rise(env).unsqueeze(1)
+
+
+def item_vel(env) -> torch.Tensor:
+    return torch.nan_to_num(env.scene["item"].data.root_com_vel_w.torch[:, :3], nan=0.0)
+
+
+def claw_effort(env, asset_cfg: SceneEntityCfg) -> torch.Tensor:
+    """How hard the claw's motor is working, as a share of its limit: how the robot feels that it holds something."""
+    asset = env.scene[asset_cfg.name]
+    return torch.nan_to_num(asset.actuators.applied_effort.torch[:, asset_cfg.joint_ids].reshape(-1, 1) / MOTOR["effort"], nan=0.0)
+
+
+def reach(env, asset_cfg: SceneEntityCfg, far: float = 0.15, close: float = 0.03) -> torch.Tensor:
+    """1 when the item is between the fingers. Half of it falls away over about 0.3 m, half over about 0.06 m.
+
+    The claw starts about 0.2 m from the item. With the close half alone the reward there is under
+    0.001 and says nothing about which way to go (the first smoke run: 0.003 a second).
+    """
+    d = grip_to_item(env, asset_cfg).norm(dim=1)
+    return 1.0 - 0.5 * torch.tanh(d / far) - 0.5 * torch.tanh(d / close)
+
+
+def lifted(env, asset_cfg: SceneEntityCfg, height: float = LIFT, near: float = 0.04) -> torch.Tensor:
+    """How far the item is off the floor, as a share of `height` and up to 1, while it is between the fingers.
+
+    An item knocked into the air or carried on the forearm is not between the fingers and earns nothing.
+    """
+    between = grip_to_item(env, asset_cfg).norm(dim=1) < near
+    return (item_rise(env) / height).clamp(0.0, 1.0) * between
+
+
+def held(env, asset_cfg: SceneEntityCfg, height: float = LIFT, near: float = 0.04) -> torch.Tensor:
+    """1 while the item is `height` off the floor between the fingers and the robot is on its feet."""
+    return ((item_rise(env) >= height) & (grip_to_item(env, asset_cfg).norm(dim=1) < near)).float()
+
+
+def all_torque(env, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
+    """All 15 motors' torques, squared and summed [N^2 m^2]."""
+    return torch.sum(torch.square(torch.nan_to_num(env.scene[asset_cfg.name].actuators.applied_effort.torch, nan=0.0)), dim=1)
+
+
+def item_away(env, limit: float = 0.35) -> torch.Tensor:
+    """The item is out of the arm's reach for good: knocked more than `limit` from the body."""
+    return item_pos_b(env)[:, :2].norm(dim=1) > limit
+
+
+def reset_item(env, env_ids: torch.Tensor, ahead: tuple[float, float], side: tuple[float, float]) -> None:
+    """Put the item on the floor ahead of where the robot starts, turned any way. The robot starts at its origin, facing +x."""
+    item = env.scene["item"]
+    if not isinstance(env_ids, torch.Tensor):  # the first reset names every robot with a slice
+        env_ids = torch.arange(env.num_envs, device=env.device)[env_ids]
+    n = len(env_ids)
+    r = torch.rand(n, 3, device=env.device)
+    origin = env.scene.env_origins[env_ids]
+    yaw = (2.0 * r[:, 2] - 1.0) * math.pi
+    pose = torch.zeros(n, 7, device=env.device)
+    pose[:, 0] = origin[:, 0] + ahead[0] + r[:, 0] * (ahead[1] - ahead[0])
+    pose[:, 1] = origin[:, 1] + side[0] + r[:, 1] * (side[1] - side[0])
+    pose[:, 2] = origin[:, 2] + ITEM_SIZE / 2
+    pose[:, 5], pose[:, 6] = torch.sin(yaw / 2), torch.cos(yaw / 2)  # x y z w
+    item.write_root_pose_to_sim_index(root_pose=pose, env_ids=env_ids)
+    item.write_root_velocity_to_sim_index(root_velocity=torch.zeros(n, 6, device=env.device), env_ids=env_ids)
+
+
+@configclass
+class GrabSceneCfg(ScorbiSceneCfg):
+    item = RigidObjectCfg(
+        prim_path="{ENV_REGEX_NS}/Item",
+        spawn=sim_utils.CuboidCfg(
+            size=(ITEM_SIZE, ITEM_SIZE, ITEM_SIZE),
+            rigid_props=sim_utils.UsdPhysicsRigidBodyCfg(),
+            mass_props=sim_utils.MassCfg(mass=ITEM_MASS),
+            collision_props=sim_utils.UsdPhysicsCollisionCfg(),
+            physics_material=sim_utils.RigidBodyMaterialCfg(static_friction=0.8, dynamic_friction=0.8),
+            visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(1.0, 0.45, 0.40)),
+        ),
+        init_state=RigidObjectCfg.InitialStateCfg(pos=(0.15, 0.0, ITEM_SIZE / 2)),
+    )
+
+
+@configclass
+class GrabActionsCfg:
+    # target = offset + scale x action, for all 15 joints in the model's order. The legs as in the walk; the arm
+    # can cross its whole range with actions of about 2; a zero action holds the claw open.
+    joint_pos = JointPositionActionCfg(
+        asset_name="robot", joint_names=JOINTS, preserve_order=True,
+        scale={"(fl|fr|rl|rr)_.*": 0.25, "arm_.*": 1.0, "claw": 0.7},
+        use_default_offset=False, offset={**STAND, "claw": CLAW_OPEN},
+    )
+
+
+@configclass
+class GrabObservationsCfg:
+    @configclass
+    class PolicyCfg(ObsGroup):
+        """What the real robot can measure, and the item's position as if seen perfectly: 55 numbers."""
+
+        base_ang_vel = ObsTerm(func=mdp.base_ang_vel, noise=Unoise(n_min=-0.2, n_max=0.2))
+        projected_gravity = ObsTerm(func=mdp.projected_gravity, noise=Unoise(n_min=-0.05, n_max=0.05))
+        joint_pos = ObsTerm(func=mdp.joint_pos_rel, noise=Unoise(n_min=-0.01, n_max=0.01))
+        joint_vel = ObsTerm(func=mdp.joint_vel_rel, noise=Unoise(n_min=-0.5, n_max=0.5))
+        actions = ObsTerm(func=mdp.last_action)
+        item_pos = ObsTerm(func=item_pos_b)
+        claw_effort = ObsTerm(func=claw_effort, params={"asset_cfg": CLAW})
+
+        def __post_init__(self):
+            self.enable_corruption = True
+            self.concatenate_terms = True
+
+    @configclass
+    class CriticCfg(ObsGroup):
+        base_lin_vel = ObsTerm(func=mdp.base_lin_vel)
+        base_ang_vel = ObsTerm(func=mdp.base_ang_vel)
+        projected_gravity = ObsTerm(func=mdp.projected_gravity)
+        joint_pos = ObsTerm(func=mdp.joint_pos_rel)
+        joint_vel = ObsTerm(func=mdp.joint_vel_rel)
+        actions = ObsTerm(func=mdp.last_action)
+        base_height = ObsTerm(func=mdp.base_pos_z)
+        item_pos = ObsTerm(func=item_pos_b)
+        claw_effort = ObsTerm(func=claw_effort, params={"asset_cfg": CLAW})
+        grip_to_item = ObsTerm(func=grip_to_item, params={"asset_cfg": FOREARM})
+        item_rise = ObsTerm(func=item_rise_obs)
+        item_vel = ObsTerm(func=item_vel)
+
+        def __post_init__(self):
+            self.enable_corruption = False
+            self.concatenate_terms = True
+
+    policy: PolicyCfg = PolicyCfg()
+    critic: CriticCfg = CriticCfg()
+
+
+@configclass
+class GrabRewardsCfg:
+    """Per second: 1 for the claw at the item, 6 more for the item lifted in it, 4 more while it is held up."""
+
+    reach = RewTerm(func=reach, weight=1.0, params={"asset_cfg": FOREARM})
+    lifted = RewTerm(func=lifted, weight=6.0, params={"asset_cfg": FOREARM})
+    held = RewTerm(func=held, weight=4.0, params={"asset_cfg": FOREARM})
+    action_rate = RewTerm(func=action_rate, weight=-0.01)
+    torque = RewTerm(func=all_torque, weight=-0.02)
+    fell = RewTerm(func=mdp.is_terminated, weight=-400.0)
+
+
+@configclass
+class GrabTerminationsCfg(TerminationsCfg):
+    item_away = DoneTerm(func=item_away, time_out=True)
+
+
+@configclass
+class GrabEventsCfg:
+    reset_base = EventTerm(func=mdp.reset_root_state_uniform, mode="reset", params={"pose_range": {}, "velocity_range": {}})
+    reset_robot_joints = EventTerm(func=mdp.reset_joints_by_offset, mode="reset", params={"position_range": (-0.05, 0.05), "velocity_range": (0.0, 0.0)})
+    # 40 to 110 mm ahead of the body's front, up to 40 mm to either side
+    reset_item = EventTerm(func=reset_item, mode="reset", params={"ahead": (0.11, 0.18), "side": (-0.04, 0.04)})
+
+
+@configclass
+class GrabEnvCfg(ScorbiFlatEnvCfg):
+    """Task ``Scorbi-Grab``: pick a 25 mm, 20 g cube up from a flat floor, told exactly where it is."""
+
+    scene: GrabSceneCfg = GrabSceneCfg(num_envs=4096, env_spacing=1.0)
+    observations: GrabObservationsCfg = GrabObservationsCfg()
+    actions: GrabActionsCfg = GrabActionsCfg()
+    rewards: GrabRewardsCfg = GrabRewardsCfg()
+    terminations: GrabTerminationsCfg = GrabTerminationsCfg()
+    events: GrabEventsCfg = GrabEventsCfg()
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.episode_length_s = 8.0
