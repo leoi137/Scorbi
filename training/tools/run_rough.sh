@@ -25,4 +25,7 @@ for it in ${TEST_AT//,/ }; do
 done
 # The flat floor of every run before December 2026, all commands: a walk trained on rough ground must not be worse here.
 uv run python $T/evaluate.py --run "$D" --task "${FLAT_TASK:-Scorbi-Velocity-Flat-Remote}" --batch flat --iterations last --detail_at last > $L/$NAME.flat.log 2>&1; F=$?
+# The same floor with the contacts the walk trained on (research 0039): a walk can pass one and fail the other by under a millimetre
+# of standing height. Only for a policy with the plain inputs; no detail kept.
+[ -z "${FLAT_TASK:-}" ] && uv run python $T/evaluate.py --run "$D" --task Scorbi-Velocity-Flat-Remote-NewtonContacts --batch newton_flat --iterations last --detail_at none > $L/$NAME.newton_flat.log 2>&1
 echo "{\"run\": \"$(basename "$D")\", \"train_exit\": \"$(tail -n 1 $L/$NAME.train.log)\", \"house_exit\": $H, \"flat_exit\": $F, \"finished_at\": \"$(date -u +%FT%TZ)\"}" > "$D/scorbi/eval_done.json"

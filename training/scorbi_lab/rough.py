@@ -175,6 +175,45 @@ class RoughOldJointsEnvCfg(RoughEnvCfg):
 
 
 @configclass
+class MemoryPolicyCfg(ObservationsCfg.PolicyCfg):
+    """The policy's 51 numbers of this control step and of the four before it (0.08 s back): 255 numbers.
+
+    A robot that cannot see the ground can still feel it: a leg that lags its command, a body that
+    tips. One reading shows where things are; five show how they are changing. Isaac Lab keeps each
+    term's five readings together, oldest first (train.py, `newest_readings`, maps a saved walk onto them).
+    """
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.history_length = 5
+        self.flatten_history_dim = True
+
+
+@configclass
+class RoughMemoryObservationsCfg(RoughObservationsCfg):
+    policy: MemoryPolicyCfg = MemoryPolicyCfg()
+
+
+@configclass
+class RoughMemoryEnvCfg(RoughEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Memory``: the policy also gets its four last readings."""
+
+    observations: RoughMemoryObservationsCfg = RoughMemoryObservationsCfg()
+
+
+@configclass
+class FlatMemoryObservationsCfg(ObservationsCfg):
+    policy: MemoryPolicyCfg = MemoryPolicyCfg()
+
+
+@configclass
+class RemoteMemoryEnvCfg(RemoteEnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-Memory``: the flat task with the same five readings, to test such a policy."""
+
+    observations: FlatMemoryObservationsCfg = FlatMemoryObservationsCfg()
+
+
+@configclass
 class FlatOldJointsObservationsCfg(ObservationsCfg):
     policy: OldJointsPolicyCfg = OldJointsPolicyCfg()
 

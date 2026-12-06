@@ -73,16 +73,48 @@ def git(*args: str) -> str:
     return subprocess.run(["git", "-C", here, *args], capture_output=True, text=True).stdout.strip()
 
 
+def newest_readings(u) -> tuple[list[int], list[bool]]:
+    """For a policy that gets several readings of each term: which input of a one-reading policy each input is, and whether it is the newest."""
+    manager = u.observation_manager
+    source, newest, at = [], [], 0
+    for cfg, dim in zip(manager._group_obs_term_cfgs["policy"], manager.group_obs_term_dim["policy"]):
+        readings = max(int(cfg.history_length or 0), 1)
+        size = int(torch.tensor(dim).prod()) // readings
+        for k in range(readings):  # oldest first (isaaclab.utils.buffers.CircularBuffer)
+            source += range(at, at + size)
+            newest += [k == readings - 1] * size
+        at += size
+    return source, newest
+
+
 def start_from(runner: OnPolicyRunner, path: str) -> dict:
     """Start from another run's networks (SCORBI_START_FROM=<ckpt>.pt). The iteration count and the optimiser start new.
 
-    The policy must fit exactly. A critic with more inputs than the saved one, the shared ones first,
+    The policy must fit exactly, or get several readings of the terms the saved one got once: then the
+    saved weights go to the newest reading and the older ones get zeros, and each reading keeps the
+    saved normaliser's mean and spread for its term. It starts as the saved policy.
+    A critic with more inputs than the saved one, the shared ones first,
     gets the saved weights for those and zeros for the new ones: it starts as the saved critic. The
     new inputs keep a mean of 0 and a spread of 1, and the saved normaliser's count is so large that
     they stay there, so new critic inputs must be scaled by hand (scorbi_lab/ground.py).
     """
     saved = torch.load(path, map_location=runner.device, weights_only=False)
-    runner.alg._raw_actor.load_state_dict(saved["actor_state_dict"], strict=True)
+    actor, actor_state, remembered = runner.alg._raw_actor, dict(saved["actor_state_dict"]), None
+    had, has = actor_state["mlp.0.weight"].shape[1], actor.state_dict()["mlp.0.weight"].shape[1]
+    if has != had:
+        source, newest = newest_readings(runner.env.unwrapped)
+        assert len(source) == has and max(source) + 1 == had, f"the policy has {has} inputs, the saved one {had}, and they are not readings of the same terms"
+        live = torch.tensor(newest, device=runner.device)
+        first = actor_state["mlp.0.weight"]
+        for key in ("obs_normalizer._mean", "obs_normalizer._var", "obs_normalizer._std"):
+            actor_state[key] = actor_state[key][..., source]
+        actor_state["mlp.0.weight"] = first[:, source] * live
+        x = torch.randn(64, has, device=runner.device)  # the first layer must give what the saved one gives on the newest readings
+        new = ((x - actor_state["obs_normalizer._mean"]) / actor_state["obs_normalizer._std"]) @ actor_state["mlp.0.weight"].T
+        old = ((x[:, live] - saved["actor_state_dict"]["obs_normalizer._mean"]) / saved["actor_state_dict"]["obs_normalizer._std"]) @ first.T
+        assert torch.allclose(new, old, atol=1e-4), "the saved policy was not carried over as it was"
+        remembered = {"inputs": [had, has], "newest_reading_at": [i for i, n in enumerate(newest) if n][:3] + ["..."]}
+    actor.load_state_dict(actor_state, strict=True)
     critic = runner.alg._raw_critic
     state, widened = critic.state_dict(), {}
     for key, old in saved["critic_state_dict"].items():
@@ -97,7 +129,7 @@ def start_from(runner: OnPolicyRunner, path: str) -> dict:
         else:
             raise ValueError(f"{key}: saved {tuple(old.shape)} does not fit {tuple(new.shape)}")
     critic.load_state_dict(state, strict=True)
-    return {"file": os.path.abspath(path), "sha256": sha256(path), "saved_iteration": saved.get("iter"), "critic_inputs_widened": widened}
+    return {"file": os.path.abspath(path), "sha256": sha256(path), "saved_iteration": saved.get("iter"), "critic_inputs_widened": widened, "policy_inputs_widened": remembered}
 
 
 def write_manifest(runner: OnPolicyRunner, out: str, started_from: dict | None = None) -> None:
