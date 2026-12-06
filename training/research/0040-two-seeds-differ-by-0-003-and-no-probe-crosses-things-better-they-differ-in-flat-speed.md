@@ -79,3 +79,22 @@ causes I can test, one change each against `rough_start_a` and `rough_start_b`:
 | `rough_noise_a` is slower on the house ground at 500 updates than `rough_start_a` was (0.135): it has to settle first. | 60% |
 | `rough_noise_a`: share over all levels at 1,500 updates within 0.03 of 0.75. | 55% |
 | `rough_noise_a` passes fewer than 700 flat tests. | 65% |
+
+## Added at 19:18 UTC, before the run below started: a long run of the unchanged task
+
+The three probes of this note and of 0039 finished at 19:10 UTC and none moved the share (results in 0041). The GPU
+has stood idle since then, so the next run starts before 0041 is written.
+
+**`rough_long_a`**: `Scorbi-Velocity-Rough`, from `remote_a` at 5,800 updates, seed 1, **6,000 updates** (about 2.5
+hours). It is `rough_start_a` four times as long, and the first candidate for the walk that is kept. It answers one
+question the 1,500-update probes cannot: does the share keep still, as `rough_start_a`'s did from 500 to 1,500
+updates (0.135, 0.133, 0.132 m/s), or does it rise slowly? Tested on the house ground and on all 23 flat-floor
+commands, with both kinds of contacts, at every 1,000 updates. I stop it early if the tests at 2,000 and 3,000
+updates show the share where it was.
+
+| Prediction | How sure |
+|---|---|
+| Share over all levels at 6,000 updates within 0.03 of `rough_start_a`'s 0.76. | 65% |
+| Steps up of 17 mm and more (level 3 and up) still under 0.05 m/s at 6,000 updates. | 70% |
+| At least one of the six tested checkpoints fails a flat-floor command other than standing, with MuJoCo-Warp's contacts. | 70% |
+| Falls on the house ground at 6,000 updates under `rough_start_a`'s 0.36 per robot-minute. | 55% |
