@@ -33,6 +33,8 @@ _VARIANTS += [("Scorbi-Velocity-Flat-Remote", "production:RemoteEnvCfg")]  # Pro
 _VARIANTS += [("Scorbi-Velocity-Flat-Fast", "fast:FastEnvCfg"), ("Scorbi-Velocity-Flat-Fast-Narrow", "fast:FastNarrowEnvCfg")]
 _VARIANTS += [("Scorbi-Velocity-Flat-TopSpeed", "fast:TopSpeedEnvCfg"), ("Scorbi-Velocity-Flat-AllFast", "fast:AllFastEnvCfg")]  # past 0.8 mph; every direction faster
 _VARIANTS += [("Scorbi-Velocity-Flat-Remote-Probe", "fast:RemoteProbeEnvCfg")]  # AllFast with slow commands kept common and a price on leg speed
+# Ground that is not flat (rough.py): the remote-control task on the house terrain, and the flat task with the one physics change that needs.
+_VARIANTS += [("Scorbi-Velocity-Rough", "rough:RoughEnvCfg"), ("Scorbi-Velocity-Flat-Remote-NewtonContacts", "rough:RemoteNewtonContactsEnvCfg")]
 for _id, _cfg in _VARIANTS:
     gym.register(
         id=_id,

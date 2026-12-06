@@ -1,0 +1,92 @@
+"""The walk on ground that is not flat (research 0036 and 0037).
+
+`Scorbi-Velocity-Rough` is the remote-control task (`production.RemoteEnvCfg`) with these changes
+and no others. Commands, rewards and the eight disturbance groups stay.
+
+  ground     terrain.house_terrain: ten levels of the house shapes, rough ground, slopes and steps.
+  levels     a robot moves up a level when it did what it was told (ground.terrain_levels).
+  contacts   Newton's collision detection for MuJoCo-Warp's: with MuJoCo-Warp's a mesh collides as its
+             convex hull and a height field leaves the robot 11 mm low (research 0037).
+  grip       each foot's friction from 0.1 to 1.3, for 0.5 to 1.3: a spill and a plastic bag are 0.1 to 0.3.
+  critic     also sees the ground around the body, each foot's force and each foot's grip. The policy
+             sees what it saw: 51 numbers, no ground.
+  ends       a robot that walks off the terrain's edge is reset, counted as time up and not as a fall.
+
+`Scorbi-Velocity-Flat-Remote-NewtonContacts` is the flat task with the contacts change alone: the
+comparison that says what that one change does.
+"""
+
+from isaaclab_newton.physics import NewtonCollisionPipelineCfg, NewtonShapeCfg
+
+from isaaclab.managers import CurriculumTermCfg as CurrTerm
+from isaaclab.managers import ObservationTermCfg as ObsTerm
+from isaaclab.managers import SceneEntityCfg
+from isaaclab.managers import TerminationTermCfg as DoneTerm
+from isaaclab.utils import configclass
+
+import isaaclab_tasks.core.velocity.mdp as mdp
+
+from .env_cfg import ObservationsCfg, TerminationsCfg
+from .ground import foot_forces, foot_grip, ground_scan, height_above_ground, terrain_levels
+from .production import RemoteEnvCfg
+from .terrain import house_terrain
+
+
+def newton_contacts(env_cfg) -> None:
+    """Newton's collision pipeline with the contact stiffness of Isaac Lab's rough-ground preset."""
+    physics = env_cfg.sim.physics
+    physics.solver_cfg.use_mujoco_contacts = False
+    physics.collision_cfg = NewtonCollisionPipelineCfg(max_triangle_pairs=2_500_000)
+    physics.default_shape_cfg = NewtonShapeCfg(margin=0.0, ke=160000.0, kd=1100.0)
+
+
+@configclass
+class RoughObservationsCfg(ObservationsCfg):
+    @configclass
+    class CriticCfg(ObservationsCfg.CriticCfg):
+        """The flat critic's 55 numbers first and in its order, so its weights can be carried over (train.py, `start_from`); then the ground."""
+
+        base_height = ObsTerm(func=height_above_ground)
+        foot_forces = ObsTerm(func=foot_forces, params={"sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_foot")})
+        foot_grip = ObsTerm(func=foot_grip, params={"asset_cfg": SceneEntityCfg("robot", body_names=".*_foot")})
+        ground_scan = ObsTerm(func=ground_scan)
+
+    critic: CriticCfg = CriticCfg()
+
+
+@configclass
+class RoughTerminationsCfg(TerminationsCfg):
+    off_the_edge = DoneTerm(func=mdp.terrain_out_of_bounds, params={"distance_buffer": 1.0}, time_out=True)
+
+
+@configclass
+class RoughCurriculumCfg:
+    terrain_levels = CurrTerm(func=terrain_levels)
+
+
+@configclass
+class RoughEnvCfg(RemoteEnvCfg):
+    """Task ``Scorbi-Velocity-Rough``."""
+
+    observations: RoughObservationsCfg = RoughObservationsCfg()
+    terminations: RoughTerminationsCfg = RoughTerminationsCfg()
+    curriculum: RoughCurriculumCfg = RoughCurriculumCfg()
+
+    def __post_init__(self):
+        super().__post_init__()
+        newton_contacts(self)
+        terrain = self.scene.terrain
+        terrain.terrain_type = "generator"
+        terrain.terrain_generator = house_terrain()
+        terrain.max_init_terrain_level = 2
+        for key in ("static_friction_range", "dynamic_friction_range"):
+            self.events.foot_friction.params[key] = (0.1, 1.3)
+
+
+@configclass
+class RemoteNewtonContactsEnvCfg(RemoteEnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-NewtonContacts``: the flat remote-control task with Newton's collision detection."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        newton_contacts(self)

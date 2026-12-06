@@ -73,7 +73,34 @@ def git(*args: str) -> str:
     return subprocess.run(["git", "-C", here, *args], capture_output=True, text=True).stdout.strip()
 
 
-def write_manifest(runner: OnPolicyRunner, out: str) -> None:
+def start_from(runner: OnPolicyRunner, path: str) -> dict:
+    """Start from another run's networks (SCORBI_START_FROM=<ckpt>.pt). The iteration count and the optimiser start new.
+
+    The policy must fit exactly. A critic with more inputs than the saved one, the shared ones first,
+    gets the saved weights for those and zeros for the new ones: it starts as the saved critic. The
+    new inputs keep a mean of 0 and a spread of 1, and the saved normaliser's count is so large that
+    they stay there, so new critic inputs must be scaled by hand (scorbi_lab/ground.py).
+    """
+    saved = torch.load(path, map_location=runner.device, weights_only=False)
+    runner.alg._raw_actor.load_state_dict(saved["actor_state_dict"], strict=True)
+    critic = runner.alg._raw_critic
+    state, widened = critic.state_dict(), {}
+    for key, old in saved["critic_state_dict"].items():
+        new = state[key]
+        if new.shape == old.shape:
+            state[key] = old
+        elif new.shape[:-1] == old.shape[:-1] and new.shape[-1] > old.shape[-1]:
+            fill = torch.ones_like(new) if key.endswith(("_var", "_std")) else torch.zeros_like(new)
+            fill[..., : old.shape[-1]] = old
+            state[key] = fill
+            widened[key] = [old.shape[-1], new.shape[-1]]
+        else:
+            raise ValueError(f"{key}: saved {tuple(old.shape)} does not fit {tuple(new.shape)}")
+    critic.load_state_dict(state, strict=True)
+    return {"file": os.path.abspath(path), "sha256": sha256(path), "saved_iteration": saved.get("iter"), "critic_inputs_widened": widened}
+
+
+def write_manifest(runner: OnPolicyRunner, out: str, started_from: dict | None = None) -> None:
     import importlib.metadata as md
 
     u = runner.env.unwrapped
@@ -105,6 +132,8 @@ def write_manifest(runner: OnPolicyRunner, out: str) -> None:
         "control_dt": u.step_dt,
         "episode_length_s": u.cfg.episode_length_s,
         "physics": plain(u.cfg.sim.physics),
+        "terrain": plain(u.cfg.scene.terrain),
+        "started_from": started_from,
         "policy_observations": list(u.observation_manager.active_terms["policy"]),
         "policy_observation_dims": [list(d) for d in u.observation_manager.group_obs_term_dim["policy"]],
         "critic_observations": list(u.observation_manager.active_terms["critic"]),
@@ -141,7 +170,8 @@ def learn(self: OnPolicyRunner, num_learning_iterations: int, init_at_random_ep_
 
     out = os.path.join(self.logger.log_dir, "scorbi")
     os.makedirs(out, exist_ok=True)
-    write_manifest(self, out)
+    start = os.environ.get("SCORBI_START_FROM")
+    write_manifest(self, out, start_from(self, start) if start and self.current_learning_iteration == 0 else None)
     u = self.env.unwrapped
     n_envs, dt = u.num_envs, u.step_dt
     device = u.device
@@ -172,6 +202,7 @@ def learn(self: OnPolicyRunner, num_learning_iterations: int, init_at_random_ep_
             "reward_terms": {k.split("/", 1)[1]: v for k, v in log.items() if k.startswith("Episode_Reward/")},
             "termination_rates": {k.split("/", 1)[1]: v for k, v in log.items() if k.startswith("Episode_Termination/")},
             "metrics": {k.split("/", 1)[1]: v for k, v in log.items() if k.startswith("Metrics/")},
+            "curriculum": {k.split("/", 1)[1]: v for k, v in log.items() if k.startswith("Curriculum/")},
             "measured_terms": {k.split("/", 1)[1]: v for k, v in log.items() if k.startswith("Measured/")},
             "env_steps_total": totals["env_steps"],
             "episodes_total": totals["episodes"],
