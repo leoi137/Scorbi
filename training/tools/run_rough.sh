@@ -1,6 +1,8 @@
 #!/bin/bash
 # One recorded run on ground that is not flat: train, then the house ground and the flat floor as tests.
 #   run_rough.sh NAME TASK SEED ITERATIONS 'META JSON' [START_FROM.pt] [TEST_AT]
+# HOUSE_TASK and FLAT_TASK name the tasks the two tests run in (default Scorbi-Velocity-Flat-Remote): set them for a policy whose
+# inputs differ from that task's, such as one trained on old joint readings.
 # START_FROM is another run's checkpoint to start from (train.py); TEST_AT lists the checkpoints tested on the house ground (default 0,last).
 # Writes /workspace/logs/NAME.*.log, <run>/scorbi/terrain/house_<iteration>.json and, when everything is done, <run>/scorbi/eval_done.json.
 set -u
@@ -18,8 +20,8 @@ mkdir -p "$D/scorbi/terrain"
 # The house ground (terrain.house_terrain, seed 0: the same tiles for every run), every level, forward at 0.18 m/s, the nominal robot.
 H=0
 for it in ${TEST_AT//,/ }; do
-  uv run python $T/check_terrain.py --kind house --contacts newton --tile 2.1 --cols 20 --num_envs 4096 --driver policy --run "$D" --iteration "$it" --out "$D/scorbi/terrain/house_$it.json" > $L/$NAME.house_$it.log 2>&1 || H=1
+  uv run python $T/check_terrain.py --task "${HOUSE_TASK:-Scorbi-Velocity-Flat-Remote}" --kind house --contacts newton --tile 2.1 --cols 20 --num_envs 4096 --driver policy --run "$D" --iteration "$it" --out "$D/scorbi/terrain/house_$it.json" > $L/$NAME.house_$it.log 2>&1 || H=1
 done
 # The flat floor of every run before December 2026, all commands: a walk trained on rough ground must not be worse here.
-uv run python $T/evaluate.py --run "$D" --task Scorbi-Velocity-Flat-Remote --batch flat --iterations last --detail_at last > $L/$NAME.flat.log 2>&1; F=$?
+uv run python $T/evaluate.py --run "$D" --task "${FLAT_TASK:-Scorbi-Velocity-Flat-Remote}" --batch flat --iterations last --detail_at last > $L/$NAME.flat.log 2>&1; F=$?
 echo "{\"run\": \"$(basename "$D")\", \"train_exit\": \"$(tail -n 1 $L/$NAME.train.log)\", \"house_exit\": $H, \"flat_exit\": $F, \"finished_at\": \"$(date -u +%FT%TZ)\"}" > "$D/scorbi/eval_done.json"

@@ -24,9 +24,15 @@ from isaaclab.managers import SceneEntityCfg
 from isaaclab.managers import TerminationTermCfg as DoneTerm
 from isaaclab.utils import configclass
 
+import torch
+
 import isaaclab_tasks.core.velocity.mdp as mdp
 
+from isaaclab.managers import RewardTermCfg as RewTerm
+from isaaclab.utils.noise import UniformNoiseCfg as Unoise
+
 from .env_cfg import ObservationsCfg, TerminationsCfg
+from .ladder import Ladder2SpeedRewardsCfg
 from .ground import foot_forces, foot_grip, ground_scan, height_above_ground, terrain_levels
 from .production import RemoteEnvCfg
 from .terrain import house_terrain
@@ -90,3 +96,91 @@ class RemoteNewtonContactsEnvCfg(RemoteEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         newton_contacts(self)
+
+
+# ── probes: one change each against RoughEnvCfg (research 0038) ───────────
+@configclass
+class RoughNoScanEnvCfg(RoughEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-NoScan``: the critic without the ground around the body. It keeps the foot forces and grips."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.observations.critic.ground_scan = None
+
+
+def foot_stumble(env, sensor_cfg: SceneEntityCfg, ratio: float = 2.0, least: float = 0.3) -> torch.Tensor:
+    """How many feet are being pushed sideways harder than up: a foot against the side of a threshold or a block.
+
+    A foot carrying weight is pushed straight up by the ground, on a slope too, so this is zero for a
+    foot that stands or steps cleanly. Counted when the force along the floor is over `ratio` times
+    the force up and the whole force is over `least` N.
+    """
+    force = torch.nan_to_num(env.scene.sensors[sensor_cfg.name].data.net_forces_w_history.torch[:, 0, sensor_cfg.body_ids], nan=0.0)
+    side, up = force[..., :2].norm(dim=-1), force[..., 2].abs()
+    return ((side > ratio * up) & (force.norm(dim=-1) > least)).float().sum(dim=1)
+
+
+@configclass
+class RoughStumbleRewardsCfg(Ladder2SpeedRewardsCfg):
+    # 0.01 for each control step a foot is against something: a third of a step's full pay for following the command
+    foot_stumble = RewTerm(func=foot_stumble, weight=-0.5, params={"sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_foot")})
+
+
+@configclass
+class RoughStumbleEnvCfg(RoughEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Stumble``: a cost on feet hitting things side-on."""
+
+    rewards: RoughStumbleRewardsCfg = RoughStumbleRewardsCfg()
+
+
+def _one_step_old(env, key: str, now: torch.Tensor) -> torch.Tensor:
+    """`now` as it was one control step ago; after a reset there is nothing older, and it is `now`."""
+    store = env.__dict__.setdefault("_scorbi_old", {})
+    step, kept = int(env.common_step_counter), store.get(key)
+    if kept is None:
+        kept = {"step": step, "before": now, "latest": now}
+    elif kept["step"] != step:  # asked twice in one step, it answers the same
+        kept = {"step": step, "before": kept["latest"], "latest": now}
+    store[key] = kept
+    length = getattr(env, "episode_length_buf", None)
+    return now if length is None else torch.where((length == 0)[:, None], now, kept["before"])
+
+
+def joint_pos_old(env) -> torch.Tensor:
+    return _one_step_old(env, "joint_pos", mdp.joint_pos_rel(env).clone())
+
+
+def joint_vel_old(env) -> torch.Tensor:
+    return _one_step_old(env, "joint_vel", mdp.joint_vel_rel(env).clone())
+
+
+@configclass
+class OldJointsPolicyCfg(ObservationsCfg.PolicyCfg):
+    """The policy's 51 numbers with the joint angles and speeds of one control step (0.02 s) ago: a servo bus answers late."""
+
+    joint_pos = ObsTerm(func=joint_pos_old, noise=Unoise(n_min=-0.01, n_max=0.01))
+    joint_vel = ObsTerm(func=joint_vel_old, noise=Unoise(n_min=-0.5, n_max=0.5))
+
+
+@configclass
+class RoughOldJointsObservationsCfg(RoughObservationsCfg):
+    policy: OldJointsPolicyCfg = OldJointsPolicyCfg()
+
+
+@configclass
+class RoughOldJointsEnvCfg(RoughEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-OldJoints``: the policy's joint readings are one control step old."""
+
+    observations: RoughOldJointsObservationsCfg = RoughOldJointsObservationsCfg()
+
+
+@configclass
+class FlatOldJointsObservationsCfg(ObservationsCfg):
+    policy: OldJointsPolicyCfg = OldJointsPolicyCfg()
+
+
+@configclass
+class RemoteOldJointsEnvCfg(RemoteEnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-OldJoints``: the flat task with the same old readings, to test such a policy on a flat floor."""
+
+    observations: FlatOldJointsObservationsCfg = FlatOldJointsObservationsCfg()
