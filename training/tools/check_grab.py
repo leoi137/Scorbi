@@ -191,6 +191,8 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
         item.write_root_pose_to_sim_index(root_pose=pose, env_ids=ids)
         item.write_root_velocity_to_sim_index(root_velocity=z(N, 6), env_ids=ids)
 
+    holds, held_before = z(N), torch.zeros(N, dtype=torch.bool, device=device)
+    before_steps, before_v, before_w, before_w_most, leg_over = z(N), z(N), z(N), z(N), z(N)
     with torch.inference_mode():
         obs = env.get_observations()
         start_b = grab.item_pos_b(u).clone()  # where the item lay, from the body
@@ -211,6 +213,15 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
             held_steps += held
             run_now = (run_now + 1) * held
             run_best = torch.maximum(run_best, run_now)
+            holds += held & ~held_before
+            held_before = held.clone()
+            before = alive & (first_held < 0)  # the pick-up: every step up to the first hold
+            before_steps += before
+            v_body = torch.nan_to_num(d.root_lin_vel_b.torch, nan=0.0).norm(dim=1)
+            w_body = torch.nan_to_num(d.root_ang_vel_b.torch, nan=0.0).norm(dim=1)
+            before_v += v_body * before
+            before_w += w_body * before
+            before_w_most = torch.maximum(before_w_most, w_body * before)
             new = held & (first_held < 0)
             if new.any():
                 g = d.projected_gravity_b.torch
@@ -222,6 +233,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
             dropped |= alive & (run_best >= 25) & ~held & (rise < 0.005)
             top_rise = torch.maximum(top_rise, rise * alive)
             effort = torch.nan_to_num(robot.actuators.applied_effort.torch, nan=0.0).abs()
+            leg_over += (effort[:, legs] > RATED).float().mean(dim=1) * alive
             claw_sum += effort[:, claw] * held
             near_sum += gap * held
             clear_sum += rise * held
@@ -260,6 +272,11 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
         held_to_the_end=share(alive & (run_now > 0)),
         held_still_2s=share(still_best >= 100),
         share_of_time_held_still=round(float((still_steps / STEPS).mean()), 4),
+        # how the pick-up and the hold look: a lunge, a tremble, letting go and taking again
+        pick_up={"body_speed_m_s_mean": mean_of(before_v / before_steps.clamp(min=1), picked), "body_turning_rad_s_mean": mean_of(before_w / before_steps.clamp(min=1), picked),
+                 "body_turning_rad_s_fastest_mean": mean_of(before_w_most, picked)},
+        holds_started_mean=mean_of(holds, picked),
+        legs_share_of_steps_over_rated_torque=round(float((leg_over / lived.clamp(min=1)).mean()), 4),
         longest_still_hold_seconds_mean=round(float(still_best.mean()) * 0.02, 2),
         joint_speed={name: {"share_of_steps_over_servo_speed": round(float((over[name] / lived.clamp(min=1)).mean()), 4), "fastest_rad_s_mean": round(float(fastest[name].mean()), 1)} for name in groups},
         joints_past_range={"share_of_steps_over_0.02_rad": round(float((past_steps / lived.clamp(min=1)).mean()), 4), "furthest_rad": round(float(past_most.max()), 3)},

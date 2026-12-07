@@ -764,3 +764,53 @@ class GrabItemsEnvCfg(GrabSeenEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         self.scene.item.spawn = items_spawn()
+
+
+# ── a pick-up that is not a lunge (research 0054) ─────────────────────────
+LEGS_AND_ARM = SceneEntityCfg("robot", joint_names=[j for j in JOINTS if j != "claw"], preserve_order=True)
+
+
+def body_motion(env, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"), arm: float = 0.15) -> torch.Tensor:
+    """At every step: the body's speed squared, its turning counted as the speed of a point `arm` from its middle [m^2/s^2].
+
+    `body_moving` is this only while the item is held. The recorded tries of `grab_prod_a` reach the item with the
+    body at 0.19 m/s and turning at 2.4 rad/s (medians): 0.17 here. A body that takes a second over it, at 0.06 m/s
+    and 0.5 rad/s, makes 0.009.
+    """
+    data = env.scene[asset_cfg.name].data
+    v = torch.nan_to_num(data.root_lin_vel_b.torch, nan=0.0)
+    w = torch.nan_to_num(data.root_ang_vel_b.torch, nan=0.0)
+    return v.square().sum(dim=1) + arm**2 * w.square().sum(dim=1)
+
+
+def over_rated(env, asset_cfg: SceneEntityCfg, rated: float = 0.36) -> torch.Tensor:
+    """How far over the servo's rated torque each of these joints' motors pushes, squared and summed [N^2 m^2]. `claw_over`, for the other joints."""
+    torque = torch.nan_to_num(env.scene[asset_cfg.name].actuators.applied_effort.torch[:, asset_cfg.joint_ids], nan=0.0).abs()
+    return torch.square((torque - rated).clamp(min=0.0)).sum(dim=1)
+
+
+@configclass
+class GrabSlowRewardsCfg(GrabGentleRewardsCfg):
+    # The lunge of `grab_prod_a` (0.17 for a quarter of a second) costs 8.5; a pick-up that takes a second (0.009) costs 1.8.
+    # The hold pays about 12 a second, so three quarters of a second later costs 9. Standing still costs nothing.
+    body_motion = RewTerm(func=body_motion, weight=-200.0)
+
+
+@configclass
+class GrabSlowEnvCfg(GrabItemsEnvCfg):
+    """Task ``Scorbi-Grab-Slow``: Grab-Items, and a cost on how fast the body moves and turns, at every step."""
+
+    rewards: GrabSlowRewardsCfg = GrabSlowRewardsCfg()
+
+
+@configclass
+class GrabSoftRewardsCfg(GrabSlowRewardsCfg):
+    # A leg or arm motor at its limit (1.18 N m) is 0.82 over the rated torque: 3.4 a second each. Standing takes about a tenth of the limit.
+    over_rated = RewTerm(func=over_rated, weight=-5.0, params={"asset_cfg": LEGS_AND_ARM})
+
+
+@configclass
+class GrabSoftEnvCfg(GrabItemsEnvCfg):
+    """Task ``Scorbi-Grab-Soft``: Grab-Slow, and a cost on the legs' and the arm's torque over the servo's rated 0.36 N m."""
+
+    rewards: GrabSoftRewardsCfg = GrabSoftRewardsCfg()
