@@ -146,3 +146,14 @@ What each result leads to:
 
 37.5 of 52. `grab_soft_a` ends with its tests at about 00:05 UTC, the checkpoint tests at 00:10, `grab_rate_a` at
 about 01:10, `grab_keep_a` at about 02:10.
+
+## Corrections, 7 December 23:30 UTC
+
+- "In the first 20 updates the cost was 20 a try against 2 earned by lifting": both numbers are the training log's
+  reward terms, which are per second of a try, not per try. The ratio is what matters: 11 to 1 at update 20, 23 to 1
+  at update 1.
+- In the table of the limit on targets, the column with no limit is the 1,024-robot control test of 0054; the two
+  columns with a limit are 256 robots each.
+- "No joint over the servo's speed" with the limit at 3 rad/s: the numbers are each robot's fastest joint speed,
+  averaged over the robots (6.9 rad/s for the legs). Single robots are not looked at.
+- `grab_soft_a` was at about update 680 when this was written, not 600.
