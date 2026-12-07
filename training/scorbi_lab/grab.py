@@ -140,7 +140,7 @@ def lifted_clear(env, asset_cfg: SceneEntityCfg, height: float = LIFT, clear: fl
     return ((item_rise(env) - clear) / (height - clear)).clamp(0.0, 1.0) * between
 
 
-def squeeze(env, asset_cfg: SceneEntityCfg, claw_cfg: SceneEntityCfg, near: float = STRICT_NEAR, full: float = PINCH_TORQUE, still: float = 1.0) -> torch.Tensor:
+def squeeze(env, asset_cfg: SceneEntityCfg, claw_cfg: SceneEntityCfg, near: float = STRICT_NEAR, full: float = PINCH_TORQUE, still: float = 1.0, not_open: float | None = None) -> torch.Tensor:
     """How hard the claw's motor pushes shut on something that stops it, as a share of `full` and up to 1.
 
     Counted only while the item's middle is within `near` of the point between the fingers and the claw
@@ -152,7 +152,21 @@ def squeeze(env, asset_cfg: SceneEntityCfg, claw_cfg: SceneEntityCfg, near: floa
     turning = torch.nan_to_num(data.joint_vel.torch[:, claw_cfg.joint_ids].reshape(-1), nan=0.0).abs()
     pushing_shut = (-claw_effort(env, claw_cfg).reshape(-1) / full).clamp(0.0, 1.0)  # shut is the negative way
     between = grip_to_item(env, asset_cfg).norm(dim=1) < near
-    return pushing_shut * between * (turning < still)
+    out = pushing_shut * between * (turning < still)
+    if not_open is not None:  # a claw held against its open limit is pushed back by the limit, and that is not a squeeze (research 0047)
+        angle = data.joint_pos.torch[:, claw_cfg.joint_ids].reshape(-1)
+        out = out * (angle < data.joint_pos_limits.torch[:, claw_cfg.joint_ids, 1].reshape(-1) - not_open)
+    return out
+
+
+def targets_beyond_range(env, term: str = "joint_pos") -> torch.Tensor:
+    """How far past their joints' ranges the policy asked the targets to go, squared and summed [rad^2].
+
+    A target is held inside the range whatever is asked, so asking for far more costs nothing, and a policy
+    that asks for far more cannot be moved off the limit by its own exploring: the three probes of research
+    0046 held the claw wide open and the arm at both its limits from half a second in to the end.
+    """
+    return torch.sum(torch.square(env.action_manager.get_term(term).beyond), dim=1)
 
 
 def all_torque(env, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
@@ -181,6 +195,37 @@ def reset_item(env, env_ids: torch.Tensor, ahead: tuple[float, float], side: tup
     pose[:, 5], pose[:, 6] = torch.sin(yaw / 2), torch.cos(yaw / 2)  # x y z w
     item.write_root_pose_to_sim_index(root_pose=pose, env_ids=env_ids)
     item.write_root_velocity_to_sim_index(root_velocity=torch.zeros(n, 6, device=env.device), env_ids=env_ids)
+
+
+IN_HAND = {"arm_shoulder": 0.0, "arm_elbow": -math.pi / 2, "claw": 0.12}
+"""The arm pointing straight down from the standing body and the claw 1 mm from closed on a 25 mm cube: the hand test's pose."""
+GRIP_IN_HAND = (0.12125, 0.001, -0.0225)
+"""Where the item's middle is then, from the base's origin [m]: the grip site, and 1 mm to the moving finger's side so that it touches the fixed one without overlapping it."""
+ARM_AND_CLAW = SceneEntityCfg("robot", joint_names=list(IN_HAND), preserve_order=True)
+
+
+def reset_in_hand(env, env_ids: torch.Tensor, share: float, asset_cfg: SceneEntityCfg) -> None:
+    """In `share` of the tries, start with the item between the fingers, 50 mm over the floor, and the claw all but shut on it.
+
+    Runs after the robot and the item are reset. A policy that then closes the claw keeps the item, and is paid for a
+    lift and a hold from the first step; one that does not drops it on the floor under its open claw.
+    """
+    robot, item = env.scene[asset_cfg.name], env.scene["item"]
+    if not isinstance(env_ids, torch.Tensor):
+        env_ids = torch.arange(env.num_envs, device=env.device)[env_ids]
+    ids = env_ids[torch.rand(len(env_ids), device=env.device) < share]
+    n = len(ids)
+    if n == 0:
+        return
+    angles = torch.tensor(list(IN_HAND.values()), device=env.device).expand(n, -1).clone()
+    robot.write_joint_position_to_sim_index(position=angles, joint_ids=asset_cfg.joint_ids, env_ids=ids)
+    robot.write_joint_velocity_to_sim_index(velocity=torch.zeros_like(angles), joint_ids=asset_cfg.joint_ids, env_ids=ids)
+    pose = torch.zeros(n, 7, device=env.device)
+    # reset_base puts the body at its default pose, level and facing +x
+    pose[:, :3] = env.scene.env_origins[ids] + robot.data.default_root_pose.torch[ids, :3] + torch.tensor(GRIP_IN_HAND, device=env.device)
+    pose[:, 6] = 1.0  # x y z w
+    item.write_root_pose_to_sim_index(root_pose=pose, env_ids=ids)
+    item.write_root_velocity_to_sim_index(root_velocity=torch.zeros(n, 6, device=env.device), env_ids=ids)
 
 
 @configclass
@@ -219,10 +264,14 @@ class JointPositionActionInRange(JointPositionAction):
         super().__init__(cfg, env)
         limits = self._asset.data.joint_pos_limits.torch[:, self._joint_ids]
         self._lowest, self._highest = limits[..., 0].clone(), limits[..., 1].clone()
+        self.beyond = torch.zeros_like(self._lowest)
+        """How far past its joint's range each target was before it was held inside [rad]."""
 
     def process_actions(self, actions: torch.Tensor):
         super().process_actions(actions)
-        self._processed_actions = torch.clamp(self._processed_actions, self._lowest, self._highest)
+        wanted = self._processed_actions
+        self._processed_actions = torch.clamp(wanted, self._lowest, self._highest)
+        self.beyond = wanted - self._processed_actions
 
 
 @configclass
@@ -403,3 +452,30 @@ class GrabHoldEnvCfg(GrabClearEnvCfg):
         self.sim.physics.solver_cfg.impratio = 100.0
         material = self.scene.item.spawn.physics_material
         material.static_friction = material.dynamic_friction = HOLD_FRICTION
+
+
+# ── the squeeze that an open claw cannot earn, targets in range, and tries that start in the hand (research 0047) ──
+@configclass
+class GrabHold2RewardsCfg(GrabHoldRewardsCfg):
+    squeeze = RewTerm(func=squeeze, weight=1.0, params={"asset_cfg": FOREARM, "claw_cfg": CLAW, "full": HOLD_TORQUE, "not_open": 0.1})
+    # A target 1 rad past the range costs 0.2 a second, a fifth of what reaching pays.
+    beyond_range = RewTerm(func=targets_beyond_range, weight=-0.2)
+
+
+@configclass
+class GrabHold2EnvCfg(GrabHoldEnvCfg):
+    """Task ``Scorbi-Grab-Hold2``: Grab-Hold, with no squeeze reward for a claw against its open limit and a cost on targets past the joints' ranges."""
+
+    rewards: GrabHold2RewardsCfg = GrabHold2RewardsCfg()
+
+
+@configclass
+class GrabHandEventsCfg(GrabEventsCfg):
+    in_hand = EventTerm(func=reset_in_hand, mode="reset", params={"share": 0.5, "asset_cfg": ARM_AND_CLAW})
+
+
+@configclass
+class GrabHandEnvCfg(GrabHold2EnvCfg):
+    """Task ``Scorbi-Grab-Hand``: Grab-Hold2, and half the tries start with the item in the claw (the others on the floor, as before)."""
+
+    events: GrabHandEventsCfg = GrabHandEventsCfg()

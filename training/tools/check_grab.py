@@ -63,6 +63,7 @@ parser.add_argument("--num_envs", type=int, default=1024)
 parser.add_argument("--out", required=True)
 parser.add_argument("--record_dir", default=None)
 parser.add_argument("--contacts", default="", help="for --driver hand: try other contact settings, as cone=elliptic,impratio=100,dt=0.0025,friction=1.5")
+parser.add_argument("--in_hand", type=float, default=0.0, help="for a task whose tries can start with the item in the claw (Scorbi-Grab-Hand): the share that do. 0: all start on the floor")
 parser.add_argument("--record", type=int, default=64, help="robots kept for render.py: the first ones")
 add_launcher_args(parser)
 parser.set_defaults(device=None, visualizer=["newton_gl"])
@@ -95,7 +96,10 @@ for pair in filter(None, args.contacts.split(",")):
     else:
         raise SystemExit(f"--contacts: unknown setting {key}")
 
-out = {k: getattr(args, k) for k in ("task", "driver", "seconds", "num_envs", "contacts")}
+if hasattr(env_cfg.events, "in_hand"):
+    env_cfg.events.in_hand.params["share"] = args.in_hand
+
+out = {k: getattr(args, k) for k in ("task", "driver", "seconds", "num_envs", "contacts", "in_hand")}
 
 with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     import gymnasium as gym
