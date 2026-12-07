@@ -48,6 +48,7 @@ _VARIANTS += [("Scorbi-Grab-Clear", "grab:GrabClearEnvCfg"), ("Scorbi-Grab-Pinch
 _VARIANTS += [("Scorbi-Grab-Hold", "grab:GrabHoldEnvCfg")]  # friction that holds a pinched item (elliptic cone, impratio 100)
 _VARIANTS += [("Scorbi-Grab-Hold2", "grab:GrabHold2EnvCfg"), ("Scorbi-Grab-Hand", "grab:GrabHandEnvCfg")]  # the squeeze fixed and targets in range; and half the tries start in the hand
 _VARIANTS += [("Scorbi-Grab-Still", "grab:GrabStillEnvCfg"), ("Scorbi-Grab-Gentle", "grab:GrabGentleEnvCfg")]  # a hold that is still; and a squeeze under the rated torque
+_VARIANTS += [("Scorbi-Grab-Calm", "grab:GrabCalmEnvCfg"), ("Scorbi-Grab-Mixed", "grab:GrabMixedEnvCfg")]  # a body that stands still under the item; and the item's friction from 0.8 to 1.5
 for _id, _cfg in _VARIANTS:
     gym.register(
         id=_id,

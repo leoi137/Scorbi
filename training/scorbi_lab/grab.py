@@ -185,6 +185,19 @@ def claw_over(env, claw_cfg: SceneEntityCfg, rated: float = 0.36) -> torch.Tenso
     return torch.square((torque - rated).clamp(min=0.0))
 
 
+def body_moving(env, asset_cfg: SceneEntityCfg, arm: float = 0.15, height: float = LIFT, near: float = 0.04) -> torch.Tensor:
+    """While the item is held: the body's speed squared, its turning counted as the speed of a point `arm` from its middle [m^2/s^2].
+
+    Nothing in the grab priced what the legs do once the item is up: the action noise on the legs grew to 1.0 to 1.5
+    while the arm's stayed at 0.1 to 0.2, and the body shook the item it held (research 0049).
+    """
+    data = env.scene[asset_cfg.name].data
+    v = torch.nan_to_num(data.root_lin_vel_b.torch, nan=0.0)
+    w = torch.nan_to_num(data.root_ang_vel_b.torch, nan=0.0)
+    up = (item_rise(env) >= height) & (grip_to_item(env, asset_cfg).norm(dim=1) < near)
+    return (v.square().sum(dim=1) + arm**2 * w.square().sum(dim=1)) * up
+
+
 def all_torque(env, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
     """All 15 motors' torques, squared and summed [N^2 m^2]."""
     return torch.sum(torch.square(torch.nan_to_num(env.scene[asset_cfg.name].actuators.applied_effort.torch, nan=0.0)), dim=1)
@@ -521,3 +534,34 @@ class GrabGentleEnvCfg(GrabStillEnvCfg):
     """Task ``Scorbi-Grab-Gentle``: Grab-Still, and a cost on the claw's torque over the servo's rated 0.36 N m."""
 
     rewards: GrabGentleRewardsCfg = GrabGentleRewardsCfg()
+
+
+# ── a body that stands still under what it holds, and fingertips from bare to soft (research 0049) ──
+@configclass
+class GrabCalmRewardsCfg(GrabGentleRewardsCfg):
+    # A body moving at 0.3 m/s costs 4.5 a second, what the hold pays; the 0.07 m/s of `grab_gentle_a` costs 0.2.
+    body_moving = RewTerm(func=body_moving, weight=-50.0, params={"asset_cfg": FOREARM})
+
+
+@configclass
+class GrabCalmEnvCfg(GrabGentleEnvCfg):
+    """Task ``Scorbi-Grab-Calm``: Grab-Gentle, and a cost on the body's motion while the item is held."""
+
+    rewards: GrabCalmRewardsCfg = GrabCalmRewardsCfg()
+
+
+@configclass
+class GrabMixedEventsCfg(GrabHandEventsCfg):
+    # Each robot's item has its own friction, drawn once: 0.8 for a bare PETG finger, 1.5 for a soft tip.
+    item_friction = EventTerm(
+        func=mdp.randomize_rigid_body_material,
+        mode="startup",
+        params={"asset_cfg": SceneEntityCfg("item"), "static_friction_range": (0.8, HOLD_FRICTION), "dynamic_friction_range": (0.8, HOLD_FRICTION), "restitution_range": (0.0, 0.0), "num_buckets": 64},
+    )
+
+
+@configclass
+class GrabMixedEnvCfg(GrabGentleEnvCfg):
+    """Task ``Scorbi-Grab-Mixed``: Grab-Gentle, with the item's friction drawn from 0.8 to 1.5 for each robot."""
+
+    events: GrabMixedEventsCfg = GrabMixedEventsCfg()

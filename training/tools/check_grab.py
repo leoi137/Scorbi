@@ -93,6 +93,8 @@ for pair in filter(None, args.contacts.split(",")):
         env_cfg.sim.physics.num_substeps = int(value)
     elif key == "friction":
         env_cfg.scene.item.spawn.physics_material.static_friction = env_cfg.scene.item.spawn.physics_material.dynamic_friction = float(value)
+        if hasattr(env_cfg.events, "item_friction"):  # a task that draws the item's friction: every robot gets this one
+            env_cfg.events.item_friction.params["static_friction_range"] = env_cfg.events.item_friction.params["dynamic_friction_range"] = (float(value), float(value))
     else:
         raise SystemExit(f"--contacts: unknown setting {key}")
 

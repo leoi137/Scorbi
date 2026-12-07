@@ -207,6 +207,11 @@ def learn(self: OnPolicyRunner, num_learning_iterations: int, init_at_random_ep_
 
     out = os.path.join(self.logger.log_dir, "scorbi")
     os.makedirs(out, exist_ok=True)
+    entropy = os.environ.get("SCORBI_ENTROPY")  # the weight of the bonus for action noise, in place of the settings' 0.005
+    if entropy:
+        assert hasattr(self.alg, "entropy_coef")
+        self.alg.entropy_coef = float(entropy)
+        self.cfg["algorithm"]["entropy_coef"] = float(entropy)
     start = os.environ.get("SCORBI_START_FROM")
     write_manifest(self, out, start_from(self, start) if start and self.current_learning_iteration == 0 else None)
     u = self.env.unwrapped
