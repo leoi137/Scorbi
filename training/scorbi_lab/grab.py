@@ -308,6 +308,52 @@ class JointPositionActionInRangeCfg(JointPositionActionCfg):
     class_type: type = JointPositionActionInRange
 
 
+class SteadyJointPositionAction(JointPositionActionInRange):
+    """Targets in range, with how far each moved since the last control step, and an optional low-pass on them.
+
+    The grabs of research 0048 and 0049 hold the cube with the shoulder and elbow targets flipping back and forth
+    on every control step (25 Hz): the arm trembles at 1 rad/s, the cube moves at 0.1 m/s and works its way out of
+    the fingers. `change` is what a cost needs to price that. `smoothing` under 1 sends
+    target = last target + smoothing x (asked - last target), which a real control loop can do in one line.
+    """
+
+    cfg: "SteadyJointPositionActionCfg"
+
+    def __init__(self, cfg, env):
+        super().__init__(cfg, env)
+        self.change = torch.zeros_like(self._lowest)
+        """How far each target moved since the last control step [rad]. Zero on a try's first step."""
+        self._last = torch.zeros_like(self._lowest)
+        self._fresh = torch.ones(self.num_envs, dtype=torch.bool, device=self.device)
+
+    def process_actions(self, actions: torch.Tensor):
+        super().process_actions(actions)
+        asked = self._processed_actions
+        # a try starts from where the joints are, not from the last try's targets
+        last = torch.where(self._fresh[:, None], torch.nan_to_num(self._asset.data.joint_pos.torch[:, self._joint_ids], nan=0.0), self._last)
+        sent = last + self.cfg.smoothing * (asked - last)
+        self.change = torch.where(self._fresh[:, None], torch.zeros_like(sent), sent - last)
+        self._processed_actions = sent
+        self._last = sent.clone()
+        self._fresh[:] = False
+
+    def reset(self, env_ids=None) -> None:
+        super().reset(env_ids)
+        self._fresh[slice(None) if env_ids is None else env_ids] = True
+
+
+@configclass
+class SteadyJointPositionActionCfg(JointPositionActionCfg):
+    class_type: type = SteadyJointPositionAction
+    smoothing: float = 1.0
+    """1 sends the target that was asked for. 0.3 lets a flip on every step through at 18% and white noise at 42%."""
+
+
+def target_rate(env, term: str = "joint_pos") -> torch.Tensor:
+    """How far the 15 targets moved since the last control step, squared and summed [rad^2]."""
+    return torch.sum(torch.square(env.action_manager.get_term(term).change), dim=1)
+
+
 @configclass
 class GrabActionsCfg:
     joint_pos = JointPositionActionCfg(**TARGETS)
@@ -565,3 +611,36 @@ class GrabMixedEnvCfg(GrabGentleEnvCfg):
     """Task ``Scorbi-Grab-Mixed``: Grab-Gentle, with the item's friction drawn from 0.8 to 1.5 for each robot."""
 
     events: GrabMixedEventsCfg = GrabMixedEventsCfg()
+
+
+# ── a hold that does not tremble (research 0050) ──────────────────────────
+@configclass
+class GrabSmoothActionsCfg:
+    joint_pos = SteadyJointPositionActionCfg(**TARGETS)
+
+
+@configclass
+class GrabSmoothRewardsCfg(GrabGentleRewardsCfg):
+    # Two arm targets flipping 0.1 rad on every step cost 0.6 a second; the whole pick-up of `grab_mixed_a` about 0.3 once.
+    # Action noise is priced too: 0.2 on the arm's two joints costs 4.8 a second.
+    target_rate = RewTerm(func=target_rate, weight=-30.0)
+
+
+@configclass
+class GrabSmoothEnvCfg(GrabMixedEnvCfg):
+    """Task ``Scorbi-Grab-Smooth``: Grab-Mixed, and a cost on how far the targets move from one control step to the next."""
+
+    actions: GrabSmoothActionsCfg = GrabSmoothActionsCfg()
+    rewards: GrabSmoothRewardsCfg = GrabSmoothRewardsCfg()
+
+
+@configclass
+class GrabFilterActionsCfg:
+    joint_pos = SteadyJointPositionActionCfg(**TARGETS, smoothing=0.3)
+
+
+@configclass
+class GrabFilterEnvCfg(GrabMixedEnvCfg):
+    """Task ``Scorbi-Grab-Filter``: Grab-Mixed, with every target low-passed (smoothing 0.3) between the policy and the servos."""
+
+    actions: GrabFilterActionsCfg = GrabFilterActionsCfg()
