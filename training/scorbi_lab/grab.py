@@ -369,6 +369,9 @@ class SteadyJointPositionAction(JointPositionActionInRange):
         # a try starts from where the joints are, not from the last try's targets
         last = torch.where(self._fresh[:, None], torch.nan_to_num(self._asset.data.joint_pos.torch[:, self._joint_ids], nan=0.0), self._last)
         sent = last + self.cfg.smoothing * (asked - last)
+        if self.cfg.max_rate is not None:  # no target moves faster than this, whatever was asked
+            most = self.cfg.max_rate * self._env.step_dt
+            sent = last + (sent - last).clamp(-most, most)
         self.change = torch.where(self._fresh[:, None], torch.zeros_like(sent), sent - last)
         self._processed_actions = sent
         self._last = sent.clone()
@@ -384,6 +387,8 @@ class SteadyJointPositionActionCfg(JointPositionActionCfg):
     class_type: type = SteadyJointPositionAction
     smoothing: float = 1.0
     """1 sends the target that was asked for. 0.3 lets a flip on every step through at 18% and white noise at 42%."""
+    max_rate: float | None = None
+    """The fastest a target may move [rad/s], after the low-pass. None: no limit. The servo turns at 9.6 rad/s with no load."""
 
 
 def target_rate(env, term: str = "joint_pos") -> torch.Tensor:
@@ -814,3 +819,58 @@ class GrabSoftEnvCfg(GrabItemsEnvCfg):
     """Task ``Scorbi-Grab-Soft``: Grab-Slow, and a cost on the legs' and the arm's torque over the servo's rated 0.36 N m."""
 
     rewards: GrabSoftRewardsCfg = GrabSoftRewardsCfg()
+
+
+# ── a pick-up that cannot be a lunge (research 0055) ──────────────────────
+@configclass
+class GrabRateActionsCfg:
+    joint_pos = SteadyJointPositionActionCfg(**TARGETS, smoothing=0.3, max_rate=3.0)
+
+
+@configclass
+class GrabRateEnvCfg(GrabItemsEnvCfg):
+    """Task ``Scorbi-Grab-Rate``: Grab-Items, and no target moves faster than 3 rad/s, a third of the servo's speed.
+
+    A price on the body's motion stopped the pick-up (research 0055). This is a limit, not a price, and one line in
+    the real control loop, as the low-pass is.
+    """
+
+    actions: GrabRateActionsCfg = GrabRateActionsCfg()
+
+
+@configclass
+class GrabRateHalfActionsCfg:
+    joint_pos = SteadyJointPositionActionCfg(**TARGETS, smoothing=0.3, max_rate=1.5)
+
+
+@configclass
+class GrabRateHalfEnvCfg(GrabItemsEnvCfg):
+    """Task ``Scorbi-Grab-Rate-Half``: Grab-Rate with the limit at 1.5 rad/s."""
+
+    actions: GrabRateHalfActionsCfg = GrabRateHalfActionsCfg()
+
+
+# ── an item that is held is kept (research 0055) ──────────────────────────
+def let_go(env, asset_cfg: SceneEntityCfg, height: float = LIFT, near: float = 0.04) -> torch.Tensor:
+    """1 on the control step an item that was held up (30 mm off the floor, between the fingers) no longer is. 0 otherwise.
+
+    `grab_items_a` starts 3.7 holds a robot in 10 s: it lets the item go and takes it again. A try's first step is
+    never one: what was held then was the last try's.
+    """
+    up = (item_rise(env) >= height) & (grip_to_item(env, asset_cfg).norm(dim=1) < near)
+    was = getattr(env, "_item_was_up", torch.zeros_like(up))
+    env._item_was_up = up.clone()
+    return (was & ~up & (env.episode_length_buf > 1)).float()
+
+
+@configclass
+class GrabKeepRewardsCfg(GrabGentleRewardsCfg):
+    # The reward is weight x value x 0.02 s: each time the item is let go costs 5, what 0.4 s of holding pays.
+    let_go = RewTerm(func=let_go, weight=-250.0, params={"asset_cfg": FOREARM})
+
+
+@configclass
+class GrabKeepEnvCfg(GrabItemsEnvCfg):
+    """Task ``Scorbi-Grab-Keep``: Grab-Items, and a price of 5 each time an item that was held up is let go."""
+
+    rewards: GrabKeepRewardsCfg = GrabKeepRewardsCfg()

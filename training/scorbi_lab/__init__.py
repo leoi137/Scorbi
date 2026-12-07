@@ -53,6 +53,8 @@ _VARIANTS += [("Scorbi-Grab-Smooth", "grab:GrabSmoothEnvCfg"), ("Scorbi-Grab-Fil
 _VARIANTS += [("Scorbi-Grab-Seen", "grab:GrabSeenEnvCfg"), ("Scorbi-Grab-Steady", "grab:GrabSteadyEnvCfg")]  # the item's place seen up to 10 mm off; the low-pass and the cost together
 _VARIANTS += [("Scorbi-Grab-Items", "grab:GrabItemsEnvCfg")]  # eight boxes of 16 to 30 mm and 4 to 50 g in place of the one cube
 _VARIANTS += [("Scorbi-Grab-Slow", "grab:GrabSlowEnvCfg"), ("Scorbi-Grab-Soft", "grab:GrabSoftEnvCfg")]  # a pick-up that is not a lunge: a cost on the body's motion; and on torque over the rated
+_VARIANTS += [("Scorbi-Grab-Rate", "grab:GrabRateEnvCfg"), ("Scorbi-Grab-Rate-Half", "grab:GrabRateHalfEnvCfg")]  # no target faster than 3 rad/s; than 1.5
+_VARIANTS += [("Scorbi-Grab-Keep", "grab:GrabKeepEnvCfg")]  # a price each time a held item is let go
 for _id, _cfg in _VARIANTS:
     gym.register(
         id=_id,
