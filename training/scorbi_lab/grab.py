@@ -20,6 +20,7 @@ import torch
 import isaaclab.sim as sim_utils
 from isaaclab.assets import RigidObjectCfg
 from isaaclab.envs.mdp.actions.actions_cfg import JointPositionActionCfg
+from isaaclab.envs.mdp.actions.joint_actions import JointPositionAction
 from isaaclab.managers import EventTermCfg as EventTerm
 from isaaclab.managers import ObservationGroupCfg as ObsGroup
 from isaaclab.managers import ObservationTermCfg as ObsTerm
@@ -33,7 +34,7 @@ from isaaclab.utils.noise import UniformNoiseCfg as Unoise
 import isaaclab_tasks.core.velocity.mdp as mdp
 
 from .env_cfg import ScorbiFlatEnvCfg, ScorbiSceneCfg, TerminationsCfg
-from .ladder import action_rate
+from .ladder import action_rate, leg_speed_over
 from .robot import JOINTS, MOTOR, STAND
 
 GRIP_ON_FOREARM = (0.111, 0.0, -0.00125)
@@ -43,7 +44,11 @@ ITEM_MASS = 0.02  # kg
 LIFT = 0.03  # m: how far off the floor counts as picked up
 CLAW_OPEN = 0.4  # rad: where a zero action puts the claw. The stance holds it shut (-0.38), and a shut claw pushes the item away.
 
+STRICT_NEAR = 0.02  # m: a 25 mm cube pinched between the fingers has its middle about 10 mm from the point between them
+STILL = 0.1  # m/s: an item that is held does not move faster than this; one that is juggled or carried at a run does
+
 FOREARM = SceneEntityCfg("robot", body_names="forearm")
+ALL_JOINTS = SceneEntityCfg("robot", joint_names=JOINTS, preserve_order=True)
 CLAW = SceneEntityCfg("robot", joint_names=["claw"])
 
 
@@ -109,9 +114,16 @@ def lifted(env, asset_cfg: SceneEntityCfg, height: float = LIFT, near: float = 0
     return (item_rise(env) / height).clamp(0.0, 1.0) * between
 
 
-def held(env, asset_cfg: SceneEntityCfg, height: float = LIFT, near: float = 0.04) -> torch.Tensor:
-    """1 while the item is `height` off the floor between the fingers and the robot is on its feet."""
-    return ((item_rise(env) >= height) & (grip_to_item(env, asset_cfg).norm(dim=1) < near)).float()
+def held(env, asset_cfg: SceneEntityCfg, height: float = LIFT, near: float = 0.04, slower_than: float | None = None) -> torch.Tensor:
+    """1 while the item is `height` off the floor within `near` of the point between the fingers.
+
+    With `slower_than` the item must also move slower than that [m/s]: the first probe "held" the cube
+    by throwing it up and catching it while it stumbled about (research 0044).
+    """
+    ok = (item_rise(env) >= height) & (grip_to_item(env, asset_cfg).norm(dim=1) < near)
+    if slower_than is not None:
+        ok &= item_vel(env).norm(dim=1) < slower_than
+    return ok.float()
 
 
 def all_torque(env, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
@@ -158,15 +170,45 @@ class GrabSceneCfg(ScorbiSceneCfg):
     )
 
 
+# target = offset + scale x action, for all 15 joints in the model's order. The legs as in the walk; the arm
+# can cross its whole range with actions of about 2; a zero action holds the claw open.
+TARGETS = dict(
+    asset_name="robot", joint_names=JOINTS, preserve_order=True,
+    scale={"(fl|fr|rl|rr)_.*": 0.25, "arm_.*": 1.0, "claw": 0.7},
+    use_default_offset=False, offset={**STAND, "claw": CLAW_OPEN},
+)
+
+
+class JointPositionActionInRange(JointPositionAction):
+    """Targets held inside each joint's range, as the walk's action term does: a servo cannot be told to go past its range.
+
+    The simulator's joint limits give way under the motor's full torque: the first probe pushed the
+    shoulder 0.2 rad past its range and the claw 0.3 rad (research 0044).
+    """
+
+    def __init__(self, cfg, env):
+        super().__init__(cfg, env)
+        limits = self._asset.data.joint_pos_limits.torch[:, self._joint_ids]
+        self._lowest, self._highest = limits[..., 0].clone(), limits[..., 1].clone()
+
+    def process_actions(self, actions: torch.Tensor):
+        super().process_actions(actions)
+        self._processed_actions = torch.clamp(self._processed_actions, self._lowest, self._highest)
+
+
+@configclass
+class JointPositionActionInRangeCfg(JointPositionActionCfg):
+    class_type: type = JointPositionActionInRange
+
+
 @configclass
 class GrabActionsCfg:
-    # target = offset + scale x action, for all 15 joints in the model's order. The legs as in the walk; the arm
-    # can cross its whole range with actions of about 2; a zero action holds the claw open.
-    joint_pos = JointPositionActionCfg(
-        asset_name="robot", joint_names=JOINTS, preserve_order=True,
-        scale={"(fl|fr|rl|rr)_.*": 0.25, "arm_.*": 1.0, "claw": 0.7},
-        use_default_offset=False, offset={**STAND, "claw": CLAW_OPEN},
-    )
+    joint_pos = JointPositionActionCfg(**TARGETS)
+
+
+@configclass
+class GrabServoActionsCfg:
+    joint_pos = JointPositionActionInRangeCfg(**TARGETS)
 
 
 @configclass
@@ -249,3 +291,32 @@ class GrabEnvCfg(ScorbiFlatEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         self.episode_length_s = 8.0
+
+
+# ── what a servo can do, and what a hold is (research 0044) ───────────────
+@configclass
+class GrabServoRewardsCfg(GrabRewardsCfg):
+    # The simulator does not hold a joint to the servo's 9.6 rad/s. This is the walk's `leg_speed_over` on all 15 joints:
+    # (speed over 90% of the servo's)^2, summed. At -0.1 a joint at 12 rad/s costs 1.1 a second, what reaching pays; one at
+    # 25 rad/s, where the first probe's claw and legs were, costs 27.
+    joint_speed_over = RewTerm(func=leg_speed_over, weight=-0.1, params={"asset_cfg": ALL_JOINTS})
+
+
+@configclass
+class GrabServoEnvCfg(GrabEnvCfg):
+    """Task ``Scorbi-Grab-Servo``: the grab with targets inside the joints' ranges and a price on joint speed over the servo's."""
+
+    actions: GrabServoActionsCfg = GrabServoActionsCfg()
+    rewards: GrabServoRewardsCfg = GrabServoRewardsCfg()
+
+
+@configclass
+class GrabStrictRewardsCfg(GrabServoRewardsCfg):
+    held = RewTerm(func=held, weight=4.0, params={"asset_cfg": FOREARM, "near": STRICT_NEAR, "slower_than": STILL})
+
+
+@configclass
+class GrabStrictEnvCfg(GrabServoEnvCfg):
+    """Task ``Scorbi-Grab-Strict``: Grab-Servo, and a hold pays only for an item within 20 mm of the point between the fingers that is still."""
+
+    rewards: GrabStrictRewardsCfg = GrabStrictRewardsCfg()

@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""The grab's test (research 0044): does a trained grab pick the item up and keep hold of it?
+
+    cd /workspace/isaaclab && uv run python /workspace/Scorbi/training/tools/check_grab.py \
+        --run logs/rsl_rl/scorbi_flat/<run> --iteration last --out x.json --record_dir walks/
+
+Every robot stands at its origin with the item where the task's own reset puts it, and gets one try
+of --seconds. The nominal robot: no noise on what it measures, and the policy's mean action (no
+exploration noise). A try ends early when the robot falls or knocks the item out of reach.
+
+  picked up   the item was 30 mm off the floor within 40 mm of the point between the fingers (the task's `held`)
+  held 2 s    the longest unbroken hold was 2 s or more: the plan's pass line for a grab
+  dropped     it was held for 0.5 s or more and was back on the floor before the try ended
+  held still  as held, with the item within 20 mm of that point and moving slower than 0.1 m/s: the first probe
+              "held" a cube it was juggling (research 0044). `held_still_2s` is the pass line from here on.
+
+It also says whether a servo could do what the policy did: the share of control steps a joint turned faster
+than the servo's 9.6 rad/s, how far joints were pushed past their ranges, and how far the body wandered.
+
+  --driver zero   the control: every action zero (the robot stands with its claw open)
+
+Writes one JSON object and prints it after the word RESULT. --record_dir also keeps the poses of the
+first --record robots and of their items, for render.py.
+"""
+import argparse
+import contextlib
+import json
+import os
+import sys
+
+import warp as wp
+
+wp.config.enable_backward = False
+
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
+
+from isaaclab.app import add_launcher_args, launch_simulation  # noqa: E402
+
+import isaaclab_tasks  # noqa: E402,F401
+from isaaclab.managers import SceneEntityCfg  # noqa: E402
+from isaaclab_rl.rsl_rl import RslRlVecEnvWrapper  # noqa: E402
+from isaaclab_tasks.utils import resolve_task_config, setup_preset_cli  # noqa: E402
+
+import scorbi_lab  # noqa: E402,F401
+from scorbi_lab import grab  # noqa: E402
+from scorbi_lab.robot import JOINTS, LEG_JOINTS, MOTOR, STAND_HEIGHT  # noqa: E402
+
+RATED = 0.36  # N m: the servo's rated torque (training plan); its limit in the simulator is MOTOR["effort"]
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--task", default="Scorbi-Grab")
+parser.add_argument("--driver", default="policy", choices=["policy", "zero"])
+parser.add_argument("--run", default=None)
+parser.add_argument("--iteration", default="last")
+parser.add_argument("--seconds", type=float, default=10.0, help="training episodes are 8 s; longer shows whether it keeps hold")
+parser.add_argument("--num_envs", type=int, default=1024)
+parser.add_argument("--out", required=True)
+parser.add_argument("--record_dir", default=None)
+parser.add_argument("--record", type=int, default=64, help="robots kept for render.py: the first ones")
+add_launcher_args(parser)
+parser.set_defaults(device=None, visualizer=["newton_gl"])
+args, hydra_args = setup_preset_cli(parser, sys.argv[1:])
+sys.argv = [sys.argv[0]] + hydra_args
+assert (args.driver == "policy") == bool(args.run), "--driver policy needs --run, and only it"
+TASK = args.task
+STEPS = int(round(args.seconds / 0.02))
+
+env_cfg, agent_cfg = resolve_task_config(TASK, "rsl_rl_cfg_entry_point")
+env_cfg.scene.num_envs = args.num_envs
+env_cfg.seed = 0
+env_cfg.observations.policy.enable_corruption = False
+env_cfg.episode_length_s = 1000.0  # no time up inside a try
+
+out = {k: getattr(args, k) for k in ("task", "driver", "seconds", "num_envs")}
+
+with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
+    import gymnasium as gym
+    from isaaclab_rl.entrypoints.backends.train_rsl_rl import check_rsl_rl_version, create_rsl_rl_runner, handle_deprecated_rsl_rl_cfg
+
+    env = gym.make(TASK, cfg=env_cfg)
+    cleanup.callback(env.close)
+    env = RslRlVecEnvWrapper(env, clip_actions=agent_cfg.clip_actions)
+    u = env.unwrapped
+    device = u.device
+    robot, item = u.scene["robot"], u.scene["item"]
+    d = robot.data
+    N = u.num_envs
+    origin = u.scene.env_origins.clone()
+
+    policy = None
+    if args.run:
+        run = os.path.abspath(args.run)
+        saved = [c["iteration"] for c in json.load(open(os.path.join(run, "scorbi", "checkpoints.json")))]
+        iteration = saved[-1] if args.iteration == "last" else int(args.iteration)
+        agent_cfg = handle_deprecated_rsl_rl_cfg(agent_cfg, check_rsl_rl_version())
+        runner = create_rsl_rl_runner(env, agent_cfg)
+        runner.load(os.path.join(run, "scorbi", f"ckpt_{iteration}.pt"), load_cfg={"actor": True})
+        policy = runner.get_inference_policy(device=device)
+        out["run"], out["iteration"] = os.path.basename(run), iteration
+
+    forearm = SceneEntityCfg("robot", body_names="forearm")
+    forearm.resolve(u.scene)
+    names = list(robot.joint_names)
+    order = [names.index(j) for j in JOINTS]
+    claw, legs = names.index("claw"), [names.index(j) for j in LEG_JOINTS]
+    arm = [names.index("arm_shoulder"), names.index("arm_elbow")]
+    identity = d.default_root_pose.torch[0, 3:7].tolist()
+    quat_order = "xyzw" if abs(identity[3]) > 0.5 else "wxyz"
+
+    K = min(args.record, N) if args.record_dir else 0
+    z = lambda *shape: torch.zeros(*shape, device=device)  # noqa: E731
+    nan = lambda *shape: torch.full(shape, float("nan"), device=device)  # noqa: E731
+    rec = {"root_pos": nan(STEPS + 1, K, 3), "root_quat": nan(STEPS + 1, K, 4), "joint_pos": nan(STEPS + 1, K, len(JOINTS)), "item_pos": nan(STEPS + 1, K, 3), "item_quat": nan(STEPS + 1, K, 4)}
+
+    alive = torch.ones(N, dtype=torch.bool, device=device)
+    fell, away = torch.zeros_like(alive), torch.zeros_like(alive)
+    lived = z(N)  # control steps before the try ended
+    held_steps, run_now, run_best = z(N), z(N), z(N)
+    first_held = torch.full((N,), -1.0, device=device)
+    dropped = torch.zeros_like(alive)
+    top_rise, near_sum = z(N), z(N)
+    claw_sum, arm_peak, leg_peak = z(N), z(N), z(N)
+    at_first = {k: nan(N) for k in ("base_height_mm", "pitch_deg", "claw_rad", "grip_to_item_mm")}
+    clear_sum = z(N)  # while held: how far the item's underside is over the floor [m]
+    still_steps, still_now, still_best = z(N), z(N), z(N)
+    groups = {"legs": legs, "arm": arm, "claw": [claw]}
+    over, fastest = {k: z(N) for k in groups}, {k: z(N) for k in groups}
+    limits = d.joint_pos_limits.torch
+    past_steps, past_most, path = z(N), z(N), z(N)
+    last_xy = d.root_link_pos_w.torch[:, :2].clone()
+
+    def record(t: int) -> None:
+        if K:
+            a = alive[:K]
+            rec["root_pos"][t, a] = (d.root_link_pos_w.torch - origin)[:K][a]
+            rec["root_quat"][t, a] = d.root_link_quat_w.torch[:K][a]
+            rec["joint_pos"][t, a] = d.joint_pos.torch[:K][:, order][a]
+            rec["item_pos"][t, a] = (item.data.root_link_pos_w.torch - origin)[:K][a]
+            rec["item_quat"][t, a] = item.data.root_link_quat_w.torch[:K][a]
+
+    with torch.inference_mode():
+        obs = env.get_observations()
+        start_b = grab.item_pos_b(u).clone()  # where the item lay, from the body
+        record(0)
+        for t in range(1, STEPS + 1):
+            actions = policy(obs) if policy is not None else z(N, env.num_actions)
+            obs, _, _, _ = env.step(actions)
+            done_fell, done_any = u.termination_manager.terminated.clone(), u.termination_manager.dones.clone()
+            fell |= alive & done_fell
+            away |= alive & done_any & ~done_fell
+            alive &= ~done_any  # the state after a reset is not this try's
+            lived += alive
+            rise = grab.item_rise(u)
+            gap = grab.grip_to_item(u, forearm).norm(dim=1)
+            held = alive & (rise >= grab.LIFT) & (gap < 0.04)
+            held_steps += held
+            run_now = (run_now + 1) * held
+            run_best = torch.maximum(run_best, run_now)
+            new = held & (first_held < 0)
+            if new.any():
+                g = d.projected_gravity_b.torch
+                at_first["base_height_mm"][new] = (d.root_link_pos_w.torch[:, 2] - origin[:, 2])[new] * 1000
+                at_first["pitch_deg"][new] = torch.rad2deg(torch.atan2(g[:, 0], -g[:, 2]))[new]  # nose down is positive
+                at_first["claw_rad"][new] = d.joint_pos.torch[:, claw][new]
+                at_first["grip_to_item_mm"][new] = gap[new] * 1000
+                first_held[new] = t * 0.02
+            dropped |= alive & (run_best >= 25) & ~held & (rise < 0.005)
+            top_rise = torch.maximum(top_rise, rise * alive)
+            effort = torch.nan_to_num(robot.actuators.applied_effort.torch, nan=0.0).abs()
+            claw_sum += effort[:, claw] * held
+            near_sum += gap * held
+            clear_sum += rise * held
+            arm_peak = torch.maximum(arm_peak, effort[:, arm].amax(dim=1) * alive)
+            leg_peak = torch.maximum(leg_peak, effort[:, legs].amax(dim=1) * alive)
+            still = held & (gap < grab.STRICT_NEAR) & (grab.item_vel(u).norm(dim=1) < grab.STILL)
+            still_steps += still
+            still_now = (still_now + 1) * still
+            still_best = torch.maximum(still_best, still_now)
+            speed = torch.nan_to_num(d.joint_vel.torch, nan=0.0).abs()
+            for name, cols in groups.items():
+                over[name] += (speed[:, cols] > MOTOR["velocity"]).float().mean(dim=1) * alive
+                fastest[name] = torch.maximum(fastest[name], speed[:, cols].amax(dim=1) * alive)
+            q = torch.nan_to_num(d.joint_pos.torch, nan=0.0)
+            past = torch.maximum(limits[..., 0] - q, q - limits[..., 1]).clamp(min=0.0).amax(dim=1)
+            past_steps += (past > 0.02) * alive
+            past_most = torch.maximum(past_most, past * alive)
+            xy = torch.nan_to_num(d.root_link_pos_w.torch[:, :2], nan=0.0)
+            path += (xy - last_xy).norm(dim=1) * alive
+            last_xy = xy.clone()
+            record(t)
+
+    n_held = held_steps.clamp(min=1)
+    picked = first_held > 0
+    passed = run_best >= 100  # 2 s
+    share = lambda mask: round(float(mask.float().mean()), 4)  # noqa: E731
+    mean_of = lambda v, mask: round(float(v[mask].mean()), 3) if mask.any() else None  # noqa: E731
+    out.update(
+        picked_up=share(picked),
+        held_2s=share(passed),
+        held_to_the_end=share(alive & (run_now > 0)),
+        held_still_2s=share(still_best >= 100),
+        share_of_time_held_still=round(float((still_steps / STEPS).mean()), 4),
+        longest_still_hold_seconds_mean=round(float(still_best.mean()) * 0.02, 2),
+        joint_speed={name: {"share_of_steps_over_servo_speed": round(float((over[name] / lived.clamp(min=1)).mean()), 4), "fastest_rad_s_mean": round(float(fastest[name].mean()), 1)} for name in groups},
+        joints_past_range={"share_of_steps_over_0.02_rad": round(float((past_steps / lived.clamp(min=1)).mean()), 4), "furthest_rad": round(float(past_most.max()), 3)},
+        body_path_m_mean=round(float(path.mean()), 3),
+        servo_speed_rad_s=MOTOR["velocity"],
+        dropped=share(dropped),
+        fell=share(fell),
+        item_knocked_away=share(away),
+        never_off_the_floor=share(top_rise < 0.005),
+        share_of_time_held=round(float((held_steps / STEPS).mean()), 4),
+        seconds_to_first_hold={"mean": mean_of(first_held, picked), "p90": round(float(torch.quantile(first_held[picked], 0.9)), 2) if picked.any() else None},
+        at_first_hold={k: mean_of(v, picked) for k, v in at_first.items()},
+        while_held={
+            "claw_torque_n_m": mean_of(claw_sum / n_held, picked),
+            "claw_torque_share_of_rated": mean_of(claw_sum / n_held / RATED, picked),
+            "grip_to_item_mm": mean_of(near_sum / n_held * 1000, picked),
+            "item_underside_over_floor_mm": mean_of(clear_sum / n_held * 1000, picked),
+        },
+        peak_torque_share_of_limit={"arm": round(float(arm_peak.mean()) / MOTOR["effort"], 3), "legs": round(float(leg_peak.mean()) / MOTOR["effort"], 3),
+                                    "robots_with_a_leg_at_the_limit": share(leg_peak >= 0.999 * MOTOR["effort"]), "robots_with_the_arm_at_the_limit": share(arm_peak >= 0.999 * MOTOR["effort"])},
+        stand_height_mm=round(STAND_HEIGHT * 1000, 1),
+    )
+    # by where the item lay: ahead of the body's origin, and to the side
+    ahead, side = start_b[:, 0], start_b[:, 1].abs()
+    edges = torch.linspace(float(ahead.min()), float(ahead.max()) + 1e-6, 4, device=device)
+    out["held_2s_by_distance_ahead"] = [{"from_m": round(float(edges[k]), 3), "to_m": round(float(edges[k + 1]), 3), "held_2s": share(passed[(ahead >= edges[k]) & (ahead < edges[k + 1])])} for k in range(3)]
+    out["held_2s_by_side"] = {"within_15mm": share(passed[side < 0.015]), "15_to_40mm": share(passed[side >= 0.015])}
+
+    if K:
+        os.makedirs(args.record_dir, exist_ok=True)
+        pos = rec["root_pos"].cpu().numpy()
+        length = np.isfinite(pos[:, :, 0]).sum(axis=0) - 1
+        np.savez_compressed(os.path.join(args.record_dir, "poses.npz"), length=length, **{k: v.cpu().numpy() for k, v in rec.items()})
+        meta = {"rate_hz": 50, "steps": STEPS, "joints": JOINTS, "quat_order": quat_order, "task": TASK, "run": out.get("run"), "iteration": out.get("iteration"),
+                "channels": {"root_pos": "metres; x and y from where the robot started, z above the floor", "item_pos": "the item's middle, as root_pos", "item_quat": quat_order,
+                             "length": "the last step with a pose: the step before a fall or before the item was knocked away, or `steps`"},
+                "item": {"shape": "box", "size_m": [grab.ITEM_SIZE] * 3, "mass_kg": grab.ITEM_MASS, "colour_rgb": [1.0, 0.45, 0.40]}}
+        episodes = [{"episode": k, "picked_up": bool(picked[k]), "held_2s": bool(passed[k]), "held_still_2s": bool(still_best[k] >= 100), "longest_still_hold_seconds": round(float(still_best[k]) * 0.02, 2), "seconds_to_first_hold": round(float(first_held[k]), 2) if picked[k] else None,
+                     "longest_hold_seconds": round(float(run_best[k]) * 0.02, 2), "dropped": bool(dropped[k]), "fell": bool(fell[k]), "item_knocked_away": bool(away[k]),
+                     "item_ahead_m": round(float(ahead[k]), 3), "item_side_m": round(float(start_b[k, 1]), 3), "seconds": round(float(length[k]) * 0.02, 2)} for k in range(K)]
+        json.dump({"meta": meta, "episodes": episodes}, open(os.path.join(args.record_dir, "episodes.json"), "w"), separators=(",", ":"))
+        out["recorded"] = {"folder": os.path.basename(os.path.abspath(args.record_dir)), "robots": K}
+    json.dump(out, open(args.out, "w"), indent=1)
+    print("RESULT", json.dumps(out))

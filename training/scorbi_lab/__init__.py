@@ -43,6 +43,7 @@ _VARIANTS += [("Scorbi-Velocity-Rough-Lift", "rough:RoughLiftEnvCfg")]  # probe:
 _VARIANTS += [("Scorbi-Velocity-Rough-Under1", "rough:RoughUnder1EnvCfg"), ("Scorbi-Velocity-Rough-Under2", "rough:RoughUnder2EnvCfg")]  # probes: the same cost per time, at two weights
 # The grab (grab.py): all 15 joints, an item on the floor, perfect sight.
 _VARIANTS += [("Scorbi-Grab", "grab:GrabEnvCfg")]
+_VARIANTS += [("Scorbi-Grab-Servo", "grab:GrabServoEnvCfg"), ("Scorbi-Grab-Strict", "grab:GrabStrictEnvCfg")]  # the servo's limits; and a hold that is still
 for _id, _cfg in _VARIANTS:
     gym.register(
         id=_id,

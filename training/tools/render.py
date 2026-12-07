@@ -53,7 +53,7 @@ def recorded_ground(folder: pathlib.Path, path_xy: np.ndarray, margin: float) ->
             "pos": [start[0] + (lo[0] + hi[0]) / 2 * cell - shift[0], start[1] + (lo[1] + hi[1]) / 2 * cell - shift[1], low], "at": at, "shift": shift}
 
 
-def studio(ball: dict | None = None, look: str = "cream", ground: dict | None = None) -> mujoco.MjModel:
+def studio(ball: dict | None = None, look: str = "cream", ground: dict | None = None, item: dict | None = None) -> mujoco.MjModel:
     """The robot on a floor with a faint grid, soft shadows and no horizon, in one of the LOOKS."""
     colours = LOOKS[look]
     spec = mujoco.MjSpec.from_file(str(ROOT / "scorpion" / "scene.xml"))
@@ -87,6 +87,10 @@ def studio(ball: dict | None = None, look: str = "cream", ground: dict | None = 
     if ball:  # the coral ball of skill 5, moved by hand to where the recording says it was
         body = spec.worldbody.add_body(name="ball", mocap=True, pos=(0, 0, -1))
         body.add_geom(type=mujoco.mjtGeom.mjGEOM_SPHERE, size=(ball["radius_m"], 0, 0), rgba=(*ball["colour_rgb"], 1.0), contype=0, conaffinity=0)
+    if item:  # the item of a grab (check_grab.py), moved and turned by hand as the recording says
+        body = spec.worldbody.add_body(name="item", mocap=True, pos=(0, 0, -1))
+        assert item["shape"] == "box", item
+        body.add_geom(type=mujoco.mjtGeom.mjGEOM_BOX, size=[v / 2 for v in item["size_m"]], rgba=(*item["colour_rgb"], 1.0), contype=0, conaffinity=0)
     m = spec.compile()
     if ground is not None:
         m.hfield_data[:] = ground["heights"].ravel()
@@ -111,6 +115,8 @@ CAMERAS = {
     "fixed": (1.10, 145.0, -16.0, False),
     # side-on and still, for a wide frame: the walk crosses the picture, so two clips with the same --hold compare speeds
     "race": (1.10, 90.0, -12.0, False),
+    # close, from the front and a little to the side: the claw and what it holds
+    "claw": (0.45, 30.0, -10.0, True),
 }
 
 parser = argparse.ArgumentParser()
@@ -142,11 +148,16 @@ if meta["quat_order"] == "xyzw":
 
 width, height = (int(v) for v in args.size.split("x"))
 ball_pos = poses["ball_pos"][: length + 1, i][good] if "ball_pos" in poses else None
+item_pos = item_quat = None
+if "item_pos" in poses:
+    item_pos, item_quat = poses["item_pos"][: length + 1, i][good], poses["item_quat"][: length + 1, i][good]
+    if meta["quat_order"] == "xyzw":
+        item_quat = item_quat[:, [3, 0, 1, 2]]
 terrain = recorded_ground(folder, pos[:, :2], args.ground_margin)
 if terrain:
     pos = pos.copy()
     pos[:, :2] -= terrain["shift"]
-m = studio(meta.get("ball") if ball_pos is not None else None, args.look, terrain)
+m = studio(meta.get("ball") if ball_pos is not None else None, args.look, terrain, meta.get("item") if item_pos is not None else None)
 
 
 def aim(x: float, y: float) -> list[float]:
@@ -190,12 +201,22 @@ if not follows:
         if np.all(np.abs(seen @ right) + 0.20 <= 0.9 * half_width * (seen @ forward)):
             break
         cam.distance += 0.05
+
+
+def place_things(t: int) -> None:
+    """The ball or the item, where the recording says it was at step t."""
+    if ball_pos is not None:
+        d.mocap_pos[0] = ball_pos[t]
+    if item_pos is not None:
+        k = m.body("item").mocapid[0]
+        d.mocap_pos[k], d.mocap_quat[k] = item_pos[t], item_quat[t]
+
+
 frames = [min(first + int(round(k * rate / args.fps)), last) for k in range(int((last - first) / rate * args.fps) + 1)]
 if args.still is not None:
     t = min(int(args.still * rate), len(pos) - 1)
     d.qpos[:3], d.qpos[3:7], d.qpos[7:] = pos[t], quat[t], joints[t]
-    if ball_pos is not None:
-        d.mocap_pos[0] = ball_pos[t]
+    place_things(t)
     mujoco.mj_forward(m, d)
     cam.lookat[:] = aim(pos[t, 0], pos[t, 1])
     renderer.update_scene(d, cam)
@@ -210,8 +231,7 @@ ffmpeg = subprocess.Popen(
 )
 for t in frames:
     d.qpos[:3], d.qpos[3:7], d.qpos[7:] = pos[t], quat[t], joints[t]
-    if ball_pos is not None:
-        d.mocap_pos[0] = ball_pos[t]
+    place_things(t)
     mujoco.mj_forward(m, d)
     if follows:  # a slight lag, so the robot moves in the frame
         look += 0.15 * (np.array(aim(pos[t, 0], pos[t, 1])) - look)
