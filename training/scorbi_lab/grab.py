@@ -48,6 +48,8 @@ STRICT_NEAR = 0.02  # m: a 25 mm cube pinched between the fingers has its middle
 STILL = 0.1  # m/s: an item that is held does not move faster than this; one that is juggled or carried at a run does
 TIPPED = 0.010  # m: a 25 mm cube tipped onto an edge has its middle 5.2 mm higher, onto a corner 9.2 mm. Over this it is off the floor.
 PINCH_TORQUE = 0.3  # share of the claw motor's limit that is a full pinch: 11 N at the finger's middle, 50 times the cube's weight
+HOLD_TORQUE = 0.15  # share of the limit: 0.18 N m, half the servo's rated torque. Nothing pays for a harder squeeze.
+HOLD_FRICTION = 1.5  # the item's friction in Grab-Hold: a soft fingertip. At 0.8 the simulator loses the item from 0.3 N m of squeeze up.
 
 FOREARM = SceneEntityCfg("robot", body_names="forearm")
 ALL_JOINTS = SceneEntityCfg("robot", joint_names=JOINTS, preserve_order=True)
@@ -143,7 +145,8 @@ def squeeze(env, asset_cfg: SceneEntityCfg, claw_cfg: SceneEntityCfg, near: floa
 
     Counted only while the item's middle is within `near` of the point between the fingers and the claw
     turns slower than `still` [rad/s]: a claw closing on air also pushes shut, for the tenth of a second it
-    takes to get there. The fingers do not collide with each other or the arm, so nothing but the item stops it.
+    takes to get there. Fully shut, the fingers' faces are still 3 mm apart at the tips, so nothing but the item
+    stops the claw. (A claw held against its open limit also pushes shut a little: `grab_pinch_a` earned 0.065 a second so.)
     """
     data = env.scene[claw_cfg.name].data
     turning = torch.nan_to_num(data.joint_vel.torch[:, claw_cfg.joint_ids].reshape(-1), nan=0.0).abs()
@@ -371,3 +374,32 @@ class GrabPinchEnvCfg(GrabClearEnvCfg):
     """Task ``Scorbi-Grab-Pinch``: Grab-Clear, and 1 a second for the claw pushing shut on the item between its fingers."""
 
     rewards: GrabPinchRewardsCfg = GrabPinchRewardsCfg()
+
+
+# ── a simulator in which a pinch is a hold (research 0046) ────────────────
+@configclass
+class GrabHoldRewardsCfg(GrabClearRewardsCfg):
+    squeeze = RewTerm(func=squeeze, weight=1.0, params={"asset_cfg": FOREARM, "claw_cfg": CLAW, "full": HOLD_TORQUE})
+
+
+@configclass
+class GrabHoldEnvCfg(GrabClearEnvCfg):
+    """Task ``Scorbi-Grab-Hold``: Grab-Pinch in a simulator where a pinch is a hold, with the squeeze full at half the torque.
+
+    The hand test (check_grab.py --driver hand: a cube put between the fingers 50 mm over the floor, squeezed,
+    let go, 256 robots from a touch to fully shut) keeps the cube for 9 s in:
+      the walk's contact settings (pyramidal friction cone, impratio 1)   none, at any squeeze
+      elliptic cone, impratio 100, the item's friction 0.8                75 to 97% up to 0.3 N m, under 16% above
+      elliptic cone, impratio 100, the item's friction 1.5                all, at every squeeze
+    The fingers are a wedge that opens to the tips for anything wider than 23 mm, and the simulator's friction
+    gives way to it sooner than a real surface would. Three changes for one reason; they are not separated.
+    """
+
+    rewards: GrabHoldRewardsCfg = GrabHoldRewardsCfg()
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.sim.physics.solver_cfg.cone = "elliptic"
+        self.sim.physics.solver_cfg.impratio = 100.0
+        material = self.scene.item.spawn.physics_material
+        material.static_friction = material.dynamic_friction = HOLD_FRICTION

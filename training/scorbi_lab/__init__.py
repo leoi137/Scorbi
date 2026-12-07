@@ -45,6 +45,7 @@ _VARIANTS += [("Scorbi-Velocity-Rough-Under1", "rough:RoughUnder1EnvCfg"), ("Sco
 _VARIANTS += [("Scorbi-Grab", "grab:GrabEnvCfg")]
 _VARIANTS += [("Scorbi-Grab-Servo", "grab:GrabServoEnvCfg"), ("Scorbi-Grab-Strict", "grab:GrabStrictEnvCfg")]  # the servo's limits; and a hold that is still
 _VARIANTS += [("Scorbi-Grab-Clear", "grab:GrabClearEnvCfg"), ("Scorbi-Grab-Pinch", "grab:GrabPinchEnvCfg")]  # a lift that tipping cannot earn; and a reward for the pinch
+_VARIANTS += [("Scorbi-Grab-Hold", "grab:GrabHoldEnvCfg")]  # friction that holds a pinched item (elliptic cone, impratio 100)
 for _id, _cfg in _VARIANTS:
     gym.register(
         id=_id,

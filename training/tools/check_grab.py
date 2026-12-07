@@ -18,6 +18,10 @@ It also says whether a servo could do what the policy did: the share of control 
 than the servo's 9.6 rad/s, how far joints were pushed past their ranges, and how far the body wandered.
 
   --driver zero   the control: every action zero (the robot stands with its claw open)
+  --driver hand   no policy: is a pinch a hold in this simulator? The robot stands, points its claw straight down 50 mm
+                  over the floor, and the item is put between the open fingers and kept there for half a second while
+                  the claw closes. Then it is let go. Each robot closes its claw to a different angle, from just
+                  touching to fully shut. Adds `hand`: how long the item stayed, by how hard the claw pushed.
 
 Writes one JSON object and prints it after the word RESULT. --record_dir also keeps the poses of the
 first --record robots and of their items, for render.py.
@@ -25,6 +29,7 @@ first --record robots and of their items, for render.py.
 import argparse
 import contextlib
 import json
+import math
 import os
 import sys
 
@@ -50,13 +55,14 @@ RATED = 0.36  # N m: the servo's rated torque (training plan); its limit in the 
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--task", default="Scorbi-Grab")
-parser.add_argument("--driver", default="policy", choices=["policy", "zero"])
+parser.add_argument("--driver", default="policy", choices=["policy", "zero", "hand"])
 parser.add_argument("--run", default=None)
 parser.add_argument("--iteration", default="last")
 parser.add_argument("--seconds", type=float, default=10.0, help="training episodes are 8 s; longer shows whether it keeps hold")
 parser.add_argument("--num_envs", type=int, default=1024)
 parser.add_argument("--out", required=True)
 parser.add_argument("--record_dir", default=None)
+parser.add_argument("--contacts", default="", help="for --driver hand: try other contact settings, as cone=elliptic,impratio=100,dt=0.0025,friction=1.5")
 parser.add_argument("--record", type=int, default=64, help="robots kept for render.py: the first ones")
 add_launcher_args(parser)
 parser.set_defaults(device=None, visualizer=["newton_gl"])
@@ -72,7 +78,24 @@ env_cfg.seed = 0
 env_cfg.observations.policy.enable_corruption = False
 env_cfg.episode_length_s = 1000.0  # no time up inside a try
 
-out = {k: getattr(args, k) for k in ("task", "driver", "seconds", "num_envs")}
+for pair in filter(None, args.contacts.split(",")):
+    key, value = pair.split("=")
+    if key == "cone":
+        env_cfg.sim.physics.solver_cfg.cone = value
+    elif key == "impratio":
+        env_cfg.sim.physics.solver_cfg.impratio = float(value)
+    elif key == "dt":  # the control step stays 0.02 s
+        env_cfg.sim.dt = float(value)
+        env_cfg.decimation = int(round(0.02 / float(value)))
+        env_cfg.sim.render_interval = env_cfg.decimation
+    elif key == "substeps":
+        env_cfg.sim.physics.num_substeps = int(value)
+    elif key == "friction":
+        env_cfg.scene.item.spawn.physics_material.static_friction = env_cfg.scene.item.spawn.physics_material.dynamic_friction = float(value)
+    else:
+        raise SystemExit(f"--contacts: unknown setting {key}")
+
+out = {k: getattr(args, k) for k in ("task", "driver", "seconds", "num_envs", "contacts")}
 
 with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     import gymnasium as gym
@@ -139,13 +162,36 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
             rec["item_pos"][t, a] = (item.data.root_link_pos_w.torch - origin)[:K][a]
             rec["item_quat"][t, a] = item.data.root_link_quat_w.torch[:K][a]
 
+    # --driver hand: the arm's two joints and the claw, as actions (target = offset + scale x action; grab.TARGETS)
+    HAND = args.driver == "hand"
+    ARM_DOWN, PUT, SHUT, LET_GO = (0.0, -math.pi / 2), 25, 35, 50  # shoulder and elbow [rad]; control steps
+    shut_to = torch.linspace(0.06, float(d.joint_pos_limits.torch[0, claw, 0]), N, device=device)  # a 25 mm cube just touches at about 0.06 rad
+    kept, kept_steps = torch.ones(N, dtype=torch.bool, device=device), z(N)
+    gap_end, squeeze_sum = nan(N), z(N)
+
+    def hand_actions(t: int) -> torch.Tensor:
+        a = z(N, env.num_actions)
+        a[:, 12] = (ARM_DOWN[0] - grab.STAND["arm_shoulder"]) / 1.0
+        a[:, 13] = (ARM_DOWN[1] - grab.STAND["arm_elbow"]) / 1.0
+        if t >= SHUT:
+            a[:, 14] = (shut_to - grab.CLAW_OPEN) / 0.7
+        return a
+
+    def put_item() -> None:
+        pose = torch.cat([grab.grip_pos_w(u, forearm), d.body_link_quat_w.torch[:, forearm.body_ids].reshape(-1, 4)], dim=1)
+        ids = torch.arange(N, device=device)
+        item.write_root_pose_to_sim_index(root_pose=pose, env_ids=ids)
+        item.write_root_velocity_to_sim_index(root_velocity=z(N, 6), env_ids=ids)
+
     with torch.inference_mode():
         obs = env.get_observations()
         start_b = grab.item_pos_b(u).clone()  # where the item lay, from the body
         record(0)
         for t in range(1, STEPS + 1):
-            actions = policy(obs) if policy is not None else z(N, env.num_actions)
+            actions = policy(obs) if policy is not None else hand_actions(t) if HAND else z(N, env.num_actions)
             obs, _, _, _ = env.step(actions)
+            if HAND and PUT <= t < LET_GO:
+                put_item()
             done_fell, done_any = u.termination_manager.terminated.clone(), u.termination_manager.dones.clone()
             fell |= alive & done_fell
             away |= alive & done_any & ~done_fell
@@ -185,6 +231,11 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
             past = torch.maximum(limits[..., 0] - q, q - limits[..., 1]).clamp(min=0.0).amax(dim=1)
             past_steps += (past > 0.02) * alive
             past_most = torch.maximum(past_most, past * alive)
+            if HAND and t > LET_GO:
+                kept &= alive & (gap < grab.STRICT_NEAR)  # its middle within 20 mm of the point between the fingers
+                kept_steps += kept
+                squeeze_sum += effort[:, claw] * kept
+                gap_end = torch.where(kept, gap, gap_end)
             xy = torch.nan_to_num(d.root_link_pos_w.torch[:, :2], nan=0.0)
             path += (xy - last_xy).norm(dim=1) * alive
             last_xy = xy.clone()
@@ -223,6 +274,18 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                                     "robots_with_a_leg_at_the_limit": share(leg_peak >= 0.999 * MOTOR["effort"]), "robots_with_the_arm_at_the_limit": share(arm_peak >= 0.999 * MOTOR["effort"])},
         stand_height_mm=round(STAND_HEIGHT * 1000, 1),
     )
+    if HAND:
+        free = (STEPS - LET_GO) * 0.02
+        groups8 = torch.arange(N, device=device) * 8 // N
+        out["hand"] = {
+            "seconds_after_letting_go": round(free, 2),
+            "kept_to_the_end": share(kept),
+            "by_claw_target": [{"claw_told_to_rad": [round(float(shut_to[groups8 == k][0]), 3), round(float(shut_to[groups8 == k][-1]), 3)],
+                                "kept_to_the_end": share(kept[groups8 == k]), "seconds_kept_mean": round(float(kept_steps[groups8 == k].mean()) * 0.02, 2),
+                                "seconds_kept_longest": round(float(kept_steps[groups8 == k].max()) * 0.02, 2),
+                                "claw_torque_n_m_while_kept": round(float((squeeze_sum / kept_steps.clamp(min=1))[groups8 == k].mean()), 3),
+                                "item_from_grip_mm_at_the_end": round(float(gap_end[groups8 == k].nanmean()) * 1000, 1) if kept[groups8 == k].any() else None} for k in range(8)],
+        }
     # by where the item lay: ahead of the body's origin, and to the side
     ahead, side = start_b[:, 0], start_b[:, 1].abs()
     edges = torch.linspace(float(ahead.min()), float(ahead.max()) + 1e-6, 4, device=device)
