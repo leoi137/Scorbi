@@ -46,6 +46,8 @@ CLAW_OPEN = 0.4  # rad: where a zero action puts the claw. The stance holds it s
 
 STRICT_NEAR = 0.02  # m: a 25 mm cube pinched between the fingers has its middle about 10 mm from the point between them
 STILL = 0.1  # m/s: an item that is held does not move faster than this; one that is juggled or carried at a run does
+TIPPED = 0.010  # m: a 25 mm cube tipped onto an edge has its middle 5.2 mm higher, onto a corner 9.2 mm. Over this it is off the floor.
+PINCH_TORQUE = 0.3  # share of the claw motor's limit that is a full pinch: 11 N at the finger's middle, 50 times the cube's weight
 
 FOREARM = SceneEntityCfg("robot", body_names="forearm")
 ALL_JOINTS = SceneEntityCfg("robot", joint_names=JOINTS, preserve_order=True)
@@ -124,6 +126,30 @@ def held(env, asset_cfg: SceneEntityCfg, height: float = LIFT, near: float = 0.0
     if slower_than is not None:
         ok &= item_vel(env).norm(dim=1) < slower_than
     return ok.float()
+
+
+def lifted_clear(env, asset_cfg: SceneEntityCfg, height: float = LIFT, clear: float = TIPPED, near: float = 0.04) -> torch.Tensor:
+    """`lifted`, counted from `clear` up: 0 until the item's middle is `clear` over where it rests, 1 at `height`.
+
+    `lifted` paid 1 a second for a cube tipped onto an edge (5 mm of "rise"), as much as reaching,
+    and both servo-limited probes stopped there (research 0045).
+    """
+    between = grip_to_item(env, asset_cfg).norm(dim=1) < near
+    return ((item_rise(env) - clear) / (height - clear)).clamp(0.0, 1.0) * between
+
+
+def squeeze(env, asset_cfg: SceneEntityCfg, claw_cfg: SceneEntityCfg, near: float = STRICT_NEAR, full: float = PINCH_TORQUE, still: float = 1.0) -> torch.Tensor:
+    """How hard the claw's motor pushes shut on something that stops it, as a share of `full` and up to 1.
+
+    Counted only while the item's middle is within `near` of the point between the fingers and the claw
+    turns slower than `still` [rad/s]: a claw closing on air also pushes shut, for the tenth of a second it
+    takes to get there. The fingers do not collide with each other or the arm, so nothing but the item stops it.
+    """
+    data = env.scene[claw_cfg.name].data
+    turning = torch.nan_to_num(data.joint_vel.torch[:, claw_cfg.joint_ids].reshape(-1), nan=0.0).abs()
+    pushing_shut = (-claw_effort(env, claw_cfg).reshape(-1) / full).clamp(0.0, 1.0)  # shut is the negative way
+    between = grip_to_item(env, asset_cfg).norm(dim=1) < near
+    return pushing_shut * between * (turning < still)
 
 
 def all_torque(env, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
@@ -320,3 +346,28 @@ class GrabStrictEnvCfg(GrabServoEnvCfg):
     """Task ``Scorbi-Grab-Strict``: Grab-Servo, and a hold pays only for an item within 20 mm of the point between the fingers that is still."""
 
     rewards: GrabStrictRewardsCfg = GrabStrictRewardsCfg()
+
+
+# ── off the floor is not tipped, and a pinch (research 0045) ──────────────
+@configclass
+class GrabClearRewardsCfg(GrabServoRewardsCfg):
+    lifted = RewTerm(func=lifted_clear, weight=6.0, params={"asset_cfg": FOREARM})
+
+
+@configclass
+class GrabClearEnvCfg(GrabServoEnvCfg):
+    """Task ``Scorbi-Grab-Clear``: Grab-Servo, and the lift pays only from 10 mm up, which a tipped cube cannot reach."""
+
+    rewards: GrabClearRewardsCfg = GrabClearRewardsCfg()
+
+
+@configclass
+class GrabPinchRewardsCfg(GrabClearRewardsCfg):
+    squeeze = RewTerm(func=squeeze, weight=1.0, params={"asset_cfg": FOREARM, "claw_cfg": CLAW})
+
+
+@configclass
+class GrabPinchEnvCfg(GrabClearEnvCfg):
+    """Task ``Scorbi-Grab-Pinch``: Grab-Clear, and 1 a second for the claw pushing shut on the item between its fingers."""
+
+    rewards: GrabPinchRewardsCfg = GrabPinchRewardsCfg()
