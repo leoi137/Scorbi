@@ -169,6 +169,22 @@ def targets_beyond_range(env, term: str = "joint_pos") -> torch.Tensor:
     return torch.sum(torch.square(env.action_manager.get_term(term).beyond), dim=1)
 
 
+def held_still(env, asset_cfg: SceneEntityCfg, height: float = LIFT, near: float = STRICT_NEAR, still: float = STILL) -> torch.Tensor:
+    """1 for an item `height` off the floor, within `near` of the point between the fingers and at rest; a half at `still` [m/s].
+
+    `held` with `slower_than` pays all or nothing. Under the noise a policy explores with, an item in the claw is
+    seldom slower than 0.1 m/s, and all or nothing then says nothing about which way is stiller (research 0048).
+    """
+    ok = (item_rise(env) >= height) & (grip_to_item(env, asset_cfg).norm(dim=1) < near)
+    return ok.float() / (1.0 + torch.square(item_vel(env).norm(dim=1) / still))
+
+
+def claw_over(env, claw_cfg: SceneEntityCfg, rated: float = 0.36) -> torch.Tensor:
+    """How far over the servo's rated torque the claw's motor pushes, squared [N^2 m^2]. A servo held over it overheats."""
+    torque = claw_effort(env, claw_cfg).reshape(-1).abs() * MOTOR["effort"]
+    return torch.square((torque - rated).clamp(min=0.0))
+
+
 def all_torque(env, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
     """All 15 motors' torques, squared and summed [N^2 m^2]."""
     return torch.sum(torch.square(torch.nan_to_num(env.scene[asset_cfg.name].actuators.applied_effort.torch, nan=0.0)), dim=1)
@@ -479,3 +495,29 @@ class GrabHandEnvCfg(GrabHold2EnvCfg):
     """Task ``Scorbi-Grab-Hand``: Grab-Hold2, and half the tries start with the item in the claw (the others on the floor, as before)."""
 
     events: GrabHandEventsCfg = GrabHandEventsCfg()
+
+
+# ── a hold that is still, and a squeeze a servo can keep up (research 0048) ──
+@configclass
+class GrabStillRewardsCfg(GrabHold2RewardsCfg):
+    held = RewTerm(func=held_still, weight=4.0, params={"asset_cfg": FOREARM})
+
+
+@configclass
+class GrabStillEnvCfg(GrabHandEnvCfg):
+    """Task ``Scorbi-Grab-Still``: Grab-Hand, and the hold pays only within 20 mm of the point between the fingers, and less the faster the item moves."""
+
+    rewards: GrabStillRewardsCfg = GrabStillRewardsCfg()
+
+
+@configclass
+class GrabGentleRewardsCfg(GrabStillRewardsCfg):
+    # `grab_hand_a` held its cube with 0.79 N m, 2.2 times the rated torque: that costs 1.9 a second here. The motor's limit costs 6.7.
+    claw_over = RewTerm(func=claw_over, weight=-10.0, params={"claw_cfg": CLAW})
+
+
+@configclass
+class GrabGentleEnvCfg(GrabStillEnvCfg):
+    """Task ``Scorbi-Grab-Gentle``: Grab-Still, and a cost on the claw's torque over the servo's rated 0.36 N m."""
+
+    rewards: GrabGentleRewardsCfg = GrabGentleRewardsCfg()
