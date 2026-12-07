@@ -116,7 +116,7 @@ CAMERAS = {
     # side-on and still, for a wide frame: the walk crosses the picture, so two clips with the same --hold compare speeds
     "race": (1.10, 90.0, -12.0, False),
     # close, from the front and a little to the side: the claw and what it holds
-    "claw": (0.45, 30.0, -10.0, True),
+    "claw": (0.45, 150.0, -10.0, True),
 }
 
 parser = argparse.ArgumentParser()
