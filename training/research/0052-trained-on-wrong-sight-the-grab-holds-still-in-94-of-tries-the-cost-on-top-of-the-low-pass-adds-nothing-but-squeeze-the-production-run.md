@@ -76,3 +76,9 @@ What each result leads to:
 had get-up next. I would spend those hours on the grab instead (items of several sizes and weights, then sight that
 comes late), because the owner's requirement is a grab on real household items and one cube is far from that. Get-up
 and jump would both be left for the next session. The owner is told before it is dropped.
+
+## Corrections, 7 December 19:25 UTC
+
+- This note was written at about 19:18 UTC, not 19:30, with 33.3 GPU hours used, not 33.5. `grab_prod_a` started at
+  19:18:45 UTC; the GPU stood idle for 37 minutes before it.
+- The cube of every run so far is 25 mm and 20 g (`ITEM_MASS`), not 10 g as written under "The production run".

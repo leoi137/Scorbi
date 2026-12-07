@@ -95,9 +95,27 @@ def grip_to_item(env, asset_cfg: SceneEntityCfg) -> torch.Tensor:
     return item_pos_w(env) - grip_pos_w(env, asset_cfg)
 
 
+def item_half(env) -> torch.Tensor | None:
+    """Half of each robot's item along its own x, y and z [m], read once from the simulator's model. None where every robot has the one cube."""
+    if not hasattr(env, "_item_half"):
+        env._item_half = None
+        if isinstance(env.cfg.scene.item.spawn, sim_utils.MultiAssetSpawnerCfg):
+            import warp as wp
+
+            scale = env.scene["item"]._root_view.get_attribute("shape_scale", env.sim.physics_manager.get_model())
+            env._item_half = wp.to_torch(scale).reshape(env.num_envs, -1, 3)[:, 0].clone()
+    return env._item_half
+
+
+def item_rest(env) -> torch.Tensor | float:
+    """How high the item's middle is when it rests on the floor [m]."""
+    half = item_half(env)
+    return ITEM_SIZE / 2 if half is None else half[:, 2]
+
+
 def item_rise(env) -> torch.Tensor:
     """How far the item is over where it rests on the floor [m]."""
-    return item_pos_w(env)[:, 2] - env.scene.env_origins[:, 2] - ITEM_SIZE / 2
+    return item_pos_w(env)[:, 2] - env.scene.env_origins[:, 2] - item_rest(env)
 
 
 def item_rise_obs(env) -> torch.Tensor:
@@ -235,7 +253,8 @@ def reset_item(env, env_ids: torch.Tensor, ahead: tuple[float, float], side: tup
     pose = torch.zeros(n, 7, device=env.device)
     pose[:, 0] = origin[:, 0] + ahead[0] + r[:, 0] * (ahead[1] - ahead[0])
     pose[:, 1] = origin[:, 1] + side[0] + r[:, 1] * (side[1] - side[0])
-    pose[:, 2] = origin[:, 2] + ITEM_SIZE / 2
+    half = item_half(env)
+    pose[:, 2] = origin[:, 2] + (ITEM_SIZE / 2 if half is None else half[env_ids, 2])
     pose[:, 5], pose[:, 6] = torch.sin(yaw / 2), torch.cos(yaw / 2)  # x y z w
     item.write_root_pose_to_sim_index(root_pose=pose, env_ids=env_ids)
     item.write_root_velocity_to_sim_index(root_velocity=torch.zeros(n, 6, device=env.device), env_ids=env_ids)
@@ -258,6 +277,9 @@ def reset_in_hand(env, env_ids: torch.Tensor, share: float, asset_cfg: SceneEnti
     if not isinstance(env_ids, torch.Tensor):
         env_ids = torch.arange(env.num_envs, device=env.device)[env_ids]
     ids = env_ids[torch.rand(len(env_ids), device=env.device) < share]
+    half = item_half(env)
+    if half is not None:  # the pose below is for the 25 mm cube: robots with another item start on the floor
+        ids = ids[(half[ids] - ITEM_SIZE / 2).abs().max(dim=1).values < 0.0005]
     n = len(ids)
     if n == 0:
         return
@@ -693,3 +715,52 @@ class GrabSteadyEnvCfg(GrabFilterEnvCfg):
     """Task ``Scorbi-Grab-Steady``: Grab-Filter and Grab-Smooth together: the low-pass, and the cost on how far the targets move."""
 
     rewards: GrabSmoothRewardsCfg = GrabSmoothRewardsCfg()
+
+
+# ── items of several sizes and weights (research 0053) ────────────────────
+ITEMS = (  # width, depth, height [m], mass [kg]. Boxes with a square footprint: the claw has no wrist to line up with a long item.
+    (0.016, 0.016, 0.016, 0.004),  # a die
+    (0.020, 0.020, 0.020, 0.008),
+    (0.025, 0.025, 0.025, 0.020),  # the cube of every run before this
+    (0.025, 0.025, 0.025, 0.005),  # the same, light
+    (0.025, 0.025, 0.025, 0.050),  # the same, heavy
+    (0.030, 0.030, 0.030, 0.015),  # wider than the 23 mm between parallel fingers: a wedge
+    (0.022, 0.022, 0.035, 0.010),  # taller than wide
+    (0.030, 0.030, 0.018, 0.030),  # wider than tall
+)
+
+
+def item_index(num_envs: int, device=None) -> torch.Tensor:
+    """Which of `ITEMS` each robot has. Isaac Lab hands them out in equal blocks: the first eighth of the robots get the first item."""
+    return torch.arange(num_envs, device=device) * len(ITEMS) // num_envs
+
+
+def items_spawn() -> sim_utils.MultiAssetSpawnerCfg:
+    """One box of `ITEMS` for each robot, in equal blocks (see `item_index`)."""
+    return sim_utils.MultiAssetSpawnerCfg(
+        assets_cfg=[
+            sim_utils.CuboidCfg(
+                size=(x, y, z),
+                rigid_props=sim_utils.UsdPhysicsRigidBodyCfg(),
+                mass_props=sim_utils.MassCfg(mass=mass),
+                collision_props=sim_utils.UsdPhysicsCollisionCfg(),
+                physics_material=sim_utils.RigidBodyMaterialCfg(static_friction=0.8, dynamic_friction=0.8),
+                visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(1.0, 0.45, 0.40)),
+            )
+            for x, y, z, mass in ITEMS
+        ],
+        random_choice=False,
+    )
+
+
+@configclass
+class GrabItemsEnvCfg(GrabSeenEnvCfg):
+    """Task ``Scorbi-Grab-Items``: Grab-Seen with eight boxes in place of the one cube, 16 to 30 mm wide and 4 to 50 g.
+
+    The policy is not told which one it has: its inputs are those of Grab-Seen. Tries that start in the claw are for
+    the 25 mm cubes only (three of the eight); the others always start on the floor.
+    """
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.scene.item.spawn = items_spawn()

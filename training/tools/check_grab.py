@@ -92,7 +92,8 @@ for pair in filter(None, args.contacts.split(",")):
     elif key == "substeps":
         env_cfg.sim.physics.num_substeps = int(value)
     elif key == "friction":
-        env_cfg.scene.item.spawn.physics_material.static_friction = env_cfg.scene.item.spawn.physics_material.dynamic_friction = float(value)
+        for spawn in getattr(env_cfg.scene.item.spawn, "assets_cfg", [env_cfg.scene.item.spawn]):  # one item, or one of several for each robot
+            spawn.physics_material.static_friction = spawn.physics_material.dynamic_friction = float(value)
         if hasattr(env_cfg.events, "item_friction"):  # a task that draws the item's friction: every robot gets this one
             env_cfg.events.item_friction.params["static_friction_range"] = env_cfg.events.item_friction.params["dynamic_friction_range"] = (float(value), float(value))
     else:
@@ -140,6 +141,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     K = min(args.record, N) if args.record_dir else 0
     z = lambda *shape: torch.zeros(*shape, device=device)  # noqa: E731
     nan = lambda *shape: torch.full(shape, float("nan"), device=device)  # noqa: E731
+    R = torch.arange(K, device=device) * (N // max(K, 1)) if grab.item_half(u) is not None else torch.arange(K, device=device)  # the recorded robots: spread over the items where robots have different ones
     rec = {"root_pos": nan(STEPS + 1, K, 3), "root_quat": nan(STEPS + 1, K, 4), "joint_pos": nan(STEPS + 1, K, len(JOINTS)), "item_pos": nan(STEPS + 1, K, 3), "item_quat": nan(STEPS + 1, K, 4)}
 
     alive = torch.ones(N, dtype=torch.bool, device=device)
@@ -161,12 +163,12 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
 
     def record(t: int) -> None:
         if K:
-            a = alive[:K]
-            rec["root_pos"][t, a] = (d.root_link_pos_w.torch - origin)[:K][a]
-            rec["root_quat"][t, a] = d.root_link_quat_w.torch[:K][a]
-            rec["joint_pos"][t, a] = d.joint_pos.torch[:K][:, order][a]
-            rec["item_pos"][t, a] = (item.data.root_link_pos_w.torch - origin)[:K][a]
-            rec["item_quat"][t, a] = item.data.root_link_quat_w.torch[:K][a]
+            a = alive[R]
+            rec["root_pos"][t, a] = (d.root_link_pos_w.torch - origin)[R][a]
+            rec["root_quat"][t, a] = d.root_link_quat_w.torch[R][a]
+            rec["joint_pos"][t, a] = d.joint_pos.torch[R][:, order][a]
+            rec["item_pos"][t, a] = (item.data.root_link_pos_w.torch - origin)[R][a]
+            rec["item_quat"][t, a] = item.data.root_link_quat_w.torch[R][a]
 
     # --driver hand: the arm's two joints and the claw, as actions (target = offset + scale x action; grab.TARGETS)
     HAND = args.driver == "hand"
@@ -298,6 +300,20 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     out["held_2s_by_distance_ahead"] = [{"from_m": round(float(edges[k]), 3), "to_m": round(float(edges[k + 1]), 3), "held_2s": share(passed[(ahead >= edges[k]) & (ahead < edges[k + 1])])} for k in range(3)]
     out["held_2s_by_side"] = {"within_15mm": share(passed[side < 0.015]), "15_to_40mm": share(passed[side >= 0.015])}
 
+    # by item, where the robots have different ones (Scorbi-Grab-Items): robot k has item k modulo their number, checked against the model
+    half = grab.item_half(u)
+    which = None
+    if half is not None:
+        which = grab.item_index(N, device)
+        table = torch.tensor(grab.ITEMS, device=device)
+        mass = torch.nan_to_num(item.data.body_mass.torch, nan=0.0).reshape(N, -1)[:, 0]
+        assert torch.allclose(2 * half, table[which, :3], atol=1e-4), f"the model's item sizes are not ITEMS in blocks: every {N // 16}th robot has {(2 * half[:: N // 16]).tolist()}"
+        assert torch.allclose(mass, table[which, 3], atol=1e-4), f"the model's item masses are not ITEMS in blocks: every {N // 16}th robot has {mass[:: N // 16].tolist()}"
+        out["by_item"] = [{"size_mm": [round(v * 1000, 1) for v in grab.ITEMS[k][:3]], "mass_g": round(grab.ITEMS[k][3] * 1000, 1), "robots": int((which == k).sum()),
+                           "picked_up": share(picked[which == k]), "held_2s": share(passed[which == k]), "held_still_2s": share((still_best >= 100)[which == k]),
+                           "dropped": share(dropped[which == k]), "fell": share(fell[which == k]), "share_of_time_held": round(float((held_steps / STEPS)[which == k].mean()), 4),
+                           "claw_torque_n_m_while_held": mean_of((claw_sum / n_held)[which == k], picked[which == k])} for k in range(len(grab.ITEMS))]
+
     if K:
         os.makedirs(args.record_dir, exist_ok=True)
         pos = rec["root_pos"].cpu().numpy()
@@ -307,9 +323,14 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                 "channels": {"root_pos": "metres; x and y from where the robot started, z above the floor", "item_pos": "the item's middle, as root_pos", "item_quat": quat_order,
                              "length": "the last step with a pose: the step before a fall or before the item was knocked away, or `steps`"},
                 "item": {"shape": "box", "size_m": [grab.ITEM_SIZE] * 3, "mass_kg": grab.ITEM_MASS, "colour_rgb": [1.0, 0.45, 0.40]}}
-        episodes = [{"episode": k, "picked_up": bool(picked[k]), "held_2s": bool(passed[k]), "held_still_2s": bool(still_best[k] >= 100), "longest_still_hold_seconds": round(float(still_best[k]) * 0.02, 2), "seconds_to_first_hold": round(float(first_held[k]), 2) if picked[k] else None,
-                     "longest_hold_seconds": round(float(run_best[k]) * 0.02, 2), "dropped": bool(dropped[k]), "fell": bool(fell[k]), "item_knocked_away": bool(away[k]),
-                     "item_ahead_m": round(float(ahead[k]), 3), "item_side_m": round(float(start_b[k, 1]), 3), "seconds": round(float(length[k]) * 0.02, 2)} for k in range(K)]
+        episodes = [{"episode": k, "picked_up": bool(picked[r]), "held_2s": bool(passed[r]), "held_still_2s": bool(still_best[r] >= 100), "longest_still_hold_seconds": round(float(still_best[r]) * 0.02, 2), "seconds_to_first_hold": round(float(first_held[r]), 2) if picked[r] else None,
+                     "longest_hold_seconds": round(float(run_best[r]) * 0.02, 2), "dropped": bool(dropped[r]), "fell": bool(fell[r]), "item_knocked_away": bool(away[r]),
+                     "item_ahead_m": round(float(ahead[r]), 3), "item_side_m": round(float(start_b[r, 1]), 3), "seconds": round(float(length[k]) * 0.02, 2)} for k, r in enumerate(R.tolist())]
+        if which is not None:  # each recorded try has its own item; render.py draws it in place of meta's
+            for k, r in enumerate(R.tolist()):
+                x, y, z_, kg = grab.ITEMS[int(which[r])]
+                episodes[k]["item"] = {"shape": "box", "size_m": [x, y, z_], "mass_kg": kg, "colour_rgb": [1.0, 0.45, 0.40]}
+                episodes[k]["robot"] = r
         json.dump({"meta": meta, "episodes": episodes}, open(os.path.join(args.record_dir, "episodes.json"), "w"), separators=(",", ":"))
         out["recorded"] = {"folder": os.path.basename(os.path.abspath(args.record_dir)), "robots": K}
     json.dump(out, open(args.out, "w"), indent=1)

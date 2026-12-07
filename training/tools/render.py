@@ -135,7 +135,10 @@ parser.add_argument("--still", type=float, default=None, help="write one PNG of 
 args = parser.parse_args()
 
 folder = pathlib.Path(args.eval_dir)
-meta = json.loads((folder / "episodes.json").read_text())["meta"]
+episodes_file = json.loads((folder / "episodes.json").read_text())
+meta = episodes_file["meta"]
+if "item" in episodes_file["episodes"][args.episode]:  # a grab with a different item for each try
+    meta["item"] = episodes_file["episodes"][args.episode]["item"]
 poses = np.load(folder / "poses.npz")
 i = args.episode
 length = int(poses["length"][i])
