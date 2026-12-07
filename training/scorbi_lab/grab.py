@@ -75,6 +75,21 @@ def item_pos_b(env) -> torch.Tensor:
     return torch.nan_to_num(quat_apply_inverse(robot.root_link_quat_w.torch, item_pos_w(env) - robot.root_link_pos_w.torch), nan=0.0)
 
 
+def reset_sight(env, env_ids: torch.Tensor, off_by: float) -> None:
+    """Each try, the place the item is seen at is off by a fixed amount, up to `off_by` on each axis [m]: a camera a little out of true."""
+    if not hasattr(env, "sight_error"):
+        env.sight_error = torch.zeros(env.num_envs, 3, device=env.device)
+    if not isinstance(env_ids, torch.Tensor):
+        env_ids = torch.arange(env.num_envs, device=env.device)[env_ids]
+    env.sight_error[env_ids] = (2.0 * torch.rand(len(env_ids), 3, device=env.device) - 1.0) * off_by
+
+
+def item_pos_seen(env) -> torch.Tensor:
+    """`item_pos_b` with this try's sight error added. The critic still gets the true place."""
+    error = getattr(env, "sight_error", None)
+    return item_pos_b(env) if error is None else item_pos_b(env) + error
+
+
 def grip_to_item(env, asset_cfg: SceneEntityCfg) -> torch.Tensor:
     """From the point between the fingers to the item, in the world [m]. For the critic."""
     return item_pos_w(env) - grip_pos_w(env, asset_cfg)
@@ -644,3 +659,37 @@ class GrabFilterEnvCfg(GrabMixedEnvCfg):
     """Task ``Scorbi-Grab-Filter``: Grab-Mixed, with every target low-passed (smoothing 0.3) between the policy and the servos."""
 
     actions: GrabFilterActionsCfg = GrabFilterActionsCfg()
+
+
+# ── sight that is a little wrong (research 0051) ──────────────────────────
+SIGHT_OFF = 0.010  # m: how far off, on each axis, the item's seen place is for a whole try
+SIGHT_JITTER = 0.003  # m: and how much it jumps from one control step to the next
+
+
+@configclass
+class GrabSeenObservationsCfg(GrabObservationsCfg):
+    @configclass
+    class PolicyCfg(GrabObservationsCfg.PolicyCfg):
+        item_pos = ObsTerm(func=item_pos_seen, noise=Unoise(n_min=-SIGHT_JITTER, n_max=SIGHT_JITTER))
+
+    policy: PolicyCfg = PolicyCfg()
+
+
+@configclass
+class GrabSeenEventsCfg(GrabMixedEventsCfg):
+    sight = EventTerm(func=reset_sight, mode="reset", params={"off_by": SIGHT_OFF})
+
+
+@configclass
+class GrabSeenEnvCfg(GrabFilterEnvCfg):
+    """Task ``Scorbi-Grab-Seen``: Grab-Filter, told where the item is with an error of up to 10 mm on each axis that lasts the try, and 3 mm of jitter."""
+
+    observations: GrabSeenObservationsCfg = GrabSeenObservationsCfg()
+    events: GrabSeenEventsCfg = GrabSeenEventsCfg()
+
+
+@configclass
+class GrabSteadyEnvCfg(GrabFilterEnvCfg):
+    """Task ``Scorbi-Grab-Steady``: Grab-Filter and Grab-Smooth together: the low-pass, and the cost on how far the targets move."""
+
+    rewards: GrabSmoothRewardsCfg = GrabSmoothRewardsCfg()

@@ -50,6 +50,7 @@ _VARIANTS += [("Scorbi-Grab-Hold2", "grab:GrabHold2EnvCfg"), ("Scorbi-Grab-Hand"
 _VARIANTS += [("Scorbi-Grab-Still", "grab:GrabStillEnvCfg"), ("Scorbi-Grab-Gentle", "grab:GrabGentleEnvCfg")]  # a hold that is still; and a squeeze under the rated torque
 _VARIANTS += [("Scorbi-Grab-Calm", "grab:GrabCalmEnvCfg"), ("Scorbi-Grab-Mixed", "grab:GrabMixedEnvCfg")]  # a body that stands still under the item; and the item's friction from 0.8 to 1.5
 _VARIANTS += [("Scorbi-Grab-Smooth", "grab:GrabSmoothEnvCfg"), ("Scorbi-Grab-Filter", "grab:GrabFilterEnvCfg")]  # targets that do not flip: by a cost, or by a low-pass
+_VARIANTS += [("Scorbi-Grab-Seen", "grab:GrabSeenEnvCfg"), ("Scorbi-Grab-Steady", "grab:GrabSteadyEnvCfg")]  # the item's place seen up to 10 mm off; the low-pass and the cost together
 for _id, _cfg in _VARIANTS:
     gym.register(
         id=_id,
