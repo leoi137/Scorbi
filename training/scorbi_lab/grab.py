@@ -922,3 +922,34 @@ class GrabRateCoveredEnvCfg(GrabRateEnvCfg):
     """Task ``Scorbi-Grab-Rate-Covered``: Grab-Rate with Grab-Covered's sight."""
 
     observations: GrabCoveredObservationsCfg = GrabCoveredObservationsCfg()
+
+
+# ── while the claw is around the item, the item is where the claw is (research 0059) ──
+def item_pos_seen_or_grip(env, asset_cfg: SceneEntityCfg, covered: float = 0.04) -> torch.Tensor:
+    """`item_pos_seen`, and while the item is within `covered` of the point between the fingers, that point itself, in the body's frame [m].
+
+    A robot knows where its own grip point is from its joints. Told this while it holds something, the policy has
+    no place to bring the claw to that the claw is not already at. `item_pos_last_seen` keeps an old sighting
+    instead, which goes stale as soon as the body moves. Which robots are "covered" is decided here by the true
+    distance; the real robot would decide it from its last sighting and its own arm.
+    """
+    robot = env.scene[asset_cfg.name].data
+    grip_b = torch.nan_to_num(quat_apply_inverse(robot.root_link_quat_w.torch, grip_pos_w(env, asset_cfg) - robot.root_link_pos_w.torch), nan=0.0)
+    hidden = (grip_to_item(env, asset_cfg).norm(dim=1) < covered) & (env.episode_length_buf > 0)
+    return torch.where(hidden[:, None], grip_b, item_pos_seen(env))
+
+
+@configclass
+class GrabGripObservationsCfg(GrabSeenObservationsCfg):
+    @configclass
+    class PolicyCfg(GrabSeenObservationsCfg.PolicyCfg):
+        item_pos = ObsTerm(func=item_pos_seen_or_grip, params={"asset_cfg": FOREARM}, noise=Unoise(n_min=-SIGHT_JITTER, n_max=SIGHT_JITTER))
+
+    policy: PolicyCfg = PolicyCfg()
+
+
+@configclass
+class GrabRateGripEnvCfg(GrabRateEnvCfg):
+    """Task ``Scorbi-Grab-Rate-Grip``: Grab-Rate, and while the claw is around the item the policy is told the item is at the grip point."""
+
+    observations: GrabGripObservationsCfg = GrabGripObservationsCfg()
