@@ -430,3 +430,64 @@ The walk was not trained with the arm in the poses of 21 and 22.
 | Test 21: kept in half or more. | 50% |
 | Test 22: kept in as many as test 21 or more. | 55% |
 | Tests 21 and 22: the walk does 0.85 or more of what it is told on every command, and under 2% fall. | 55% |
+
+## Sixth round: results (8 December, 10:37 UTC)
+
+Code `d29ac82`, 10:33 to 10:36 UTC. On the GPU: `/workspace/dev/carry/` `c4_30s_claw030`, `c4_30s_elbow11`,
+`c4_30s_elbow06`.
+
+| 30 s, condim 4 | kept, all | stand | every walking command | seconds to the loss (from the try's start) | fell |
+|---|---|---|---|---|---|
+| 17 (from round five) | 13.3% | 100% | 0 to 6% | 13 to 19 | 1.0% |
+| 20 claw -0.30 (0.24 N m mean) | 12.5% | 100% | 0% | 11 to 15 | 3.2% |
+| 21 elbow -1.1, the hand 0.5 rad up | 12.5% | 100% | 0% | 11 to 17 | 4.7% |
+| 22 elbow -0.6, the hand 1.0 rad up | 12.5% | 100% | 0% | 9 to 16 | 10.2% |
+
+In test 22 the walk itself suffers: 0.80 of the told speed at 0.7 mph with 34% falling, and 47% falling sideways.
+
+| Prediction | Result |
+|---|---|
+| Test 20: kept in half or more (35%) | **Wrong**: 12.5%, and lost sooner than with the lighter squeeze. |
+| Test 21: kept in half or more (50%) | **Wrong**: 12.5%. |
+| Test 22: as many as test 21 or more (55%) | **Right**, emptily: both keep only the standing robots. |
+| Tests 21 and 22: the walk 0.85 or more everywhere, under 2% fall (55%) | **Wrong**: 4.7% and 10.2% fall. |
+
+The cube walks out with the fingers pointing up as it does with them pointing down, and faster the harder it is
+squeezed. Its weight is not what moves it.
+
+### The fingers (read from `scorpion/scorpion.xml`, not tested yet)
+
+Both fingers are boxes. The fixed one's inner face is at y = -11.5 mm on the forearm. The moving one turns about a
+vertical pin 36 mm behind the grip point, and its inner face is at y = +11.5 mm when the claw's joint is at 0. So:
+
+- the two faces are parallel only at joint angle 0, a gap of 23 mm;
+- on anything wider the moving face is turned open: on the 25 mm cube by 0.06 rad (3.4 degrees), touching the cube
+  along its edge nearest the pin, and the gap widens towards the tips. A squeeze then has a part that pushes the
+  item out along the fingers, and the harder the squeeze the larger that part;
+- on anything narrower than 23 mm the moving face is turned shut, the tip touches first, and the same squeeze pushes
+  the item in, towards the palm.
+
+Friction is far more than enough to hold a 3.4 degree wedge still (and the standing robots keep the cube for 30 s).
+A walk shakes the contact, and each time it lets go a little the wedge moves the cube one way only. That would give
+what the tests found: out along the fingers at any hand angle, faster with more squeeze. It does not explain why
+less friction slowed it (test 19).
+
+## Seventh round: the cube's width (predictions, 10:37 UTC)
+
+`check_carry.py --size` sets the cube's width (its 20 g stay). One change each from test 17 (30 s, the carry pose,
+condim 4), with the claw's target moved so that it is again 0.11 rad past where it touches:
+
+23. A 20 mm cube, claw -0.20.
+24. A 22 mm cube, claw -0.14.
+25. A 28 mm cube, claw +0.03.
+
+| Prediction | How sure |
+|---|---|
+| Test 23: kept in half the tries or more, all commands. | 55% |
+| Test 24: kept in more tries than test 17 by 10 points or more. | 55% |
+| Test 25: lost sooner than in test 17 on five of the seven walking commands or more. | 60% |
+
+If the narrow cubes stay and the wide one goes sooner: the wedge is the cause. Then a carry that lasts needs fingers
+whose faces meet the item flat (a pad that can turn on the finger, or a soft tip that gives), which is a note for
+the claw's design and for the model, and until then a held item is carried for about 10 s at a time or regripped. If
+not: the reading is wrong.
