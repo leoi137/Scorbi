@@ -185,3 +185,71 @@ If the carry pose keeps the cube: the carry is the walk plus the website's own c
 arm's move from the grab's end to that pose with the cube in the claw. If it does not: a carry task that trains the
 claw and arm with the legs walking (the walk's network frozen on the legs) and pays for the cube staying at the grip
 point.
+
+## Second round: results (8 December, 10:19 UTC)
+
+Code `fd0ab53`, 10:16 to 10:19 UTC. On the GPU: `/workspace/dev/carry/` `held2`, `pose_carry`, `claw030`,
+`pose_carry_away`.
+
+| | kept, all | stand | forward 0.36 mph | forward 0.7 mph | backward | sideways | turn left | turn right | forward and turn | fell | claw's torque |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 5 test 1 again | 12.5% | 100% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 3.9% | 0.118 N m |
+| 6 the website's carry pose | 19.6% | 100% | 20.3% | 0% | 4.7% | 28.9% | 1.6% | 0% | 1.6% | 2.5% | 0.122 N m |
+| 7 claw -0.30 | 12.7% | 100% | 1.6% | 0% | 0% | 0% | 0% | 0% | 0% | 2.8% | 0.325 N m |
+
+- **Test 5:** at the end of the carry the cube is still within 40 mm of the grip point in 0 to 25% of the tries of each
+  moving command (9% over the seven). It is dropped, not carried low.
+- **Test 6:** the arm was at the pose when the cube was let go (shoulder 1.59, elbow -1.81), the cube 198 mm over the
+  floor. Every loss is by distance: at the loss the cube is 38 to 45 mm under where it sat in the claw, 147 to 164 mm
+  over the floor. It falls out of the pinch, later than with the arm down (mean 7.3 s at 0.36 mph forward against
+  6.1; 6.9 against 2.4 backward). The walk with it: 0.95, 0.89, 1.04, 0.95, 0.99, 1.00, 0.97 of what it was told.
+- **Test 7:** nearly three times test 1's squeeze, the motor's rated torque, and the cube is kept by the same share
+  and lost about a second later.
+- **Test 8** (the carry pose, no cube): no robot fell of 1,024; 0.94, 0.90, 1.05, 0.97, 1.04, 1.03, 0.97.
+
+| Prediction | Result |
+|---|---|
+| Test 5: kept within 4 points of 12.5% (80%) | **Right**: 12.5%. |
+| Test 5: within 40 mm of the grip point at the end in under half of the moving tries (60%) | **Right**: 9%. |
+| Test 6: the arm within 0.1 rad of the pose at let-go (60%) | **Right**: 0.01 off. |
+| Test 6: the walk does 0.9 or more on each moving command (65%) | **Wrong**, narrowly: 0.89 at 0.7 mph, and 0.90 there with no cube. |
+| Test 6: fell in under 2% (60%) | **Wrong**: 2.5%, again robots with a dropped cube; none without. |
+| Test 6: kept in half or more (40%) | **Wrong**: 19.6%. |
+| Test 6: more kept than test 1 by 10 points or more (65%) | **Wrong**: 7 points. |
+| Test 7: the claw's torque 0.25 to 0.40 N m (60%) | **Right**: 0.325. |
+| Test 7: kept in 30% or more (35%) | **Wrong**: 12.7%. |
+| Test 8: no more than 1% fell (75%) | **Right**: none. |
+
+### What the two rounds say together
+
+- The walk does its job in both arm poses, with and without the cube. Carrying is not a walking problem at 20 g.
+- The loss does not depend on how hard the claw squeezes (0.12, 0.17 and 0.33 N m: 12.5%, 14.5%, 12.7% kept) and
+  does depend on the friction number (0.8: gone in 2 s, and gone standing still). A grip that fails by too little
+  friction force would be helped by three times the squeeze. This one is not. That is the mark of the simulator's
+  friction being soft: under a load along the surface the contact creeps at a rate set by the solver's friction
+  stiffness (`impratio`, here 100, and the friction number), whatever the squeeze, and a walk's shaking loads it all
+  the time. This is a reading of the numbers and of how this solver's elliptic cone is built, not yet a test of it.
+- If it is right, the grabs trained here fight the same creep (their shake while holding may be regripping), their
+  2 s holds would not last 10, and no reward will make a held item stay through a walk at this setting.
+
+## Third round: the friction stiffness (predictions, 10:19 UTC)
+
+`check_carry.py --impratio` sets the solver's ratio for this test only. One change each:
+
+9. Test 1 with impratio 1000.
+10. Test 6 (the website's carry pose) with impratio 1000.
+11. Test 2 (no cube) with impratio 1000: does the walk still walk in the stiffer simulator.
+12. Test 1 with impratio 300.
+
+| Prediction | How sure |
+|---|---|
+| Test 9: kept in half the tries or more, all commands. | 45% |
+| Test 9: on every moving command the cube is kept by more robots than in test 1, or lost later. | 70% |
+| Test 10: kept in half the tries or more. | 50% |
+| Test 11: no more than 1% fell, and every command's speed within 0.05 of test 2's. | 60% |
+| Test 12: kept by a share between test 1's and test 9's (within 4 points at either end). | 60% |
+
+If the stiffer setting keeps the cube and the walk is unharmed: the carry is the walk with the claw shut; the grabs
+should be tested (and the next ones trained) at that setting; the creep goes on the list of what in this simulator is
+not the real claw. If it does not: the reading above is wrong and the recorded tries are looked at again before
+anything is trained.

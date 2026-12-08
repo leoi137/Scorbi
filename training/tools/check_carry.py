@@ -2,7 +2,7 @@
 """The carry's test (research 0067): with an item in the claw, does a trained walk still walk and turn, and is the item kept?
 
     python check_carry.py --run <walk run> --iteration 4000 --out carry.json
-        [--item held|away] [--claw 0.09] [--friction 0.8] [--record_dir DIR]
+        [--item held|away] [--claw -0.05] [--shoulder 1.6 --elbow -1.8] [--friction 0.8] [--impratio 1000] [--record_dir DIR]
 
 Every robot starts standing with a 25 mm cube between its fingers, the arm pointing straight down in front of the
 body (the task `Scorbi-Carry`). The walk's network drives the 12 leg joints from its mean action; the arm and the
@@ -81,6 +81,7 @@ parser.add_argument("--shoulder", type=float, default=grab.IN_HAND["arm_shoulder
 parser.add_argument("--elbow", type=float, default=grab.IN_HAND["arm_elbow"])
 parser.add_argument("--friction", type=float, default=None, help="the cube's friction in place of the task's 1.5")
 parser.add_argument("--out", required=True)
+parser.add_argument("--impratio", type=float, default=None, help="the simulator's friction-to-normal stiffness ratio; the task's is 100")
 parser.add_argument("--record_dir", default=None)
 parser.add_argument("--record", type=int, default=64)
 add_launcher_args(parser)
@@ -110,7 +111,10 @@ if args.friction is not None:
     material = env_cfg.scene.item.spawn.physics_material
     material.static_friction = material.dynamic_friction = args.friction
 
-out = {k: getattr(args, k) for k in ("task", "seconds", "num_envs", "item", "claw", "shoulder", "elbow", "friction")}
+if args.impratio is not None:
+    env_cfg.sim.physics.solver_cfg.impratio = args.impratio
+
+out = {k: getattr(args, k) for k in ("task", "seconds", "num_envs", "item", "claw", "shoulder", "elbow", "friction", "impratio")}
 
 with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     import gymnasium as gym
