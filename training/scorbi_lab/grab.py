@@ -980,3 +980,11 @@ class GrabRateLowEnvCfg(GrabRateEnvCfg):
     """Task ``Scorbi-Grab-Rate-Low``: Grab-Rate, and a cost on the item's height over 60 mm above where it rests."""
 
     rewards: GrabLowRewardsCfg = GrabLowRewardsCfg()
+
+
+# ── the low carry, with the grip-point reading (research 0061) ────────────
+@configclass
+class GrabRateLowGripEnvCfg(GrabRateLowEnvCfg):
+    """Task ``Scorbi-Grab-Rate-Low-Grip``: Grab-Rate-Low, and while the claw is around the item the policy is told the item is at the grip point."""
+
+    observations: GrabGripObservationsCfg = GrabGripObservationsCfg()
