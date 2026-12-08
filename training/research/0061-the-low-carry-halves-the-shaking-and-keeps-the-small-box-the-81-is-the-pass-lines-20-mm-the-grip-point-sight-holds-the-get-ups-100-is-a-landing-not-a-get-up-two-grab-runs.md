@@ -160,3 +160,15 @@ What each result leads to:
 ## Hours
 
 43.4 of 52. `grab_rate_low_grip_a` ends with its tests at about 06:10 UTC, `grab_rate_low_b` at about 06:58.
+
+## Corrections
+
+8 December 2026, 05:26 UTC.
+
+- "12 of the 64 start with a part under the floor ... 11 of them are thrown upward" is wrong in its second half. 11 of
+  the 64 are thrown upward by 5 mm or more in the first 0.08 s, and 4 of those are among the 12. The other 7 start
+  with their lowest collision shape's middle 7 to 14 mm over the floor, which for a shape that thick is most likely
+  in it too: I count middles, not surfaces. So 12 start in the floor for sure, and 19 at a guess.
+- "The robot meets the floor at 1.1 to 1.5 m/s" is not measured. It is what a fall of 60 to 120 mm gives, and a robot
+  turned over has less than that under it.
+- `grab_rate_grip_a` in Drive: 78 files, 0 mismatched.
