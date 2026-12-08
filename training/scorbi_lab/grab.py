@@ -1146,3 +1146,32 @@ class GrabRoundStandTwistEnvCfg(GrabRoundStandEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         twist_contacts(self.scene.item.spawn)
+
+
+# ── a hold that is seated at the grip point (research 0070) ───────────────
+SEAT = 0.008  # m: the width of the bell. 6 mm off pays 0.57 of the reward, 10 mm 0.21, 16 mm 0.02
+
+
+def held_seated(env, asset_cfg: SceneEntityCfg, height: float = LIFT, near: float = 0.04, width: float = SEAT) -> torch.Tensor:
+    """While the item is held: 1 with its middle at the point between the fingers, falling off as a bell `width` wide.
+
+    The hold pays the same anywhere within 40 mm of the grip point, and the kept grab holds its boxes 10 mm from it,
+    mean. Handed to the walk (research 0069), items within 6 mm at the hand-over were carried for 10 s in 69% of tries,
+    those 16 mm or more off in 30%.
+    """
+    gap = grip_to_item(env, asset_cfg).norm(dim=1)
+    up = (item_rise(env) >= height) & (gap < near)
+    return up.float() * torch.exp(-torch.square(gap / width))
+
+
+@configclass
+class GrabSeatRewardsCfg(GrabStandRewardsCfg):
+    # As much again as standing pays: 6 a second with the item's middle at the grip point.
+    held_seated = RewTerm(func=held_seated, weight=6.0, params={"asset_cfg": FOREARM})
+
+
+@configclass
+class GrabStandTwistSeatEnvCfg(GrabStandTwistEnvCfg):
+    """Task ``Scorbi-Grab-Stand-Twist-Seat``: Grab-Stand-Twist, and a reward for holding the item at the grip point."""
+
+    rewards: GrabSeatRewardsCfg = GrabSeatRewardsCfg()

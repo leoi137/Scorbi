@@ -179,3 +179,50 @@ cube, put at the grip point, was kept by every robot for 10 s (0067, test 16) an
   gives less than the default contact does), and its cost in training time is nothing. Whether the grab still learns
   with it is not known.
 - Do not squeeze harder at the hand-over. Take the arm up in 1 s or 2, it matters little.
+
+## Corrections (8 December, 11:20 UTC)
+
+- **"The kept grab pinches its item at the fingertips, with the item's middle past their ends", and the [126, -5, -13]
+  it rests on, are wrong.** `carry_look4.py`'s first line is a mean over all 64 recorded tries, and by then three had
+  dropped their item, which lay far off and pulled the mean out. Over the tries that have the item
+  (`carry_look5.py`): at the end of the grab's 10 s the item's middle is at [115.5, -1.3, -4.0] mm in the forearm's
+  frame, with a spread (sd) of [5.4, 1.3, 8.3]. That is 4.5 mm out from the grip point along the fingers and 3 mm low,
+  mean, and 10 mm from it in all. By item: the die at 123 mm along the fingers, the 30 mm box and the flat box at
+  121 to 122, the 20 mm box at 118, the three 25 mm cubes at 112 to 114, the tall box at 111.
+- "That is why the turns lose most" and "why the script's cube was kept by every robot and this one is not" claimed
+  more than was shown. What is shown is below.
+
+## Third round: kept, by how far the item was from the grip point at the hand-over (8 December, 11:20 UTC)
+
+`check_carry.py` now also gives its result by the item's distance from the grip point at the first step. A again from
+its saved state (code: this note's next commit; `/workspace/dev/hand/a_bygap.carry.json`; kept 49.2%, the third run of
+A: 48.3%, 49.3%, 49.2%). No prediction was written for this: it is a reading of a test already run, taken to decide
+whether a reward for the seat is worth a run.
+
+| The item's middle from the grip point at the hand-over | tries | kept through the hand-over | kept to the end of the carry | seconds to the loss |
+|---|---|---|---|---|
+| under 6 mm | 186 | 100% | 68.8% | 9.3 |
+| 6 to 9 mm | 185 | 100% | 56.8% | 8.4 |
+| 9 to 12 mm | 234 | 99.6% | 44.9% | 7.3 |
+| 12 to 16 mm | 279 | 93.5% | 44.4% | 5.3 |
+| 16 mm or more | 140 | 59.3% | 30.0% | 2.0 |
+
+- An item held near the grip point is carried more often and longer, step by step down the table. Nearly every loss
+  in the hand-over is an item held 12 mm or more off.
+- The seat is not all of it: the best-seated fifth is kept in 69%, and the script's cube, at the grip point exactly
+  and square to the fingers, in 100% (0067, test 16). The groups also differ in which items are in them (the die and
+  the two 30 mm boxes sit furthest out), so this is the seat and the item together.
+
+The same with the items' contacts at 0.01 s (A3 again, `a3_bygap.carry.json`; kept 71.4%, A3's first run 71.5%):
+
+| From the grip point at the hand-over | tries | kept through the hand-over | kept to the end of the carry |
+|---|---|---|---|
+| under 6 mm | 187 | 100% | **96.3%** |
+| 6 to 9 mm | 186 | 100% | 89.2% |
+| 9 to 12 mm | 238 | 99.6% | 73.1% |
+| 12 to 16 mm | 276 | 95.7% | 59.4% |
+| 16 mm or more | 137 | 65.0% | 34.3% |
+
+**With the item seated within 6 mm and the stiffer contact, the grab handed to the walk keeps its item through the
+hand-over and 10 s of walking and turning in 96% of tries.** Both halves are needed: the seat alone gives 69%, the
+contact alone 71%. So the next run trains the grab to seat its item (0070).

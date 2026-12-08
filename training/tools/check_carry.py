@@ -251,6 +251,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     did_steps = z(N)
     base_sum, claw_sum, held_steps, carry_steps = z(N), z(N), z(N), z(N)
     kept_hand_over, base_at_go, legs_at_go, lying_steps, walk_steps = alive.clone(), z(N), z(N), z(N), z(N)
+    gap_at_start = z(N)
     stance = d.default_joint_pos.torch[:, legs].clone()
     leg_over, leg_peak, lived = z(N), z(N), z(N)
     start_xy = d.root_link_pos_w.torch[:, :2].clone()
@@ -332,6 +333,8 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                 leg_peak = torch.maximum(leg_peak, effort[:, legs].amax(dim=1) * alive)
             if LET_GO <= t <= SETTLE + CARRY + STOP:
                 kept_stop &= held
+            if t == 1:
+                gap_at_start = gap.clone()
             if t <= SETTLE:
                 kept_hand_over &= held
             if t == SETTLE:
@@ -392,6 +395,11 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                             "body_55_mm_up_or_more_when_the_command_starts": share((base_at_go >= 0.055)[counted])}
         items = grab.item_table(env_cfg.scene.item.spawn)
         mine = grab.item_index(N, device, len(items))
+        edges = [0.0, 0.006, 0.009, 0.012, 0.016, 0.040]  # does an item held nearer the grip point last longer?
+        out["by_item_from_grip_point_at_the_hand_over"] = [
+            {"mm": [edges[k] * 1000, edges[k + 1] * 1000], "robots": int(m.sum()), "kept_through_the_hand_over": share(kept_hand_over[m]), "kept": share(kept[m]),
+             "seconds_to_loss_mean": mean_of(lost_at, m & (lost_at > 0))}
+            for k in range(len(edges) - 1) for m in [counted & (gap_at_start >= edges[k]) & (gap_at_start < edges[k + 1])]]
         out["by_item"] = [{"shape": items[k]["shape"], "size_mm": [round(v * 1000, 1) for v in items[k]["size_m"]], "mass_g": round(items[k]["mass_kg"] * 1000, 1),
                            "robots": int((counted & (mine == k)).sum()), "kept": share(kept[counted & (mine == k)]), "put_down": share(put_down[counted & (mine == k)]), "fell": share(fell[counted & (mine == k)])} for k in range(len(items))]
 
