@@ -1114,3 +1114,35 @@ class GrabRoundStandEnvCfg(GrabRoundEnvCfg):
     """Task ``Scorbi-Grab-Round-Stand``: Grab-Round (the eight round items) with the same reward."""
 
     rewards: GrabStandRewardsCfg = GrabStandRewardsCfg()
+
+
+def twist_contacts(spawn) -> None:
+    """Give every item's contacts a fourth dimension: friction against a twist about the contact's normal (research 0067).
+
+    With three (push, and slide two ways) a contact point cannot resist a twist, and an item pinched between two fingers
+    turns about the line between them like a wheel on an axle: the kept walk shook a cube out of a shut claw in 2 to 8 s
+    however hard the claw squeezed. With four, at Newton's default 5 mm (a contact patch of about that radius), the cube
+    turned 2 degrees in 10 s of walking where it had turned 160.
+    """
+    from isaaclab_newton.sim.schemas import MujocoCollisionCfg
+
+    for item in getattr(spawn, "assets_cfg", [spawn]):
+        item.collision_props = [item.collision_props, MujocoCollisionCfg(condim=4)]
+
+
+@configclass
+class GrabStandTwistEnvCfg(GrabStandEnvCfg):
+    """Task ``Scorbi-Grab-Stand-Twist``: Grab-Stand with contacts on the items that resist a twist."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        twist_contacts(self.scene.item.spawn)
+
+
+@configclass
+class GrabRoundStandTwistEnvCfg(GrabRoundStandEnvCfg):
+    """Task ``Scorbi-Grab-Round-Stand-Twist``: Grab-Round-Stand with the same contacts."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        twist_contacts(self.scene.item.spawn)

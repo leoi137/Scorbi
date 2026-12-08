@@ -62,6 +62,7 @@ _VARIANTS += [("Scorbi-Grab-Rate-Low", "grab:GrabRateLowEnvCfg")]  # a cost on c
 _VARIANTS += [("Scorbi-Grab-Rate-Low-Grip", "grab:GrabRateLowGripEnvCfg")]  # both: the cost on a high carry and the grip-point reading
 _VARIANTS += [("Scorbi-Grab-Round", "grab:GrabRoundEnvCfg")]  # balls and rods (capsules) in place of the boxes
 _VARIANTS += [("Scorbi-Grab-Stand", "grab:GrabStandEnvCfg"), ("Scorbi-Grab-Round-Stand", "grab:GrabRoundStandEnvCfg")]  # a reward for holding with the body standing
+_VARIANTS += [("Scorbi-Grab-Stand-Twist", "grab:GrabStandTwistEnvCfg"), ("Scorbi-Grab-Round-Stand-Twist", "grab:GrabRoundStandTwistEnvCfg")]  # contacts on the items that resist a twist (research 0067)
 # Get up (getup.py): dropped turned any way, all 15 joints.
 _VARIANTS += [("Scorbi-GetUp", "getup:GetUpEnvCfg")]
 _VARIANTS += [("Scorbi-GetUp-Lie", "getup:GetUpLieEnvCfg")]  # let go clear of the floor, and the policy only has it once it lies
