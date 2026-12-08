@@ -89,8 +89,22 @@ def studio(ball: dict | None = None, look: str = "cream", ground: dict | None = 
         body.add_geom(type=mujoco.mjtGeom.mjGEOM_SPHERE, size=(ball["radius_m"], 0, 0), rgba=(*ball["colour_rgb"], 1.0), contype=0, conaffinity=0)
     if item:  # the item of a grab (check_grab.py), moved and turned by hand as the recording says
         body = spec.worldbody.add_body(name="item", mocap=True, pos=(0, 0, -1))
-        assert item["shape"] == "box", item
-        body.add_geom(type=mujoco.mjtGeom.mjGEOM_BOX, size=[v / 2 for v in item["size_m"]], rgba=(*item["colour_rgb"], 1.0), contype=0, conaffinity=0)
+        look = dict(rgba=(*item["colour_rgb"], 1.0), contype=0, conaffinity=0)
+        x, y, z = item["size_m"]
+        if item["shape"] == "box":
+            body.add_geom(type=mujoco.mjtGeom.mjGEOM_BOX, size=(x / 2, y / 2, z / 2), **look)
+        elif item["shape"] == "ball":
+            body.add_geom(type=mujoco.mjtGeom.mjGEOM_SPHERE, size=(x / 2, 0, 0), **look)
+        elif item["shape"] in ("cylinder", "capsule"):  # MuJoCo's lie along their own z: turned onto the item's axis
+            k = "XYZ".index(item["axis"])
+            radius = [x, y, z][(k + 1) % 3] / 2
+            quat = {"X": (0.7071068, 0, 0.7071068, 0), "Y": (0.7071068, -0.7071068, 0, 0), "Z": (1, 0, 0, 0)}[item["axis"]]
+            if item["shape"] == "cylinder":
+                body.add_geom(type=mujoco.mjtGeom.mjGEOM_CYLINDER, size=(radius, [x, y, z][k] / 2, 0), quat=quat, **look)
+            else:  # a capsule's size is its straight part's half length
+                body.add_geom(type=mujoco.mjtGeom.mjGEOM_CAPSULE, size=(radius, [x, y, z][k] / 2 - radius, 0), quat=quat, **look)
+        else:
+            raise ValueError(item)
     m = spec.compile()
     if ground is not None:
         m.hfield_data[:] = ground["heights"].ravel()

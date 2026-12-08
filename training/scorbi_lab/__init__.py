@@ -60,6 +60,7 @@ _VARIANTS += [("Scorbi-Grab-Covered", "grab:GrabCoveredEnvCfg"), ("Scorbi-Grab-R
 _VARIANTS += [("Scorbi-Grab-Rate-Grip", "grab:GrabRateGripEnvCfg")]  # while the claw is around the item, the item is told to be at the grip point
 _VARIANTS += [("Scorbi-Grab-Rate-Low", "grab:GrabRateLowEnvCfg")]  # a cost on carrying the item higher than 60 mm
 _VARIANTS += [("Scorbi-Grab-Rate-Low-Grip", "grab:GrabRateLowGripEnvCfg")]  # both: the cost on a high carry and the grip-point reading
+_VARIANTS += [("Scorbi-Grab-Round", "grab:GrabRoundEnvCfg")]  # balls and rods (capsules) in place of the boxes
 # Get up (getup.py): dropped turned any way, all 15 joints.
 _VARIANTS += [("Scorbi-GetUp", "getup:GetUpEnvCfg")]
 _VARIANTS += [("Scorbi-GetUp-Lie", "getup:GetUpLieEnvCfg")]  # let go clear of the floor, and the policy only has it once it lies

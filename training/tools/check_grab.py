@@ -330,15 +330,18 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     half = grab.item_half(u)
     which = None
     if half is not None:
-        which = grab.item_index(N, device)
-        table = torch.tensor(grab.ITEMS, device=device)
+        items = grab.item_table(u.cfg.scene.item.spawn)
+        which = grab.item_index(N, device, len(items))
+        sizes = torch.tensor([i["size_m"] for i in items], device=device)
+        masses = torch.tensor([i["mass_kg"] for i in items], device=device)
         mass = torch.nan_to_num(item.data.body_mass.torch, nan=0.0).reshape(N, -1)[:, 0]
-        assert torch.allclose(2 * half, table[which, :3], atol=1e-4), f"the model's item sizes are not ITEMS in blocks: every {N // 16}th robot has {(2 * half[:: N // 16]).tolist()}"
-        assert torch.allclose(mass, table[which, 3], atol=1e-4), f"the model's item masses are not ITEMS in blocks: every {N // 16}th robot has {mass[:: N // 16].tolist()}"
-        out["by_item"] = [{"size_mm": [round(v * 1000, 1) for v in grab.ITEMS[k][:3]], "mass_g": round(grab.ITEMS[k][3] * 1000, 1), "robots": int((which == k).sum()),
+        if all(i["shape"] == "box" for i in items):  # a box's size is read from the model; a ball's or a cylinder's is the table's, by block
+            assert torch.allclose(2 * half, sizes[which], atol=1e-4), f"the model's item sizes are not the table's in blocks: every {N // 16}th robot has {(2 * half[:: N // 16]).tolist()}"
+        assert torch.allclose(mass, masses[which], atol=1e-4), f"the model's item masses are not the table's in blocks: every {N // 16}th robot has {mass[:: N // 16].tolist()}"
+        out["by_item"] = [{"shape": items[k]["shape"], "size_mm": [round(v * 1000, 1) for v in items[k]["size_m"]], "mass_g": round(items[k]["mass_kg"] * 1000, 1), "robots": int((which == k).sum()),
                            "picked_up": share(picked[which == k]), "held_2s": share(passed[which == k]), "held_still_2s": share((still_best >= 100)[which == k]), "held_slow_2s": share((slow_best >= 100)[which == k]),
-                           "dropped": share(dropped[which == k]), "fell": share(fell[which == k]), "share_of_time_held": round(float((held_steps / STEPS)[which == k].mean()), 4),
-                           "claw_torque_n_m_while_held": mean_of((claw_sum / n_held)[which == k], picked[which == k])} for k in range(len(grab.ITEMS))]
+                           "dropped": share(dropped[which == k]), "fell": share(fell[which == k]), "knocked_away": share(away[which == k]), "share_of_time_held": round(float((held_steps / STEPS)[which == k].mean()), 4),
+                           "claw_torque_n_m_while_held": mean_of((claw_sum / n_held)[which == k], picked[which == k])} for k in range(len(items))]
 
     if K:
         os.makedirs(args.record_dir, exist_ok=True)
@@ -354,8 +357,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                      "item_ahead_m": round(float(ahead[r]), 3), "item_side_m": round(float(start_b[r, 1]), 3), "seconds": round(float(length[k]) * 0.02, 2)} for k, r in enumerate(R.tolist())]
         if which is not None:  # each recorded try has its own item; render.py draws it in place of meta's
             for k, r in enumerate(R.tolist()):
-                x, y, z_, kg = grab.ITEMS[int(which[r])]
-                episodes[k]["item"] = {"shape": "box", "size_m": [x, y, z_], "mass_kg": kg, "colour_rgb": [1.0, 0.45, 0.40]}
+                episodes[k]["item"] = items[int(which[r])]
                 episodes[k]["robot"] = r
         json.dump({"meta": meta, "episodes": episodes}, open(os.path.join(args.record_dir, "episodes.json"), "w"), separators=(",", ":"))
         out["recorded"] = {"folder": os.path.basename(os.path.abspath(args.record_dir)), "robots": K}

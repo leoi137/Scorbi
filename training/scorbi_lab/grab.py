@@ -102,8 +102,13 @@ def item_half(env) -> torch.Tensor | None:
         if isinstance(env.cfg.scene.item.spawn, sim_utils.MultiAssetSpawnerCfg):
             import warp as wp
 
-            scale = env.scene["item"]._root_view.get_attribute("shape_scale", env.sim.physics_manager.get_model())
-            env._item_half = wp.to_torch(scale).reshape(env.num_envs, -1, 3)[:, 0].clone()
+            table = item_table(env.cfg.scene.item.spawn)
+            if any(i["shape"] != "box" for i in table):  # the model's scale of a ball or a cylinder is not its half-extents: from the table, by block
+                sizes = torch.tensor([i["size_m"] for i in table], device=env.device)
+                env._item_half = sizes[item_index(env.num_envs, env.device, len(table))] / 2
+            else:
+                scale = env.scene["item"]._root_view.get_attribute("shape_scale", env.sim.physics_manager.get_model())
+                env._item_half = wp.to_torch(scale).reshape(env.num_envs, -1, 3)[:, 0].clone()
     return env._item_half
 
 
@@ -735,9 +740,31 @@ ITEMS = (  # width, depth, height [m], mass [kg]. Boxes with a square footprint:
 )
 
 
-def item_index(num_envs: int, device=None) -> torch.Tensor:
-    """Which of `ITEMS` each robot has. Isaac Lab hands them out in equal blocks: the first eighth of the robots get the first item."""
-    return torch.arange(num_envs, device=device) * len(ITEMS) // num_envs
+def item_index(num_envs: int, device=None, many: int = len(ITEMS)) -> torch.Tensor:
+    """Which of `many` items each robot has. Isaac Lab hands them out in equal blocks: the first eighth of the robots get the first of eight."""
+    return torch.arange(num_envs, device=device) * many // num_envs
+
+
+def item_table(spawn) -> list[dict]:
+    """What each item of a multi-asset spawner is: its shape, the box around it as it is put down (x, y, z) [m] and its mass [kg]."""
+    table = []
+    for a in spawn.assets_cfg:
+        if isinstance(a, sim_utils.CuboidCfg):
+            item = {"shape": "box", "size_m": list(a.size)}
+        elif isinstance(a, sim_utils.SphereCfg):
+            item = {"shape": "ball", "size_m": [2 * a.radius] * 3}
+        elif isinstance(a, sim_utils.CylinderCfg):
+            size = [2 * a.radius] * 3
+            size["XYZ".index(a.axis)] = a.height
+            item = {"shape": "cylinder", "axis": a.axis, "size_m": size}
+        elif isinstance(a, sim_utils.CapsuleCfg):  # `height` is the straight part: the round ends add a width
+            size = [2 * a.radius] * 3
+            size["XYZ".index(a.axis)] = a.height + 2 * a.radius
+            item = {"shape": "capsule", "axis": a.axis, "size_m": size}
+        else:
+            raise TypeError(f"an item of a kind item_table does not know: {type(a).__name__}")
+        table.append({**item, "mass_kg": a.mass_props.mass, "colour_rgb": [1.0, 0.45, 0.40]})
+    return table
 
 
 def items_spawn() -> sim_utils.MultiAssetSpawnerCfg:
@@ -988,3 +1015,49 @@ class GrabRateLowGripEnvCfg(GrabRateLowEnvCfg):
     """Task ``Scorbi-Grab-Rate-Low-Grip``: Grab-Rate-Low, and while the claw is around the item the policy is told the item is at the grip point."""
 
     observations: GrabGripObservationsCfg = GrabGripObservationsCfg()
+
+
+# ── items that are not boxes (research 0064) ──────────────────────────────
+# Newton's MuJoCo solver wants the same kind of shape at the same place in every world ("SolverMuJoCo requires
+# homogeneous worlds"): boxes, balls and cylinders cannot be handed out among the robots of one run. Every item here
+# is a capsule lying along its own x. With next to no straight part it is a ball; with a long one, a pen.
+ROUND = (  # width, length of the straight part between the round ends [m], mass [kg]
+    (0.040, 0.002, 0.0027),  # a ping-pong ball
+    (0.025, 0.002, 0.010),  # a bouncy ball
+    (0.016, 0.002, 0.005),  # a marble
+    (0.014, 0.036, 0.023),  # an AA battery: 50 mm long
+    (0.0105, 0.034, 0.0115),  # an AAA battery: 44 mm
+    (0.020, 0.020, 0.012),  # the end of a glue stick: 40 mm
+    (0.016, 0.051, 0.010),  # a lip balm: 67 mm
+    (0.008, 0.082, 0.005),  # a crayon: 90 mm
+)
+
+
+def round_spawn() -> sim_utils.MultiAssetSpawnerCfg:
+    """One item of `ROUND` for each robot, in equal blocks (see `item_index`)."""
+    return sim_utils.MultiAssetSpawnerCfg(
+        assets_cfg=[
+            sim_utils.CapsuleCfg(
+                axis="X", radius=width / 2, height=length,
+                rigid_props=sim_utils.UsdPhysicsRigidBodyCfg(),
+                mass_props=sim_utils.MassCfg(mass=mass),
+                collision_props=sim_utils.UsdPhysicsCollisionCfg(),
+                physics_material=sim_utils.RigidBodyMaterialCfg(static_friction=0.8, dynamic_friction=0.8),
+                visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(1.0, 0.45, 0.40)),
+            )
+            for width, length, mass in ROUND
+        ],
+        random_choice=False,
+    )
+
+
+@configclass
+class GrabRoundEnvCfg(GrabRateLowGripEnvCfg):
+    """Task ``Scorbi-Grab-Round``: Grab-Rate-Low-Grip with three balls and five rods in place of the eight boxes.
+
+    Each lies on the floor turned any way and rolls when touched. No try starts in the claw: that pose is the 25 mm cube's.
+    """
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.scene.item.spawn = round_spawn()
