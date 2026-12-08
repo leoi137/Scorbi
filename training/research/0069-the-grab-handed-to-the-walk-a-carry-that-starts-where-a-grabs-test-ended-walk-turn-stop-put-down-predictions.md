@@ -115,3 +115,24 @@ marble 24.4%, AA battery 28.1%, AAA 14.6%, glue stick 50.4%, lip balm 37.8%, cra
 2. The boxes again with the grab's tries recorded for the same robots, for one clip of grab, stand up, walk, stop,
    drop (running).
 3. One change at a time against A: a slower arm (2 s), a firmer squeeze (0.2 rad past), a longer settle.
+
+## Second round: the boxes again, recorded; and three changes (8 December, 11:12 UTC)
+
+**A again** (code `24a7f46`, 11:09 to 11:11 UTC, `/workspace/dev/hand/boxes_rec.*`): a new run of the grab and a carry
+from it, with 64 tries of each recorded for the same robots (`check_grab.py --record_for_carry`). Kept through the
+hand-over 92.9%, to the end of the carry 49.3%, put down 48.1%, none fell. A's 92.6%, 48.3% and 47.6% hold.
+
+**Three changes, one each, from A's own saved state** (`kept_boxes.state.npz`; predictions before the runs):
+
+- A1. The arm takes 2 s to the carry pose in place of 1 (`--arm_seconds 2`; it is still moving for the first half
+  second of the command).
+- A2. The claw's target 0.25 rad past where it was, in place of 0.11 (`--squeeze 0.25`).
+- A3. The items' contacts with a time constant of 0.01 s (`--solref 0.01`), which slowed the drift to 0.6 in 0067.
+
+| Prediction | How sure |
+|---|---|
+| A1: kept through the hand-over in 95% or more (A: 92.6%). | 50% |
+| A1: kept to the end of the carry in more tries than A by 4 points or more. | 40% |
+| A2: kept to the end of the carry in more tries than A by 4 points or more. | 35% |
+| A3: kept to the end of the carry in 60% or more. | 55% |
+| A3: seconds to the loss, mean, 1.5 s later than A's 6.2 or more. | 55% |

@@ -98,6 +98,7 @@ parser.add_argument("--size", type=float, default=None, help="the cube's width [
 parser.add_argument("--dt", type=float, default=None, help="the simulator's time step [s]; the task's is 0.005. The control step stays 0.02 s")
 parser.add_argument("--solref", type=float, default=None, help="the time constant of the cube's contacts [s] (mjc:solref, damping ratio 1): smaller is stiffer")
 parser.add_argument("--from_state", default=None, help="start where a grab's test ended (check_grab.py --save_state), with --task Scorbi-Carry-Items or -Round: only robots that held their item then are counted")
+parser.add_argument("--squeeze", type=float, default=0.11, help="with --from_state: the claw's target is this far past where the claw was when the grab ended [rad]")
 parser.add_argument("--arm_seconds", type=float, default=1.0, help="with --from_state: how long the arm takes from the grab's last pose to the carry pose")
 parser.add_argument("--record_dir", default=None)
 parser.add_argument("--record", type=int, default=64)
@@ -144,7 +145,8 @@ if args.condim is not None or args.solref is not None:
     from isaaclab_newton.sim.schemas import MujocoCollisionCfg
 
     contact = MujocoCollisionCfg(condim=args.condim, solref=None if args.solref is None else (args.solref, 1.0))
-    env_cfg.scene.item.spawn.collision_props = [env_cfg.scene.item.spawn.collision_props, contact]
+    for one in getattr(env_cfg.scene.item.spawn, "assets_cfg", [env_cfg.scene.item.spawn]):  # the one cube, or each of a task's items
+        one.collision_props = [*one.collision_props, contact] if isinstance(one.collision_props, list) else [one.collision_props, contact]
 if args.dt is not None:
     env_cfg.sim.dt = args.dt
     env_cfg.decimation = int(round(0.02 / args.dt))
@@ -153,7 +155,7 @@ if args.dt is not None:
 if args.multiccd:
     env_cfg.sim.physics.solver_cfg.enable_multiccd = True
 
-out = {k: getattr(args, k) for k in ("task", "seconds", "num_envs", "item", "claw", "shoulder", "elbow", "friction", "impratio", "condim", "multiccd", "size", "dt", "solref", "arm_seconds")}
+out = {k: getattr(args, k) for k in ("task", "seconds", "num_envs", "item", "claw", "shoulder", "elbow", "friction", "impratio", "condim", "multiccd", "size", "dt", "solref", "arm_seconds", "squeeze")}
 
 with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     import gymnasium as gym
@@ -233,7 +235,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
         arm_ids = [names.index(j) for j in ARM_JOINTS]
         start_arm = joints_then[:, arm_ids[:2]].clone()
         # the squeeze of the cube tests (0.11 rad past where the claw touches), from where each claw is on its own item
-        claw_target = (joints_then[:, claw] - 0.11).clamp(min=float(d.joint_pos_limits.torch[0, claw, 0]))
+        claw_target = (joints_then[:, claw] - args.squeeze).clamp(min=float(d.joint_pos_limits.torch[0, claw, 0]))
         alive &= counted
         if half is not None:
             low = half.median(dim=1).values + 0.0075  # a rod lies on its side, a box on any face but seldom on its smallest
