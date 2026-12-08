@@ -874,3 +874,11 @@ class GrabKeepEnvCfg(GrabItemsEnvCfg):
     """Task ``Scorbi-Grab-Keep``: Grab-Items, and a price of 5 each time an item that was held up is let go."""
 
     rewards: GrabKeepRewardsCfg = GrabKeepRewardsCfg()
+
+
+# ── the limit and the price together (research 0056) ──────────────────────
+@configclass
+class GrabRateKeepEnvCfg(GrabRateEnvCfg):
+    """Task ``Scorbi-Grab-Rate-Keep``: Grab-Rate (no target faster than 3 rad/s) with Grab-Keep's price of 5 each time a held item is let go."""
+
+    rewards: GrabKeepRewardsCfg = GrabKeepRewardsCfg()
