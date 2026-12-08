@@ -96,6 +96,8 @@ for pair in filter(None, args.contacts.split(",")):
             spawn.physics_material.static_friction = spawn.physics_material.dynamic_friction = float(value)
         if hasattr(env_cfg.events, "item_friction"):  # a task that draws the item's friction: every robot gets this one
             env_cfg.events.item_friction.params["static_friction_range"] = env_cfg.events.item_friction.params["dynamic_friction_range"] = (float(value), float(value))
+    elif key == "sight":  # for a task with wrong sight (Scorbi-Grab-Seen and after): how far off on each axis [m]; 0 is right sight but for the jitter
+        env_cfg.events.sight.params["off_by"] = float(value)
     else:
         raise SystemExit(f"--contacts: unknown setting {key}")
 

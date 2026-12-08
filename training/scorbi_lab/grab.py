@@ -953,3 +953,30 @@ class GrabRateGripEnvCfg(GrabRateEnvCfg):
     """Task ``Scorbi-Grab-Rate-Grip``: Grab-Rate, and while the claw is around the item the policy is told the item is at the grip point."""
 
     observations: GrabGripObservationsCfg = GrabGripObservationsCfg()
+
+
+# ── an item that is carried, not raised (research 0060) ───────────────────
+CARRY = 0.06  # m over where the item rests: twice what counts as picked up. Nothing is gained above it.
+
+
+def too_high(env, over: float = CARRY) -> torch.Tensor:
+    """How far the item is over `over` above where it rests [m].
+
+    From `grab_prod_a` on the policy swings a held item up until the elbow is at the top of its range, 100 mm over
+    the floor, and holds it there with both arm joints against their limits. Every hold that ended with the item
+    out of a shut claw in the recorded tries of `grab_rate_b` ended on that swing or just after it.
+    """
+    return (item_rise(env) - over).clamp(min=0.0)
+
+
+@configclass
+class GrabLowRewardsCfg(GrabGentleRewardsCfg):
+    # An item held 118 mm up, where `grab_rate_b` holds it, costs 5.8 a second: half of what the hold pays. At 60 mm, nothing.
+    too_high = RewTerm(func=too_high, weight=-100.0)
+
+
+@configclass
+class GrabRateLowEnvCfg(GrabRateEnvCfg):
+    """Task ``Scorbi-Grab-Rate-Low``: Grab-Rate, and a cost on the item's height over 60 mm above where it rests."""
+
+    rewards: GrabLowRewardsCfg = GrabLowRewardsCfg()

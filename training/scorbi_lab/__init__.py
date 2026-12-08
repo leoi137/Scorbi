@@ -58,6 +58,7 @@ _VARIANTS += [("Scorbi-Grab-Keep", "grab:GrabKeepEnvCfg")]  # a price each time 
 _VARIANTS += [("Scorbi-Grab-Rate-Keep", "grab:GrabRateKeepEnvCfg")]  # the limit on target speed and the price on letting go, together
 _VARIANTS += [("Scorbi-Grab-Covered", "grab:GrabCoveredEnvCfg"), ("Scorbi-Grab-Rate-Covered", "grab:GrabRateCoveredEnvCfg")]  # the item is not seen while the claw is around it
 _VARIANTS += [("Scorbi-Grab-Rate-Grip", "grab:GrabRateGripEnvCfg")]  # while the claw is around the item, the item is told to be at the grip point
+_VARIANTS += [("Scorbi-Grab-Rate-Low", "grab:GrabRateLowEnvCfg")]  # a cost on carrying the item higher than 60 mm
 # Get up (getup.py): dropped turned any way, all 15 joints.
 _VARIANTS += [("Scorbi-GetUp", "getup:GetUpEnvCfg")]
 for _id, _cfg in _VARIANTS:
