@@ -62,6 +62,7 @@ _VARIANTS += [("Scorbi-Grab-Rate-Low", "grab:GrabRateLowEnvCfg")]  # a cost on c
 _VARIANTS += [("Scorbi-Grab-Rate-Low-Grip", "grab:GrabRateLowGripEnvCfg")]  # both: the cost on a high carry and the grip-point reading
 # Get up (getup.py): dropped turned any way, all 15 joints.
 _VARIANTS += [("Scorbi-GetUp", "getup:GetUpEnvCfg")]
+_VARIANTS += [("Scorbi-GetUp-Lie", "getup:GetUpLieEnvCfg")]  # let go clear of the floor, and the policy only has it once it lies
 for _id, _cfg in _VARIANTS:
     gym.register(
         id=_id,

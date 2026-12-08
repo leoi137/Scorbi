@@ -64,14 +64,17 @@ args, hydra_args = setup_preset_cli(parser, sys.argv[1:])
 sys.argv = [sys.argv[0]] + hydra_args
 assert (args.driver == "policy") == bool(args.run), "--driver policy needs --run, and only it"
 TASK = args.task
-STEPS = int(round(args.seconds / 0.02))
-LAY_AT = 30  # control steps after the drop at which how the robot lies is read: 0.6 s
+LAY_AT = 30  # control steps after the drop at which how the robot lies is read: 0.6 s; in a task that lets it lie first, the step the policy gets the motors
 
 env_cfg, agent_cfg = resolve_task_config(TASK, "rsl_rl_cfg_entry_point")
 env_cfg.scene.num_envs = args.num_envs
 env_cfg.seed = 0
 env_cfg.observations.policy.enable_corruption = False
 env_cfg.episode_length_s = 1000.0  # no time up inside a try
+HOLD = int(round(getattr(env_cfg.actions.joint_pos, "hold_s", 0.0) / 0.02))  # control steps the task holds the pose the robot was let go in (Scorbi-GetUp-Lie)
+if HOLD:
+    LAY_AT = HOLD
+STEPS = int(round(args.seconds / 0.02)) + HOLD  # --seconds is the time the policy has
 
 out = {k: getattr(args, k) for k in ("task", "driver", "seconds", "num_envs")}
 
@@ -120,6 +123,8 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     first_stood = torch.full((N,), -1.0, device=device)
     end_ok = torch.ones(N, dtype=torch.bool, device=device)
     lay_up = nan(N)  # the body's up along the world's (1 on its feet, -1 on its back) 0.6 s after the drop
+    lay_still = torch.zeros(N, dtype=torch.bool, device=device)  # at that moment the body moves under 0.05 m/s and turns under 0.5 rad/s
+    lay_low = nan(N)  # and its origin's height then [m]
     groups = {"legs": legs, "arm": arm}
     over_speed, fastest = {k: z(N) for k in groups}, {k: z(N) for k in groups}
     over_rated, at_limit, peak = {k: z(N) for k in groups}, {k: z(N) for k in groups}, {k: z(N) for k in groups}
@@ -148,12 +153,14 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
             up = -torch.nan_to_num(d.projected_gravity_b.torch, nan=0.0)[:, 2]
             if t == LAY_AT:
                 lay_up = up.clone()
-            stands = alive & getup.standing(u)
+                lay_still = (torch.nan_to_num(d.root_lin_vel_b.torch, nan=9.0).norm(dim=1) < 0.05) & (torch.nan_to_num(d.root_ang_vel_b.torch, nan=9.0).norm(dim=1) < 0.5)
+                lay_low = getup.base_height(u).clone()
+            stands = alive & getup.standing(u) & (t > HOLD)  # standing in the pose it was let go in is not the policy's
             stand_steps += stands
             stand_now = (stand_now + 1) * stands
             stand_best = torch.maximum(stand_best, stand_now)
             new = (stand_now >= 50) & (first_stood < 0)
-            first_stood[new] = (t - 49) * 0.02
+            first_stood[new] = (t - 49 - HOLD) * 0.02  # from the step the policy has the motors
             speed = torch.nan_to_num(d.joint_vel.torch, nan=0.0).abs()
             if t > STEPS - 50:
                 end_ok &= stands & (speed.amax(dim=1) < 1.0)
@@ -183,13 +190,15 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
 
     def result(mask: torch.Tensor) -> dict:
         return {"robots": int(mask.sum()), "stood_up": share(stood[mask]), "stands_at_the_end": share(end_ok[mask]),
-                "seconds_to_standing_mean": mean_of(first_stood, mask & stood), "share_of_time_standing": round(float((stand_steps / STEPS)[mask].mean()), 4) if mask.any() else None}
+                "seconds_to_standing_mean": mean_of(first_stood, mask & stood), "share_of_time_standing": round(float((stand_steps / (STEPS - HOLD))[mask].mean()), 4) if mask.any() else None,
+                "lay_still": share(lay_still[mask]), "body_height_mm_then": mean_of(lay_low * 1000, mask)}
 
     out.update(
         **result(torch.ones_like(alive)),
         seconds_to_standing_p90=round(float(torch.quantile(first_stood[stood], 0.9)), 2) if stood.any() else None,
         by_how_it_lay={k: result(v) for k, v in lay.items()},
         lost_by_the_simulator=share(lost),
+        let_lie_seconds=HOLD * 0.02,
         joint_speed={k: {"share_of_steps_over_servo_speed": round(float((over_speed[k] / n).mean()), 4), "fastest_rad_s_mean": round(float(fastest[k].mean()), 1)} for k in groups},
         torque={k: {"share_of_steps_over_rated": round(float((over_rated[k] / n).mean()), 4), "share_of_steps_at_the_limit": round(float((at_limit[k] / n).mean()), 4),
                     "peak_share_of_limit_mean": round(float(peak[k].mean()) / MOTOR["effort"], 3)} for k in groups},

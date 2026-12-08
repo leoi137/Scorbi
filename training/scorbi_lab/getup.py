@@ -29,7 +29,7 @@ from isaaclab.utils import configclass
 from isaaclab.utils.noise import UniformNoiseCfg as Unoise
 
 from .env_cfg import ScorbiFlatEnvCfg
-from .grab import ALL_JOINTS, SteadyJointPositionActionCfg, all_torque, targets_beyond_range
+from .grab import ALL_JOINTS, SteadyJointPositionAction, SteadyJointPositionActionCfg, all_torque, targets_beyond_range
 from .ladder import action_rate, leg_speed_over
 from .rewards import blow_up
 from .robot import JOINTS, STAND, STAND_HEIGHT
@@ -176,3 +176,68 @@ class GetUpEnvCfg(ScorbiFlatEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         self.episode_length_s = 6.0
+
+
+# ── let go clear of the floor, and lying before the policy has it (research 0062) ──
+LIE = 1.0  # s: the motors hold the pose the robot was let go in for this long, whatever the policy asks
+
+
+class LetLieJointPositionAction(SteadyJointPositionAction):
+    """For the first `hold_s` of a try the targets are the joint angles the robot was let go with, whatever is asked.
+
+    `getup_a` turned itself over while it fell and never lay (research 0061): the policy had the motors from the
+    first step. Here the robot falls and comes to rest as a stiff body, and the policy gets a robot that lies.
+    """
+
+    cfg: "LetLieJointPositionActionCfg"
+
+    def __init__(self, cfg, env):
+        super().__init__(cfg, env)
+        self._pose = torch.zeros_like(self._lowest)
+
+    def process_actions(self, actions: torch.Tensor):
+        fresh = self._fresh.clone()
+        super().process_actions(actions)
+        now = torch.nan_to_num(self._asset.data.joint_pos.torch[:, self._joint_ids], nan=0.0)
+        self._pose = torch.where(fresh[:, None], torch.clamp(now, self._lowest, self._highest), self._pose)
+        holding = self._env.episode_length_buf < round(self.cfg.hold_s / self._env.step_dt)
+        self._processed_actions = torch.where(holding[:, None], self._pose, self._processed_actions)
+        self.change = torch.where(holding[:, None], torch.zeros_like(self.change), self.change)
+        self._last = self._processed_actions.clone()  # the policy's first target starts from the held pose
+
+
+@configclass
+class LetLieJointPositionActionCfg(SteadyJointPositionActionCfg):
+    class_type: type = LetLieJointPositionAction
+    hold_s: float = LIE
+
+
+@configclass
+class GetUpLieActionsCfg:
+    joint_pos = LetLieJointPositionActionCfg(**TARGETS, smoothing=0.3)
+
+
+@configclass
+class GetUpLieEventsCfg(GetUpEventsCfg):
+    # Let go 160 to 200 mm over the standing height: a robot turned over reaches 190 mm under its body's origin
+    # with its arm, and 12 of 64 recorded tries of `getup_a` started with a part in the floor (research 0061).
+    reset_base = EventTerm(
+        func=mdp.reset_root_state_uniform,
+        mode="reset",
+        params={
+            "pose_range": {"z": (0.16, 0.20), "roll": (-math.pi, math.pi), "pitch": (-math.pi, math.pi), "yaw": (-math.pi, math.pi)},
+            "velocity_range": {},
+        },
+    )
+
+
+@configclass
+class GetUpLieEnvCfg(GetUpEnvCfg):
+    """Task ``Scorbi-GetUp-Lie``: let go clear of the floor turned any way, lies for 1 s with its motors holding its pose, then 6 s to be standing."""
+
+    actions: GetUpLieActionsCfg = GetUpLieActionsCfg()
+    events: GetUpLieEventsCfg = GetUpLieEventsCfg()
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.episode_length_s = LIE + 6.0

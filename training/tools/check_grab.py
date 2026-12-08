@@ -13,6 +13,8 @@ exploration noise). A try ends early when the robot falls or knocks the item out
   dropped     it was held for 0.5 s or more and was back on the floor before the try ended
   held still  as held, with the item within 20 mm of that point and moving slower than 0.1 m/s: the first probe
               "held" a cube it was juggling (research 0044). `held_still_2s` is the pass line from here on.
+  held slow   as held, with the item moving slower than 0.1 m/s, and no line on where in the claw it sits: the 20 mm
+              was set for a 25 mm cube, and a flat or a tall box held quietly fails it by its size (research 0061).
 
 It also says whether a servo could do what the policy did: the share of control steps a joint turned faster
 than the servo's 9.6 rad/s, how far joints were pushed past their ranges, and how far the body wandered.
@@ -157,6 +159,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     at_first = {k: nan(N) for k in ("base_height_mm", "pitch_deg", "claw_rad", "grip_to_item_mm")}
     clear_sum = z(N)  # while held: how far the item's underside is over the floor [m]
     still_steps, still_now, still_best = z(N), z(N), z(N)
+    slow_now, slow_best = z(N), z(N)
     groups = {"legs": legs, "arm": arm, "claw": [claw]}
     over, fastest = {k: z(N) for k in groups}, {k: z(N) for k in groups}
     limits = d.joint_pos_limits.torch
@@ -245,6 +248,9 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
             still_steps += still
             still_now = (still_now + 1) * still
             still_best = torch.maximum(still_best, still_now)
+            slow = held & (grab.item_vel(u).norm(dim=1) < grab.STILL)  # the same without the 20 mm, which a box of another size fails by where it sits (research 0061)
+            slow_now = (slow_now + 1) * slow
+            slow_best = torch.maximum(slow_best, slow_now)
             speed = torch.nan_to_num(d.joint_vel.torch, nan=0.0).abs()
             for name, cols in groups.items():
                 over[name] += (speed[:, cols] > MOTOR["velocity"]).float().mean(dim=1) * alive
@@ -273,6 +279,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
         held_2s=share(passed),
         held_to_the_end=share(alive & (run_now > 0)),
         held_still_2s=share(still_best >= 100),
+        held_slow_2s=share(slow_best >= 100),
         share_of_time_held_still=round(float((still_steps / STEPS).mean()), 4),
         # how the pick-up and the hold look: a lunge, a tremble, letting go and taking again
         pick_up={"body_speed_m_s_mean": mean_of(before_v / before_steps.clamp(min=1), picked), "body_turning_rad_s_mean": mean_of(before_w / before_steps.clamp(min=1), picked),
@@ -329,7 +336,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
         assert torch.allclose(2 * half, table[which, :3], atol=1e-4), f"the model's item sizes are not ITEMS in blocks: every {N // 16}th robot has {(2 * half[:: N // 16]).tolist()}"
         assert torch.allclose(mass, table[which, 3], atol=1e-4), f"the model's item masses are not ITEMS in blocks: every {N // 16}th robot has {mass[:: N // 16].tolist()}"
         out["by_item"] = [{"size_mm": [round(v * 1000, 1) for v in grab.ITEMS[k][:3]], "mass_g": round(grab.ITEMS[k][3] * 1000, 1), "robots": int((which == k).sum()),
-                           "picked_up": share(picked[which == k]), "held_2s": share(passed[which == k]), "held_still_2s": share((still_best >= 100)[which == k]),
+                           "picked_up": share(picked[which == k]), "held_2s": share(passed[which == k]), "held_still_2s": share((still_best >= 100)[which == k]), "held_slow_2s": share((slow_best >= 100)[which == k]),
                            "dropped": share(dropped[which == k]), "fell": share(fell[which == k]), "share_of_time_held": round(float((held_steps / STEPS)[which == k].mean()), 4),
                            "claw_torque_n_m_while_held": mean_of((claw_sum / n_held)[which == k], picked[which == k])} for k in range(len(grab.ITEMS))]
 
