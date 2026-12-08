@@ -6,7 +6,7 @@ holds a real item, and does the claw keep the item?
 
 It is `Scorbi-Velocity-Flat-Remote` with three changes:
   - a 25 mm cube of 20 g is in every world, and every try starts with it between the fingers, the arm in the hand
-    test's pose (pointing straight down in front of the standing body, the cube 50 mm over the floor);
+    test's pose (pointing straight down in front of the standing body, the cube 30 mm over the floor);
   - the simulator's friction cone is the grab's (elliptic, impratio 100), without which no pinch holds (research 0046),
     and the cube's friction is the soft tip's 1.5;
   - the robot starts where its world starts, level and facing +x, so that the cube can be put in its claw.

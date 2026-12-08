@@ -19,6 +19,8 @@ What is measured, for all and by command:
   kept           the cube was in the claw (within 40 mm of the point between the fingers and 20 mm or more over the
                  floor) at every step from when it was let go (1.0 s) to the end of the carry
   kept to stop   and through the stop
+  in the claw    at the end of the carry the cube is within 40 mm of the grip point, however low (a carry pose that
+                 dips the cube under 20 mm counts as lost above and is told apart by this)
   put down       2 s after the claw was told to open, the cube's middle is under 20 mm over the floor (it is 12.5 mm
                  lying flat; it may lean on a finger) and slower than 0.05 m/s
   fell           the task's own fall (the body touches the floor or tips past 60 degrees), at any time
@@ -161,6 +163,8 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     fell_at = torch.full((N,), -1.0, device=device)
     kept, kept_stop = alive.clone(), alive.clone()
     lost_at = torch.full((N,), -1.0, device=device)
+    lost_low = torch.zeros_like(alive)  # counted as lost with the cube still within 40 mm of the grip point: carried under 20 mm
+    carry_gap, carry_height, carry_low = z(N), z(N), torch.full((N,), 1.0, device=device)
     did = z(N, 3)  # the body's forward and sideways speed and its turning, summed over the measured part of the carry
     did_steps = z(N)
     base_sum, claw_sum, held_steps, carry_steps = z(N), z(N), z(N), z(N)
@@ -217,6 +221,10 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
             if LET_GO <= t <= SETTLE + CARRY:
                 new_loss = kept & ~held
                 lost_at[new_loss & alive] = t * 0.02
+                lost_low |= new_loss & alive & (gap < 0.04)
+                carry_low = torch.where(kept & held, torch.minimum(carry_low, height), carry_low)
+                if t == SETTLE + CARRY:
+                    carry_gap, carry_height = gap.clone(), height.clone()
                 kept &= held
                 carry_steps += alive
                 held_steps += held
@@ -249,6 +257,10 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
              "still_in_claw_after_opening": share(still_in_claw[mask]), "fell": share(fell[mask]),
              "after_opening": {"cube_over_floor_mm": mean_of(end_height * 1000, mask & alive & kept_stop), "cube_from_grip_point_mm": mean_of(end_gap * 1000, mask & alive & kept_stop)},
              "seconds_to_loss_mean": mean_of(lost_at, mask & (lost_at > 0)),
+             "lost_with_the_cube_still_in_the_claw_but_under_20_mm": share(lost_low[mask]),
+             "cube_lowest_over_floor_while_kept_mm": mean_of(carry_low * 1000, mask & (carry_low < 1.0)),
+             "at_end_of_carry": {"cube_within_40_mm_of_grip_point": share((alive & (carry_gap < 0.04))[mask]), "cube_from_grip_point_mm": mean_of(carry_gap * 1000, mask & alive),
+                                 "cube_over_floor_mm": mean_of(carry_height * 1000, mask & alive)},
              "did": {"forward_m_s": mean_of(did_mean[:, 0], ok), "sideways_m_s": mean_of(did_mean[:, 1], ok), "turning_rad_s": mean_of(did_mean[:, 2], ok)},
              "body_over_floor_mm": mean_of(base_sum / carry_steps.clamp(min=1) * 1000, mask), "moved_from_start_m": mean_of(moved, mask & alive)}
         if cmd is not None:

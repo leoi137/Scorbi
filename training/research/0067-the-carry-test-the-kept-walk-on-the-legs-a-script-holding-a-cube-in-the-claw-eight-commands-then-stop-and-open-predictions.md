@@ -84,3 +84,104 @@ What each result leads to:
 ## Hours
 
 48.4 of 58. The four tests take about a minute each beside the queue's run.
+
+## Results (8 December, 10:15 UTC)
+
+Code `9031fd1`, from `/workspace/Scorbi`, 10:08 to 10:11 UTC beside the queue. Results and recorded tries on the GPU in
+`/workspace/dev/carry/` (`held`, `away`, `friction08`, `claw012`).
+
+| | kept, all | stand | forward 0.36 mph | forward 0.7 mph | backward | sideways | turn left | turn right | forward and turn | fell | claw's torque |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 the test | 12.5% | 100% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 4.6% | 0.117 N m |
+| 3 friction 0.8 | 0.7% | 5.5% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 1.0% | 0.093 N m |
+| 4 claw -0.12 | 14.5% | 100% | 15.6% | 0% | 0% | 0% | 0% | 0% | 0% | 3.0% | 0.170 N m |
+
+Seconds to the loss, mean: test 1 4.4 (backward 2.4, sideways 3.5, forward 0.36 mph 5.9); test 3 2.2; test 4 forward
+0.36 mph 7.6, sideways 5.6, backward 2.8.
+
+Speed as a share of what was told:
+
+| | forward 0.36 | forward 0.7 | backward | sideways | turn left | turn right | forward and turn |
+|---|---|---|---|---|---|---|---|
+| 1 with the cube | 0.95 | 0.92 | 1.03 | 0.93 | 0.90 | 0.92 | 1.02 |
+| 2 no cube | 0.95 | 0.93 | 1.04 | 1.00 | 1.02 | 1.03 | 1.03 |
+
+Test 2 (no cube): no robot fell of 1,024. Test 1's falls by command: forward 0.7 mph 19.5%, forward and turn 10.2%,
+forward 0.36 mph 4.7%, turns 0.8% and 1.6%, stand, backward and sideways 0. The body's origin was 61.7 mm over the
+floor in both. Of the 128 that stood and kept the cube, all 128 put it down when the claw opened (the cube then
+12.4 mm over the floor, lying flat, 20 mm from the grip point).
+
+| Prediction | Result |
+|---|---|
+| Test 1: the walk does 0.9 or more on each moving command (65%) | **Right**, narrowly: the lowest is 0.90 (turn left). |
+| Test 1: fell in under 2% (65%) | **Wrong**: 4.6%. |
+| Test 1, stand: kept in 95% or more (70%) | **Right**: 100%. |
+| Test 1, forward 0.36 mph: kept in half or more (45%) | **Wrong**: 0%. The 8 of 8 in the 3 s try were 3 s; the mean loss is at 5.9 s. |
+| Test 1, all: kept in half or more (30%) | **Wrong**: 12.5%, all of it the standing robots. |
+| Test 1: of those that kept it to the stop, put down in 90% or more (60%) | **Right**: 128 of 128, all standing robots. |
+| Test 2: each command's speed within 0.05 of test 1's (60%) | **Wrong**: sideways 1.00 against 0.93, turns 1.02 and 1.03 against 0.90 and 0.92. Forward and backward agree to 0.01. |
+| Test 3: fewer kept than test 1 by 10 points or more (60%) | **Right**: 0.7% against 12.5%; at friction 0.8 even the standing robots lose it (5.5% kept, loss at 3.5 s). |
+| Test 4: more kept than test 1 by 10 points or more (35%) | **Wrong**: 14.5% against 12.5%, inside one test's spread. It is lost later, not kept. |
+
+### How the cube is lost (64 recorded tries a test, 8 a command; `carry_look1.py`, `carry_look2.py` in the orb's scratch)
+
+- **Every loss in all three tests is by height, none by distance.** At the step it counts as lost the cube is 3 to
+  11 mm from where it sat in the claw (it has slid 1 to 11 mm down the fingers and 2 to 11 mm forward), and its
+  middle has passed under 20 mm over the floor.
+- **The cube starts 30 mm over the floor, not 50** (see Corrections). So "lost" here is 10 mm of slide, or of the
+  claw dipping, or both. In the backward walk the cube has slid 1 mm and the body is pitched 9 degrees nose down
+  (120 mm ahead of the origin that is 19 mm): there the claw dipped and the cube was still in it. In the forward walk
+  at 0.36 mph it has slid 11 mm with the body pitched 4 degrees: there it slid.
+- So the test as written cannot tell a dropped cube from a cube carried low. The tool now also gives, at the end of
+  the carry, the share with the cube within 40 mm of the grip point at any height, and how low the cube came while
+  kept.
+- **The falls are robots treading on the cube they dropped** (4 recorded falls, so a reading, not a count): in each
+  the cube was lost 0.3 to 5 s before the fall and lies 54 to 75 mm from the body's origin along the floor, under the
+  legs. With no cube no robot fell.
+- The slower sideways walk and turns with the cube (0.07 to 0.12 of the told speed) may be the load or may be the
+  dropped cube in the way: at friction 0.8, where the cube is gone after 2 s, the turns do 1.00 and sideways 0.91.
+  Not told apart.
+
+### What this says
+
+- The kept walk walks and turns with a 20 g cube at the end of the arm as it does without: it needs no training for
+  this weight, arm down.
+- A claw held at a fixed target does not keep the cube through a walk in this pose, and squeezing 45% harder buys
+  2 s. The cube creeps down the fingers. At friction 0.8 it creeps out standing still, which I did not expect of a
+  20 g cube under this squeeze; how much of the creep is the simulator's soft contact and how much a real claw would
+  show is not known. The grabs trained in this simulator held for 2 s, and their 2 s say nothing about 10.
+- The pose is wrong for carrying: the cube's bottom edge starts 18 mm over the floor, and the walk's pitch alone
+  moves the claw 8 to 19 mm.
+
+## Corrections (8 December, 10:15 UTC)
+
+- "The cube 50 mm over the floor with the body standing" (the test's description, and `carry.py`'s text) is wrong:
+  it is 30 mm. The body's origin is at 62 mm in this task, not 73.5, the grip point is 23 mm under it, and the body
+  stands pitched 4 degrees nose down with the arm in this pose.
+
+## Second round: four more tests, one change each from test 1 (predictions, 10:15 UTC)
+
+5. Test 1 again with the new measures (the same settings; also one more sample of the spread).
+6. The arm in the website's carry pose, which the walk was trained with: shoulder 1.6, elbow -1.8 (the upper arm up,
+   the hand 0.2 rad under level, the cube high over the floor). The arm has 0.5 s to get there before the cube is put
+   in the claw; the recorded joints at let-go say whether it did.
+7. The claw's target -0.30 rad (by the hand test's slope about 0.3 to 0.4 N m, the rated torque).
+8. The control of 6: the same pose, no cube.
+
+| Prediction | How sure |
+|---|---|
+| Test 5: kept within 4 points of 12.5%. | 80% |
+| Test 5: at the end of the carry the cube is within 40 mm of the grip point in under half of the moving tries (it is dropped, not carried low). | 60% |
+| Test 6: the arm is within 0.1 rad of the pose at let-go. | 60% |
+| Test 6: the walk does 0.9 or more on each moving command. | 65% |
+| Test 6: fell in under 2%. | 60% |
+| Test 6: kept in half the tries or more, all commands. | 40% |
+| Test 6: kept in more tries than test 1 by 10 points or more. | 65% |
+| Test 7: the claw's torque is 0.25 to 0.40 N m. | 60% |
+| Test 7: kept in 30% or more, all commands. | 35% |
+| Test 8: no more than 1% fell. | 75% |
+
+If the carry pose keeps the cube: the carry is the walk plus the website's own carry pose, and what is left is the
+arm's move from the grab's end to that pose with the cube in the claw. If it does not: a carry task that trains the
+claw and arm with the legs walking (the walk's network frozen on the legs) and pays for the cube staying at the grip
+point.
