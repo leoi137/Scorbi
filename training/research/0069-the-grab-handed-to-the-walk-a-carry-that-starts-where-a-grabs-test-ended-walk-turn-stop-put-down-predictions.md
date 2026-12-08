@@ -136,3 +136,46 @@ hand-over 92.9%, to the end of the carry 49.3%, put down 48.1%, none fell. A's 9
 | A2: kept to the end of the carry in more tries than A by 4 points or more. | 35% |
 | A3: kept to the end of the carry in 60% or more. | 55% |
 | A3: seconds to the loss, mean, 1.5 s later than A's 6.2 or more. | 55% |
+
+## Second round: results (8 December, 11:16 UTC)
+
+Code `52e9283`, 11:12 to 11:16 UTC. On the GPU: `/workspace/dev/hand/` `a1_arm2s`, `a2_squeeze025`, `a3_solref001`
+(result and 64 recorded tries each).
+
+| Boxes, from A's saved state | kept through the hand-over | kept to the end of the carry | put down | fell | seconds to the loss | claw's torque |
+|---|---|---|---|---|---|---|
+| A | 92.6% | 48.3% | 47.6% | 0 | 6.2 | 0.19 N m |
+| A1 the arm in 2 s | 93.1% | 51.4% | 49.8% | 0 | 6.3 | 0.19 |
+| A2 the squeeze 0.25 rad | 73.9% | 33.0% | 32.0% | 0 | 3.9 | 0.25 |
+| A3 the items' contacts at 0.01 s | 94.0% | **71.5%** | 70.2% | 0 | 6.0 | 0.34 |
+
+A3 by command: stand 97%, forward 78% and 80%, backward 66%, sideways 69%, turns 63% and 55%, forward and turn 63%.
+By item: the die 32%, the 20 mm box 70%, the 25 mm cubes 84%, 82%, 77%, the 30 mm box 80%, the tall box 88%, the
+flat box 60%.
+
+| Prediction | Result |
+|---|---|
+| A1: kept through the hand-over in 95% or more (50%) | **Wrong**: 93.1%. |
+| A1: more kept than A by 4 points or more (40%) | **Wrong**: 3.1 points, inside the 1 point between A and its repeat only just. Not shown. |
+| A2: more kept than A by 4 points or more (35%) | **Wrong**: 15 points fewer. A harder squeeze loses the item, a fifth of them in the hand-over. |
+| A3: kept in 60% or more (55%) | **Right**: 71.5%. |
+| A3: lost 1.5 s later, mean, or more (55%) | **Wrong**: fewer are lost, at the same mean time. |
+
+### Where the grab holds the item (`carry_look4.py` on A's 64 recorded tries)
+
+One second into the carry test the item's middle is at [126, -5, -13] mm in the forearm's frame. The grip point is at
+[111, 0, -1], and the fingers' boxes end at 121 and 122 mm. **The kept grab pinches its item at the fingertips, with
+the item's middle past their ends,** 15 mm out from where the claw is built to hold it and 11 mm low. The walk's drift
+(0067) is outward along the fingers on a turn, about 1.6 mm/s. A cube seated at the grip point has 40 mm to go; this
+one has a few. That is why the turns lose most (16% and 30% kept, against 61% walking straight), and why the script's
+cube, put at the grip point, was kept by every robot for 10 s (0067, test 16) and this one is not.
+
+### What follows
+
+- **A grab that seats the item at the grip point** would be carried as the script's cube was. Nothing in the grab's
+  reward asks for it: the hold is paid within 40 mm. This is the change with the most to give, and it is a reward
+  change to the standing grab, to be made when the standing grabs' results are in.
+- The stiffer contact is worth 23 points here. It is a simulator setting, defensible (hard plastic on hard plastic
+  gives less than the default contact does), and its cost in training time is nothing. Whether the grab still learns
+  with it is not known.
+- Do not squeeze harder at the hand-over. Take the arm up in 1 s or 2, it matters little.
