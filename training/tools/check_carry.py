@@ -2,7 +2,7 @@
 """The carry's test (research 0067): with an item in the claw, does a trained walk still walk and turn, and is the item kept?
 
     python check_carry.py --run <walk run> --iteration 4000 --out carry.json
-        [--item held|away] [--claw -0.05] [--shoulder 1.6 --elbow -1.8] [--friction 0.8] [--impratio 1000] [--record_dir DIR]
+        [--item held|away] [--claw -0.05] [--shoulder 1.6 --elbow -1.8] [--friction 0.8] [--impratio 1000] [--condim 4] [--multiccd] [--record_dir DIR]
 
 Every robot starts standing with a 25 mm cube between its fingers, the arm pointing straight down in front of the
 body (the task `Scorbi-Carry`). The walk's network drives the 12 leg joints from its mean action; the arm and the
@@ -82,6 +82,8 @@ parser.add_argument("--elbow", type=float, default=grab.IN_HAND["arm_elbow"])
 parser.add_argument("--friction", type=float, default=None, help="the cube's friction in place of the task's 1.5")
 parser.add_argument("--out", required=True)
 parser.add_argument("--impratio", type=float, default=None, help="the simulator's friction-to-normal stiffness ratio; the task's is 100")
+parser.add_argument("--condim", type=int, default=None, choices=[4, 6], help="the cube's contacts also resist twisting (4) and rolling (6); the task's have 3: sliding only")
+parser.add_argument("--multiccd", action="store_true", help="several contact points where flat faces touch, in place of one")
 parser.add_argument("--record_dir", default=None)
 parser.add_argument("--record", type=int, default=64)
 add_launcher_args(parser)
@@ -114,7 +116,14 @@ if args.friction is not None:
 if args.impratio is not None:
     env_cfg.sim.physics.solver_cfg.impratio = args.impratio
 
-out = {k: getattr(args, k) for k in ("task", "seconds", "num_envs", "item", "claw", "shoulder", "elbow", "friction", "impratio")}
+if args.condim is not None:
+    from isaaclab_newton.sim.schemas import MujocoCollisionCfg
+
+    env_cfg.scene.item.spawn.collision_props = [env_cfg.scene.item.spawn.collision_props, MujocoCollisionCfg(condim=args.condim)]
+if args.multiccd:
+    env_cfg.sim.physics.solver_cfg.enable_multiccd = True
+
+out = {k: getattr(args, k) for k in ("task", "seconds", "num_envs", "item", "claw", "shoulder", "elbow", "friction", "impratio", "condim", "multiccd")}
 
 with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     import gymnasium as gym

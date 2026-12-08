@@ -253,3 +253,72 @@ If the stiffer setting keeps the cube and the walk is unharmed: the carry is the
 should be tested (and the next ones trained) at that setting; the creep goes on the list of what in this simulator is
 not the real claw. If it does not: the reading above is wrong and the recorded tries are looked at again before
 anything is trained.
+
+## Third round: results (8 December, 10:24 UTC)
+
+Code `0b94717`, 10:20 to 10:24 UTC. On the GPU: `/workspace/dev/carry/` `imp1000`, `imp1000_pose_carry`,
+`imp1000_away`, `imp300`.
+
+| | kept, all | stand | forward 0.36 mph | forward 0.7 mph | backward | sideways | turn left | turn right | forward and turn | fell |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 9 impratio 1000 | 16.8% | 100% | 22.7% | 0% | 0% | 0% | 0% | 11.7% | 0% | 2.7% |
+| 10 the carry pose, impratio 1000 | 16.4% | 100% | 17.2% | 1.6% | 0% | 10.2% | 0.8% | 0% | 1.6% | 2.4% |
+| 12 impratio 300 | 12.4% | 99.2% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 2.3% |
+
+Test 11 (impratio 1000, no cube): no robot fell; speeds 0.95, 0.93, 1.04, 1.00, 1.02, 1.04, 1.03, each within 0.002
+of test 2's.
+
+| Prediction | Result |
+|---|---|
+| Test 9: kept in half or more (45%) | **Wrong**: 16.8%. |
+| Test 9: on every moving command kept by more, or lost later, than test 1 (70%) | **Wrong**: at 0.7 mph it is lost sooner (3.9 s against 4.4 s). Later on the other six. |
+| Test 10: kept in half or more (50%) | **Wrong**: 16.4%, against 19.6% at impratio 100. |
+| Test 11: no more than 1% fell, speeds within 0.05 of test 2's (60%) | **Right**. |
+| Test 12: between test 1's and test 9's (60%) | **Right**: 12.4%. |
+
+**My reading after the second round was wrong.** The solver's friction stiffness is not what loses the cube. Ten times
+the stiffness does cut the slide of a cube held still (1.3 mm/s to 0.2 mm/s in the half second before the command
+starts, `carry_look3.py`), and the walk loses the cube all the same.
+
+### What the recorded tries show instead: the cube turns in the pinch
+
+`carry_look3.py` follows the cube against the body from let-go to the loss (8 tries a command):
+
+| | cube's turn against the body, standing 10 s | walking: at the loss | walking: the most before the loss |
+|---|---|---|---|
+| 5 arm down | 7 degrees | 21 to 63 degrees | 22 to 82 degrees |
+| 6 the carry pose | 11 degrees | 41 to 122 degrees | 86 to 161 degrees |
+| 7 claw -0.30 | 16 degrees | 14 to 80 degrees | 14 to 86 degrees |
+| 9 impratio 1000 | 11 degrees | 13 to 65 degrees | 21 to 86 degrees |
+| 10 the carry pose, impratio 1000 | 1 degree | 98 to 121 degrees | 141 to 163 degrees |
+
+- A cube pinched between two fingers turns by a third of a turn before it leaves. It is not sliding out of a firm
+  grip: it is turning about the line between the two fingers' contacts and working its way out as it turns.
+- That fits everything the first three rounds found: more squeeze does not help (a contact that cannot resist a
+  twist resists none however hard it is pressed), stiffer friction does not help, and a walk (which swings the cube
+  about that line at every step) loses it where standing keeps it.
+- Why the simulator lets it: every contact here has three dimensions (push, and slide two ways). A contact point then
+  has no friction against twisting about its own normal. Two fingers that each touch the cube at one point, or along
+  one line, hold it like an axle. A real finger pad touches over an area and resists the twist. The solver has the
+  setting for it (a fourth contact dimension, torsional friction, 5 mm by Newton's default: about a pad's size), and
+  another for several contact points where flat faces meet (`enable_multiccd`). Neither is on in any task of this
+  session.
+- Not checked: how many contact points each finger makes on the cube, and what the fingers' collision shapes are.
+
+## Fourth round: contacts that resist a twist (predictions, 10:24 UTC)
+
+`check_carry.py --condim 4` gives the cube's contacts the fourth dimension; `--multiccd` turns the contact patches on.
+
+13. Test 6 (the carry pose) with condim 4.
+14. Test 1 (arm down) with condim 4.
+15. Test 6 with multiccd.
+16. Test 13 with the cube's friction at 0.8 (bare PETG).
+
+| Prediction | How sure |
+|---|---|
+| All four run to the end without the solver running out of room. | 70% |
+| Test 13: kept in half the tries or more, all commands. | 50% |
+| Test 13: on every command the cube turns less than 30 degrees at most (8 recorded tries each). | 55% |
+| Test 14: kept in 30% or more. | 40% |
+| Test 15: kept in half or more. | 35% |
+| Test 16: kept in half of test 13's share or more. | 45% |
