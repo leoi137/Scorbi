@@ -58,3 +58,68 @@ What each leads to:
 ## Hours
 
 53.4 of 58. A round after this one can start at about 17:15 UTC and must end by 19:30.
+
+## Results (8 December, 17:25 UTC)
+
+EXIT 0 for the three trainings (17:08 to 17:12 UTC) and for every test and hand-over (`done_q3.txt`, 17:12 to 17:16).
+1,024 tries of 10 s each. Checkpoints at 1,500, sha256 starts: G `956220b0c5f1d236`, H `2a0f67bad89fd4a1`,
+I `134e13c4384ae9f5`.
+
+| Each in its own task | picked up | held 2 s | held still 2 s | held standing 2 s | **held standing and level 2 s** | dropped | fell | body while holding | **tilt while holding** | a leg over the rated torque |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `grab_seat_a` (0072, above) | 99.9% | 99.9% | | 99.9% | 0% | | | 79 mm | 19.7 deg | 8% of steps |
+| G `grab_level_a` | 99.9% | 99.7% | 98.8% | 99.7% | **99.7%** | 2.3% | 0.1% | 79.8 mm | **0.8 deg** | 7.9% |
+| I `grab_seat_b` (seed 2 of `grab_seat_a`) | 100% | 100% | 99.8% | 100% | 0% | 2.3% | 0 | 82.1 mm | 19.1 deg | 1.9% |
+| `grab_round_seat_a` (0071) | | 98.8% | | 98.8% | | | 1.1% | | 17.4 deg | |
+| H `grab_round_level_a` | 99.5% | 99.1% | 91.8% | 99.1% | **99.1%** | 9.1% | 0.6% | 77.0 mm | **0.9 deg** | 9.3% |
+
+G holds every one of the eight boxes in 98.4% of tries or more; H the ping-pong ball in 96.9% and the other seven round
+items in 98.4% or more.
+
+Handed to the kept walk (0070's test; 10 s of one of eight commands, stop, open the claw):
+
+| | holding at the hand-over | kept through the hand-over | **kept to the end of the carry** | put down | stiffer contact: through the hand-over | **stiffer contact: kept to the end** | stiffer contact: put down | fell |
+|---|---|---|---|---|---|---|---|---|
+| `grab_seat_a` (0070) | | | 53.3% | 51.6% | 95.7% | 77.5% | 75.3% | 0 |
+| G `grab_level_a` | 1,020 of 1,024 | 95.5% | **58.9%** | 57.1% | 96.1% | **78.2%** | 76.5% | 0 |
+| I `grab_seat_b` | 1,023 | 92.1% | 39.6% | 38.3% | 95.3% | 65.1% | 63.3% | 0 |
+| `grab_round_seat_a` (0071) | | | 36.8% | 22.6% | 94.2% | 62.2% | 45.0% | 0 |
+| H `grab_round_level_a` | 1,004 | 93.3% | 34.7% | 24.2% | 95.6% | 60.4% | 40.1% | 0 |
+
+G, stiffer contact, by command: stand 94%, forward 80% and 87%, backward 75%, sideways 79%, turns 73% and 67%, forward
+and turn 71%. By box: the 16 mm cube 43%, the flat 30 x 30 x 18 mm box 69%, the other six 83 to 88%. By how far the
+item sat from the grip point at the hand-over: within 6 mm 98%, 6 to 9 mm 87%, 9 to 12 mm 73%, 12 to 16 mm 66%, further
+48%.
+
+H, stiffer contact, by command: stand 87%, forward 76% and 77%, backward 63%, sideways 60%, turns 29% and 35%, forward
+and turn 56%. On the default contact H keeps no item through the left turn (0 of about 127) and 1.6% through the right.
+
+| Prediction | Result |
+|---|---|
+| G: held for 2 s in 90% or more (65%) | **Right**: 99.7%. |
+| G: held standing for 2 s in 90% or more (60%) | **Right**: 99.7%. |
+| G: the tilt while held under 10 degrees, mean (50%) | **Right**: 0.8 degrees. |
+| G: held standing and level for 2 s in half the tries or more (40%) | **Right**: 99.7%. I gave this 40%. |
+| G, stiffer contact: kept through the hand-over in more tries than 95.7% (45%) | **Right** by 0.4 points (96.1%), which is less than the 1 point between runs of one hand-over test (0069): no difference shown. |
+| G, the same: kept to the end within 8 points of 77.5% (60%) | **Right**: 78.2%. |
+| H: held standing and level for 2 s in half or more (35%) | **Right**: 99.1%. I gave this 35%. |
+| I: held standing for 2 s in 90% or more (70%) | **Right**: 100%. |
+| I, stiffer contact: kept to the end within 6 points of 77.5% (55%) | **Wrong**: 65.1%, 12.4 points under. |
+
+By this note's rules:
+
+- **G is level and is carried as well: `grab_level_a` at 1,500 is the kept grab for boxes.** The reward of 6 a second
+  took the lean from 19.7 degrees to 0.8 and cost nothing of the hold. I had four of the five level predictions at
+  50% or under and all were right: I thought the lean was doing something for the hold, and it was not.
+- **H is level: `grab_round_level_a` at 1,500 is the kept grab for round items.** It is carried in 2 points fewer
+  tries than `grab_round_seat_a` on both contacts, which the next point makes no difference at all.
+- **I holds like `grab_seat_a` and is carried in 12 to 14 points fewer tries.** The hold of a grab repeats on a
+  second seed; how often the walk then carries its item does not. So every carry number of this session that
+  compares two grabs is one seed against one seed, and gaps under about 13 points do not rank them: among them
+  0070's "seated is carried more often" (53% against 37 to 48%) and 0071's 6 to 7 points for the round seat. What
+  does repeat on both seeds and every grab: the stiffer item contact adds 19 to 26 points, the turns lose most, and
+  an item within 6 mm of the grip point is carried most often.
+- A leg is over the servo's rated torque on 8 to 9% of the level grabs' steps and on 2% of `grab_seat_b`'s; one test
+  each, cause not looked at.
+
+0073 runs the second seed of G and of H.

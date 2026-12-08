@@ -126,3 +126,17 @@ EXIT 0 for the training and the test (13:36 UTC), 1,024 tries. Checkpoint 1,500,
 
 The round items are held standing as the boxes are. Handed to the walk (0070's test): kept to the end of the 10 s
 carry in 30.9% of 987 counted tries, 55.6% with the stiffer contact. 0071 has the table.
+
+## The open prediction of D, and a correction (8 December, 17:25 UTC)
+
+`grab_round_stand_a` ended at 15:32 UTC (0066 has its table).
+
+| Prediction | Result |
+|---|---|
+| D: held standing in more tries than `grab_round_stand_a` (50%) | **Wrong**: 97.2% against 97.8%, each in its own task. |
+
+## Corrections (8 December, 17:25 UTC)
+
+- From C against `grab_stand_a` I took it that the reward for standing needs contacts that resist a twist, and the
+  session report said so as finding 25. That is true of the boxes (99.6% against 10.4%) and not of the round items
+  (97.2% against 97.8%). The report's finding is rewritten to say which.

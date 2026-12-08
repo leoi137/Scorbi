@@ -115,3 +115,29 @@ further.** The same task with the one change that the items' contacts resist a t
 standing in 99.6% of tries, at 78 mm. So the belly-down hold had two parts: nothing paid for standing (0066), and an
 item that turns in the pinch (0067) makes a standing hold hard to learn. `grab_stand_a` also lets go in 42% of tries
 (1.1% with the other contacts). It is not kept.
+
+## Result of `grab_round_stand_a` (8 December, 17:25 UTC)
+
+EXIT 0 for the training (15:32 UTC) and for its tests and hand-over (15:36), 1,024 tries of 10 s. Checkpoint 1,500,
+sha256 starts `f92779a6f0d9e59a`.
+
+| In `Scorbi-Grab-Round-Stand` (the old contacts) | picked up | held 2 s | held still 2 s | held standing 2 s | dropped | fell | body while holding | held time standing | item's underside |
+|---|---|---|---|---|---|---|---|---|---|
+| the parent `grab_round_a` (0066) | | 95.0% | | 0% | | | 41 mm | 5% | |
+| `grab_round_stand_a` | 99.6% | 97.8% | 88.3% | **97.8%** | 13.5% | 1.6% | 83.8 mm | 100% | 46 mm |
+| `grab_round_stand_a`, the items' friction 0.8 | 99.3% | 97.8% | 86.6% | 97.8% | 9.7% | 2.5% | 83.8 mm | 100% | 47 mm |
+
+| Prediction | Result |
+|---|---|
+| Held standing for 2 s in half the tries or more (45%) | **Right**: 97.8%. |
+| Held for 2 s in 88% or more (50%) | **Right**: 97.8%. |
+
+- **On the old contacts the reward for standing stood the round-item grab up and not the box grab** (10.4%, above):
+  the same reward, weight, seed and updates. Why is not known and was not looked at. A guess, not tested: a round item
+  between flat fingers is not turned out of the claw by a moving body the way a cube is (0067), so its hold does not
+  need the contact that resists a twist.
+- Tested in the task with contacts that resist a twist it holds standing in 98.6% of tries, and handed to the walk it
+  is kept to the end of the carry in 31.5% of 997 counted tries, 56.6% with the stiffer item contact:
+  `grab_round_stand_twist_a`'s numbers (30.9% and 55.6%, 0071) within a point.
+- Its tilt was not measured: its tests ran before `check_grab.py` had the measure (0072). Not kept:
+  `grab_round_level_a` (0072) holds as often and level.

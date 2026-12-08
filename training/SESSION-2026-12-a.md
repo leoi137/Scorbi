@@ -15,12 +15,12 @@ otherwise, with motors that give the model's 1.18 N m (three times the servo's r
 | Skill | Kept run and checkpoint | sha256 starts | Tested result | Not shown |
 |---|---|---|---|---|
 | Walk on house ground | `2026-12-07_03-25-59_rough_keep_plain_a`, 4,000 | `8cbe768e378fbafe` | 0.36 mph on the house tiles; loses no command on flat ground under either contact model; 0.62 falls a robot-minute (0046) | Steps up are crossed at 0.41 of flat speed; feet swing only 10 mm high (0041) |
-| Grab, boxes | `2026-12-08_11-23-35_grab_seat_a`, 1,500 | `8897c9c040e2fcde` | Eight boxes, 16 to 30 mm, 4 to 50 g, on contacts that resist a twist: picked up in 99.9% of tries, held for 2 s in 99.9%, **held standing** for 2 s in 99.9%, the body 79 mm over the floor (0070) | A leg is over the servo's rated torque on 8% of steps. Stands tall, not in the walk's stance. Built on `grab_rate_low_grip_a` 1,500 (`2dd36cb37d684077`), which holds as often and lies on its belly (0066) |
-| Grab, round items | `2026-12-08_13-22-02_grab_round_seat_a`, 1,500 | `2d9646e2b4df8684` | Balls, AA and AAA batteries, glue stick, lip balm, crayon, on contacts that resist a twist: held for 2 s in 98.8% of tries, **held standing** in 98.8%, fell in 1.1% (0071) | A second network: it is not the box grab. Built on `grab_round_a` 1,500 (`fedd93be77a85286`), which lies on its belly and holds the boxes in only 50% (0065) |
+| Grab, boxes | `2026-12-08_15-21-11_grab_level_a`, 1,500 | `956220b0c5f1d236` | Eight boxes, 16 to 30 mm, 4 to 50 g, on contacts that resist a twist: picked up in 99.9% of tries, held for 2 s in 99.7%, **held standing and level** for 2 s in 99.7%, the body 80 mm over the floor and 0.8 degrees from level (0072) | A leg is over the servo's rated torque on 8% of steps. Stands tall, not in the walk's stance. One seed; its second is 0073. Built on `grab_rate_low_grip_a` 1,500 (`2dd36cb37d684077`), which lies on its belly (0066). Before it: `grab_seat_a` (`8897c9c040e2fcde`), which holds as often and leans 20 degrees |
+| Grab, round items | `2026-12-08_15-21-12_grab_round_level_a`, 1,500 | `2a0f67bad89fd4a1` | Balls, AA and AAA batteries, glue stick, lip balm, crayon, on contacts that resist a twist: held for 2 s in 99.1% of tries, **held standing and level** in 99.1%, 0.9 degrees from level, fell in 0.6% (0072) | A second network: it is not the box grab. Drops and takes again in 9% of tries. One seed; its second is 0073. Built on `grab_round_a` 1,500 (`fedd93be77a85286`). Before it: `grab_round_seat_a` (`2d9646e2b4df8684`), which leans 17 degrees |
 | Get up | `2026-12-08_10-23-50_getup_self_a`, 1,500 | `bcc046a321be3d44` | Trained with its own parts colliding. From its back 531 of 532, from its side 168 of 169, standing 0.58 s after it may move (0065) | It reaches 98% of the model's torque limit for a moment. Flat hard floor only. One seed: the same recipe without self-collision gave 100% with seed 1 (`getup_rated_a`, `776e24f00839745b`) and 29% from the back with seed 2 |
 | Jump | not reached | | | |
 | Carry and put down (a test, nothing trained) | the walk above on the legs; the arm and claw by script | | With a 25 mm cube put in the claw and contacts that resist a twist: all 1,024 robots walk, turn, stop and put it down over 10 s on eight commands (0067) | Over 30 s the cube drifts out of the claw, cause not found (0067) |
-| Grab, then carry, then put down (a test) | the grabs and the walk above, switched by the test | | Nobody falls, and the walk does 0.89 to 1.03 of what it is told. The item is kept through the hand-over and 10 s of walking and turning, and put down: boxes in 53% of tries, round items in 37%; with a stiffer item contact 78% and 62% (0070, 0071). With the earlier lying grab the walk stood the body up in every try (0069) | The arm's move is a script. One network does not do both. The turns lose most |
+| Grab, then carry, then put down (a test) | the grabs and the walk above, switched by the test | | Nobody falls, and the walk does 0.89 to 1.03 of what it is told. The item is kept through the hand-over and 10 s of walking and turning: boxes in 59% of tries, round items in 35%; with a stiffer item contact 78% and 60% (0072). With the earlier lying grab the walk stood the body up in every try (0069) | The arm's move is a script. One network does not do both. The turns lose most. Two seeds of one grab are 12 to 14 points apart in this number |
 
 Earlier checkpoints that later ones were built on, all in Drive: `grab_prod_a` 3,000 (`3bca5e98038d4a57`, one 25 mm
 cube, held still in 96.5%), `grab_items_a` 750 (`a15afca9b369f654`, the eight boxes without a speed limit),
@@ -129,13 +129,18 @@ this up").
     tests ruled out the squeeze, the item's width, the hand's angle, the friction stiffness and the time step; a
     stiffer contact slows it. The cause is not found (0067).
 
-25. **The reward for standing works only on contacts that resist a twist.** The same task, parent, seed and updates
-    hold standing in 10% of tries on the old contacts and in 99.6% on the new (0066, 0068).
-26. **"Standing" by the test is height, and the standing grabs lean.** The body is 75 to 80 mm up and tilted 17 to 20
-    degrees while it holds; no try is within 10 degrees of level for 2 s (0070, 0072). The walk levels it when it takes
-    the legs. 0072 trains for a level hold.
+25. **For boxes the reward for standing works only on contacts that resist a twist; for round items it works on
+    both.** Boxes, the same task, parent, seed and updates: held standing in 10% of tries on the old contacts and in
+    99.6% on the new. Round items: 97.8% and 97.2% (0066, 0068). Why they differ was not looked at.
+26. **"Standing" by the test was height, and the first standing grabs lean** 17 to 20 degrees while they hold (0070,
+    0072). **A reward for a level body while holding mends it at no cost to the hold:** 6 a second, times the body's
+    height so that lying level earns nothing. Tilt 0.8 and 0.9 degrees, held standing and level for 2 s in 99.7% of
+    tries (boxes) and 99.1% (round items), one seed each (0072).
 27. **Training the grab on the stiffer item contact buys nothing for the carry** (76.8% against 77.5%): the contact
     matters while walking, not while learning to grab (0071).
+28. **A grab's hold repeats on a second seed; how often its item is then carried does not.** `grab_seat_a` and
+    `grab_seat_b` both hold in 99.9 to 100% of tries, and the walk keeps their items in 53% and 40% (stiffer contact
+    78% and 65%). Carry numbers that compare two grabs by less than about 13 points do not rank them (0072).
 
 ## Mistakes I made, and what catches them now
 
@@ -173,11 +178,10 @@ this up").
   simulated here.
 - How the camera's real error compares with the 10 mm trained for. The camera is not part of this training.
 
-## Still running (8 December, 15:25 UTC)
+## Still running (8 December, 17:25 UTC)
 
-- `grab_round_stand_a` (0066): the round-item grab with the standing reward on the old contacts.
-- `grab_level_a`, `grab_round_level_a`, `grab_seat_b` (0072): a reward for a level body while holding, for boxes and
-  for round items, and a second seed of the kept box grab. The hand-over test runs on each as it finishes.
+- `grab_level_b`, `grab_round_level_b` (0073): the second seed of each kept grab, with the hand-over test. They end
+  at about 18:50 UTC and are the last runs of the session.
 
 ## What the next session starts with
 
