@@ -17,9 +17,10 @@ otherwise, with motors that give the model's 1.18 N m (three times the servo's r
 | Walk on house ground | `2026-12-07_03-25-59_rough_keep_plain_a`, 4,000 | `8cbe768e378fbafe` | 0.36 mph on the house tiles; loses no command on flat ground under either contact model; 0.62 falls a robot-minute (0046) | Steps up are crossed at 0.41 of flat speed; feet swing only 10 mm high (0041) |
 | Grab, boxes | `2026-12-08_05-22-54_grab_rate_low_grip_a`, 1,500 | `2dd36cb37d684077` | Eight boxes, 16 to 30 mm, 4 to 50 g: picked up in every try, held for 2 s in 96.6%, no joint over the servo's speed (0063) | It holds lying on its belly (0066). 72% "held still" on bare plastic |
 | Grab, round items | `2026-12-08_07-37-15_grab_round_a`, 1,500 | `fedd93be77a85286` | Balls, AA and AAA batteries, glue stick, lip balm, crayon: held for 2 s in 95.9% (0065) | The same network holds the boxes in only 50%. Falls in 3.5% of tries, 12.5% with a ping-pong ball. Lies on its belly |
-| Get up | `2026-12-08_07-18-37_getup_rated_a`, 1,500 | `776e24f00839745b` | From its back 532 of 532, from its side 169 of 169, standing 0.86 s after it may move; the same with its own parts colliding (0065) | It reaches 97% of the model's torque limit for a moment. Flat hard floor only |
+| Get up | `2026-12-08_10-23-50_getup_self_a`, 1,500 | `bcc046a321be3d44` | Trained with its own parts colliding. From its back 531 of 532, from its side 168 of 169, standing 0.58 s after it may move (0065) | It reaches 98% of the model's torque limit for a moment. Flat hard floor only. One seed: the same recipe without self-collision gave 100% with seed 1 (`getup_rated_a`, `776e24f00839745b`) and 29% from the back with seed 2 |
 | Jump | not reached | | | |
-| Carry, put down | not started | | | |
+| Carry and put down (a test, nothing trained) | the walk above on the legs; the arm and claw by script | | With a 25 mm cube put in the claw and contacts that resist a twist: all 1,024 robots walk, turn, stop and put it down over 10 s on eight commands (0067) | Over 30 s the cube drifts out of the claw, cause not found (0067) |
+| Grab, then carry, then put down (a test) | the box grab and the walk above, switched by the test | | The walk stands the body up from the grab's lie in every try and nobody falls; the item is kept through the hand-over and a 10 s carry in 48 to 49% (boxes) and 30% (round items); 72% with a stiffer item contact; 96% of the boxes held within 6 mm of the grip point with it (0069) | The arm's move is a script. One network does not do both |
 
 Earlier checkpoints that later ones were built on, all in Drive: `grab_prod_a` 3,000 (`3bca5e98038d4a57`, one 25 mm
 cube, held still in 96.5%), `grab_items_a` 750 (`a15afca9b369f654`, the eight boxes without a speed limit),
@@ -111,7 +112,30 @@ this up").
 19. With a cost on torque over the servo's rating it takes 0.86 s in place of 0.38 s and stays inside the servo's
     speed, and still touches the torque limit (0065).
 
+### The carry and the hand-over (8 December, 0067 to 0070)
+
+20. **Every item of this session was pinched on contacts that cannot resist a twist.** With the simulator's three
+    contact dimensions two fingers hold a cube like an axle: the kept walk turned it up to 160 degrees in a shut claw
+    and had it out in 2 to 8 s, whatever the squeeze. With a fourth (`mjc:condim` 4 on the item, torsional friction)
+    it turns 2 degrees and is carried. The kept grabs hold as well on the four as on the three (0068).
+21. **Carrying a held item is not a walking problem at these weights.** The walk does 0.89 to 1.04 of what it is told
+    with a cube in the claw, arm down or up, and falls only by treading on a cube it dropped (0067).
+22. **The walk stands up from the grab's belly-down hold,** 2,001 tries of 2,001, though it never started a training
+    try lying (0069).
+23. **What loses the item on the way is where the grab holds it.** Held within 6 mm of the grip point: 69% carried;
+    16 mm or more off: 30%. A harder squeeze at the hand-over loses more (0069). `grab_seat_a` trains for the seat
+    (0070).
+24. **A pinched item drifts about 1 to 1.5 mm for each second of walking** and not at all standing. Nine rounds of
+    tests ruled out the squeeze, the item's width, the hand's angle, the friction stiffness and the time step; a
+    stiffer contact slows it. The cause is not found (0067).
+
 ## Mistakes I made, and what catches them now
+
+- Three confident readings of why the walk loses a held cube, each wrong when tested: the solver's friction
+  stiffness, the cube's weight, the fingers' wedge. The recorded tries had the answer to the first (the cube turns)
+  before I guessed (0067).
+- A mean over recorded tries that included tries whose item was already on the floor gave "the grab pinches past the
+  fingertips". It does not. Means over poses are now taken over the tries that still hold (0069).
 
 - Read the item's numbers and not the clip: the belly-down hold is visible in the grab clips I sent on 8 December,
   and the owner saw it first (0066). The test now measures the body while it holds.
@@ -129,19 +153,22 @@ this up").
 - Whether a real HD-1910 gives the torque these policies use for moments: every grab has a leg at the model's limit at
   some time, and the get-up reaches 97% of it.
 - Why the robot falls with a ping-pong ball in one try of eight.
-- Whether the kept walk network keeps walking with the arm holding an item. It was trained with the arm in several
-  poses and 8 g in the claw; it has not been tested with a held item.
+- What moves a pinched item along the fingers while the robot walks, and whether a real claw does the same. A cube
+  and a ruler on the built robot answer it in five minutes.
+- Whether torsional friction of 5 mm (Newton's default) is right for Scorbi's fingers. It stands for a contact patch
+  of about that radius: fair for a box on a soft tip, generous for a pen on hard plastic.
+- Why the get-up's recipe gives 100% from the back with one seed and 29% with another (0065).
 - Anything on carpet, rugs or thresholds for the grab and the get-up. Soft items (a sock, a cable) cannot be
   simulated here.
 - How the camera's real error compares with the 10 mm trained for. The camera is not part of this training.
 
-## Still running (8 December, 10:00 UTC)
+## Still running (8 December, 11:30 UTC)
 
-- Second seeds of the get-up and the round-item grab, a get-up trained with its own parts colliding, and 1,500 more
-  updates of the round-item grab (0065).
-- `grab_stand_a` and `grab_round_stand_a`: the two kept grabs with a reward for holding with the body standing (0066).
-- After those, if they stand: the carry test (the walk network on the legs while the arm holds an item), then opening
-  the claw to drop.
+- `grab_round_c`: 1,500 more updates of the round-item grab (0065).
+- `grab_stand_a`, `grab_round_stand_a` (0066) and `grab_stand_twist_a`, `grab_round_stand_twist_a` (0068): the kept
+  grabs with a reward for holding with the body standing, on the old contacts and on those that resist a twist.
+- `grab_seat_a` (0070): the standing grab with a reward for holding the item at the grip point.
+- The hand-over test of 0069 runs on each of the five as it finishes.
 
 ## What the next session starts with
 
