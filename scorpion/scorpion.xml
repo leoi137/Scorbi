@@ -39,7 +39,7 @@
   <worldbody>
     <body name="base" pos="0 0 0.0735" childclass="scorpion">
       <freejoint name="root"/>
-      <inertial pos="0.003126 -0.000025 0.016796" mass="0.72396" fullinertia="0.00161507 0.001795702 0.002042053 0.000065108 -0.000098396 -0.000008134"/>
+      <inertial pos="0.001504 0.00026 0.01793" mass="0.72396" fullinertia="0.001615547 0.00180268 0.001978441 0.000054328 -0.000068567 0.000012547"/>
       <geom class="visual" mesh="tub" material="coral" pos="0 0 -0.063" quat="0.707107 0 0 -0.707107"/>
       <geom class="visual" mesh="battery_door" material="coral" pos="0 0 -0.063" quat="0.707107 0 0 -0.707107"/>
       <geom class="visual" mesh="deck" material="coral" pos="0 0 -0.063" quat="0.707107 0 0 -0.707107"/>
@@ -56,7 +56,7 @@
       <geom class="visual" mesh="motor" material="motor" pos="-0.055 0.058 0" quat="0 -0.382683 0.92388 0"/>
       <geom name="base_collision0" class="collision" type="box" size="0.062 0.065 0.019" pos="0 0 -0.00775"/>
       <geom name="base_collision1" class="collision" type="box" size="0.069 0.072 0.0305" pos="0 0 0.04425"/>
-      <site name="imu" pos="0.0065 0 0.01755"/>
+      <site name="imu" pos="-0.015 0.05 0.0183"/>
       <body name="fl_hip" pos="0.055 0.058 0" quat="0.92388 0 0 0.382683">
         <joint name="fl_hip_turn" axis="0 0 1" range="-1.047198 1.047198"/>
         <inertial pos="0.024508 0.000291 -0.007096" mass="0.03359" fullinertia="0.000007377 0.000009094 0.00000597 -0.000000005 0.000000982 0.000000027"/>
@@ -70,7 +70,7 @@
           <geom name="fl_thigh_collision0" class="collision" type="capsule" size="0.0125" fromto="0.008 0 0 0.052 0 0"/>
           <body name="fl_shin" pos="0.06 0 0" quat="1 0 0 0">
             <joint name="fl_knee" axis="0 1 0" range="1.308997 2.70526"/>
-            <inertial pos="0.03394 -0.000005 0.005438" mass="0.02893" fullinertia="0.000004727 0.000030129 0.000032157 0.000000004 0.000002309 0"/>
+            <inertial pos="0.033946 -0.000004 0.005436" mass="0.02893" fullinertia="0.000004728 0.000030134 0.000032161 0.000000003 0.000002311 0"/>
             <geom class="visual" mesh="shin" material="cream" pos="0 0 0" quat="1 0 0 0"/>
             <geom name="fl_shin_collision0" class="collision" type="capsule" size="0.011" fromto="0.01 0 0 0.07 0 0"/>
             <body name="fl_foot" pos="0.099 0 0" quat="1 0 0 0">
@@ -85,7 +85,7 @@
         <joint name="fr_hip_turn" axis="0 0 1" range="-1.047198 1.047198"/>
         <inertial pos="0.024508 0.000291 -0.007096" mass="0.03359" fullinertia="0.000007377 0.000009094 0.00000597 -0.000000005 0.000000982 0.000000027"/>
         <geom class="visual" mesh="hip" material="coral" pos="0 0 0" quat="1 0 0 0"/>
-        <geom class="visual" mesh="motor" material="motor" pos="0.03 0 0" quat="0 0 0.707107 0.707107"/>
+        <geom class="visual" mesh="motor" material="motor" pos="0.03 0 0" quat="0 0 -0.707107 -0.707107"/>
         <body name="fr_thigh" pos="0.03 0 0" quat="1 0 0 0">
           <joint name="fr_hip_lift" axis="0 -1 0" range="-0.261799 1.658063"/>
           <inertial pos="0.040528 0.000244 -0.000451" mass="0.03824" fullinertia="0.000005492 0.000014947 0.000016189 -0.000000051 -0.000000258 -0.000000004"/>
@@ -94,7 +94,7 @@
           <geom name="fr_thigh_collision0" class="collision" type="capsule" size="0.0125" fromto="0.008 0 0 0.052 0 0"/>
           <body name="fr_shin" pos="0.06 0 0" quat="1 0 0 0">
             <joint name="fr_knee" axis="0 1 0" range="1.308997 2.70526"/>
-            <inertial pos="0.03394 -0.000005 0.005438" mass="0.02893" fullinertia="0.000004727 0.000030129 0.000032157 0.000000004 0.000002309 0"/>
+            <inertial pos="0.033946 -0.000004 0.005436" mass="0.02893" fullinertia="0.000004728 0.000030134 0.000032161 0.000000003 0.000002311 0"/>
             <geom class="visual" mesh="shin" material="cream" pos="0 0 0" quat="1 0 0 0"/>
             <geom name="fr_shin_collision0" class="collision" type="capsule" size="0.011" fromto="0.01 0 0 0.07 0 0"/>
             <body name="fr_foot" pos="0.099 0 0" quat="1 0 0 0">
@@ -109,7 +109,7 @@
         <joint name="rl_hip_turn" axis="0 0 1" range="-1.047198 1.047198"/>
         <inertial pos="0.024508 0.000291 -0.007096" mass="0.03359" fullinertia="0.000007377 0.000009094 0.00000597 -0.000000005 0.000000982 0.000000027"/>
         <geom class="visual" mesh="hip" material="coral" pos="0 0 0" quat="1 0 0 0"/>
-        <geom class="visual" mesh="motor" material="motor" pos="0.03 0 0" quat="0 0 0.707107 0.707107"/>
+        <geom class="visual" mesh="motor" material="motor" pos="0.03 0 0" quat="0 0 -0.707107 -0.707107"/>
         <body name="rl_thigh" pos="0.03 0 0" quat="1 0 0 0">
           <joint name="rl_hip_lift" axis="0 -1 0" range="-0.261799 1.658063"/>
           <inertial pos="0.040528 0.000244 -0.000451" mass="0.03824" fullinertia="0.000005492 0.000014947 0.000016189 -0.000000051 -0.000000258 -0.000000004"/>
@@ -118,7 +118,7 @@
           <geom name="rl_thigh_collision0" class="collision" type="capsule" size="0.0125" fromto="0.008 0 0 0.052 0 0"/>
           <body name="rl_shin" pos="0.06 0 0" quat="1 0 0 0">
             <joint name="rl_knee" axis="0 1 0" range="1.308997 2.70526"/>
-            <inertial pos="0.03394 -0.000005 0.005438" mass="0.02893" fullinertia="0.000004727 0.000030129 0.000032157 0.000000004 0.000002309 0"/>
+            <inertial pos="0.033946 -0.000004 0.005436" mass="0.02893" fullinertia="0.000004728 0.000030134 0.000032161 0.000000003 0.000002311 0"/>
             <geom class="visual" mesh="shin" material="cream" pos="0 0 0" quat="1 0 0 0"/>
             <geom name="rl_shin_collision0" class="collision" type="capsule" size="0.011" fromto="0.01 0 0 0.07 0 0"/>
             <body name="rl_foot" pos="0.099 0 0" quat="1 0 0 0">
@@ -142,7 +142,7 @@
           <geom name="rr_thigh_collision0" class="collision" type="capsule" size="0.0125" fromto="0.008 0 0 0.052 0 0"/>
           <body name="rr_shin" pos="0.06 0 0" quat="1 0 0 0">
             <joint name="rr_knee" axis="0 1 0" range="1.308997 2.70526"/>
-            <inertial pos="0.03394 -0.000005 0.005438" mass="0.02893" fullinertia="0.000004727 0.000030129 0.000032157 0.000000004 0.000002309 0"/>
+            <inertial pos="0.033946 -0.000004 0.005436" mass="0.02893" fullinertia="0.000004728 0.000030134 0.000032161 0.000000003 0.000002311 0"/>
             <geom class="visual" mesh="shin" material="cream" pos="0 0 0" quat="1 0 0 0"/>
             <geom name="rr_shin_collision0" class="collision" type="capsule" size="0.011" fromto="0.01 0 0 0.07 0 0"/>
             <body name="rr_foot" pos="0.099 0 0" quat="1 0 0 0">

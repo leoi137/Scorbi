@@ -25,6 +25,28 @@ class ScorbiVelocityCommand(UniformVelocityCommand):
         if cfg.rel_slow_envs and cfg.slow_scale * min(-r.ang_vel_z[0], r.ang_vel_z[1]) <= cfg.min_turn:
             raise ValueError(f"slow_scale {cfg.slow_scale} leaves no turn range above min_turn {cfg.min_turn}")
         super().__init__(cfg, env)
+        # What the commands of this episode asked for and how much of it the robot did, for the terrain levels
+        # (ground.terrain_levels). Linear speed in units of the range's top, turn rate likewise, so they add up.
+        self._lin_top = max(-r.lin_vel_x[0], r.lin_vel_x[1], -r.lin_vel_y[0], r.lin_vel_y[1])
+        self._ang_top = max(-r.ang_vel_z[0], r.ang_vel_z[1])
+        self.asked = torch.zeros(self.num_envs, device=self.device)
+        self.covered = torch.zeros(self.num_envs, device=self.device)
+
+    def _update_metrics(self):
+        super()._update_metrics()
+        cmd, dt = self.vel_command_b, self._env.step_dt
+        lin = torch.linalg.norm(cmd[:, :2], dim=1)
+        along = (torch.nan_to_num(self.robot.data.root_lin_vel_b.torch[:, :2], nan=0.0) * cmd[:, :2]).sum(dim=1) / lin.clamp(min=1e-6)
+        turn = torch.nan_to_num(self.robot.data.root_ang_vel_b.torch[:, 2], nan=0.0) * torch.sign(cmd[:, 2])
+        self.asked += (lin / self._lin_top + cmd[:, 2].abs() / self._ang_top) * dt
+        self.covered += (torch.minimum(along.clamp(min=0.0), lin) / self._lin_top + torch.minimum(turn.clamp(min=0.0), cmd[:, 2].abs()) / self._ang_top) * dt
+
+    def reset(self, env_ids: Sequence[int] | None = None):
+        extras = super().reset(env_ids)
+        ids = slice(None) if env_ids is None else env_ids
+        self.asked[ids] = 0.0
+        self.covered[ids] = 0.0
+        return extras
 
     def _resample_command(self, env_ids: Sequence[int]) -> None:
         super()._resample_command(env_ids)

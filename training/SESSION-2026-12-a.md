@@ -1,0 +1,171 @@
+# Training session 2026-12-a: what Scorbi learned, what failed, and where everything is
+
+Scorbi v0.8, simulated only. One rented RTX 5060 Ti (vast.ai instance 64350780), Isaac Lab 3.0.0 on Newton, from
+6 December 2026 10:00 UTC. This page is the summary; every number in it comes from a numbered note in
+[`research/`](research/), which is the record. Notes 0036 to 0066 are this session's.
+
+**State of this page:** written 8 December 2026 at 48 of 58 GPU hours. The section "Still running" is replaced by
+results when the session ends.
+
+Nothing here is a product claim. The robot has not been built. Every result is on a flat, hard floor unless it says
+otherwise, with motors that give the model's 1.18 N m (three times the servo's rated 0.36 N m).
+
+## What the robot can do in simulation after this session
+
+| Skill | Kept run and checkpoint | sha256 starts | Tested result | Not shown |
+|---|---|---|---|---|
+| Walk on house ground | `2026-12-07_03-25-59_rough_keep_plain_a`, 4,000 | `8cbe768e378fbafe` | 0.36 mph on the house tiles; loses no command on flat ground under either contact model; 0.62 falls a robot-minute (0046) | Steps up are crossed at 0.41 of flat speed; feet swing only 10 mm high (0041) |
+| Grab, boxes | `2026-12-08_05-22-54_grab_rate_low_grip_a`, 1,500 | `2dd36cb37d684077` | Eight boxes, 16 to 30 mm, 4 to 50 g: picked up in every try, held for 2 s in 96.6%, no joint over the servo's speed (0063) | It holds lying on its belly (0066). 72% "held still" on bare plastic |
+| Grab, round items | `2026-12-08_07-37-15_grab_round_a`, 1,500 | `fedd93be77a85286` | Balls, AA and AAA batteries, glue stick, lip balm, crayon: held for 2 s in 95.9% (0065) | The same network holds the boxes in only 50%. Falls in 3.5% of tries, 12.5% with a ping-pong ball. Lies on its belly |
+| Get up | `2026-12-08_07-18-37_getup_rated_a`, 1,500 | `776e24f00839745b` | From its back 532 of 532, from its side 169 of 169, standing 0.86 s after it may move; the same with its own parts colliding (0065) | It reaches 97% of the model's torque limit for a moment. Flat hard floor only |
+| Jump | not reached | | | |
+| Carry, put down | not started | | | |
+
+Earlier checkpoints that later ones were built on, all in Drive: `grab_prod_a` 3,000 (`3bca5e98038d4a57`, one 25 mm
+cube, held still in 96.5%), `grab_items_a` 750 (`a15afca9b369f654`, the eight boxes without a speed limit),
+`grab_rate_b` 1,500 (`19fd7d93220c6151`, the first slow pick-up).
+
+**Where the files are.** Google Drive, folder `Autonomous-Robotics/runs/`: `walk/`, `grab/` and `getup/`, one folder
+a run, named as above. Each holds the checkpoints (`scorbi/ckpt_<updates>.pt`), the test results (`scorbi/grab/` or
+`scorbi/getup/` `test_*.json`), 64 recorded tries (`test_last/poses.npz` and `episodes.json`, which `render.py` turns
+into a clip), the logs and the task's settings. 52 runs of this session, 4,573 files, 10.8 GB, every file's checksum
+compared after the copy. To build on a checkpoint: `SCORBI_START_FROM=<run>/scorbi/ckpt_<n>.pt` (see "How to pick
+this up").
+
+## What the tests measure
+
+- **Walk** (`check_terrain.py`, `evaluate.py`): speed on each kind of house tile as a share of the same test's
+  flat-tile speed, falls a robot-minute, and 23 commands by 32 seeds on a plane.
+- **Grab** (`check_grab.py`, 1,024 robots, 10 s, the item where the task puts it):
+  - *picked up*: the item 30 mm off the floor within 40 mm of the point between the fingers;
+  - *held for 2 s*: that, unbroken for 2 s;
+  - *held slow for 2 s*: and the item slower than 0.1 m/s;
+  - *held still for 2 s*: and the item within 20 mm of the grip point. This line was set for a 25 mm cube; a flat or
+    tall box fails it by where it sits in the claw (0061), so it reads low for other shapes;
+  - *held standing for 2 s*: held with the body at 85% of its standing height or more (0066);
+  - with the item's friction at 0.8 for a bare PETG finger; the default draws 0.8 to 1.5 (a soft tip).
+- **Get up** (`check_getup.py`, 1,024 robots): let go in the air turned any way, the motors hold its pose for 1 s so
+  that it lies, then 8 s for the policy. *Stood up*: standing for an unbroken second. Given by how it lay.
+- A second test of the same checkpoint can differ by 4 points of "held still" (0066). Differences smaller than that
+  between two runs mean nothing.
+
+## What was learned
+
+### The simulator
+
+1. **Ground that is not a plane needs Newton's own contacts** (`use_mujoco_contacts=False`). With MuJoCo-Warp's
+   contacts the ground is not true to its shape. It costs four times the time (0037).
+2. **In the walk's simulator a pinched item slides out of the claw.** The friction cone decides it: elliptic with
+   `impratio` 100 holds, pyramidal never does. The grab tasks use it; the walk's do not (0046).
+3. **Every world must hold the same kinds of shape.** Boxes and round items cannot be handed out among the robots of
+   one run (`SolverMuJoCo requires homogeneous worlds`). Round items are capsules; a capsule with no straight part is a
+   ball (0064).
+4. **The robot's own parts pass through each other unless `self_collision_enabled=True`.** Turned on, the pairs of
+   shapes that may touch go from 304 to 2,720. The kept get-up does not need a leg to pass through the body (0065).
+5. **The simulator's joint limits give way** under full torque, and it does not hold a joint to the servo's speed.
+   Targets are clamped to the range in the action, and speed over the servo's is priced or capped (0024, 0044, 0056).
+
+### The walk
+
+6. Starting from the flat walk gains a fifth on house ground in 500 updates and then stops (0038). Two seeds differ
+   by 0.003 (0040).
+7. The feet swing 10 mm high, and that limits what it crosses (0041). A cost on feet that move low over the ground
+   gets over 16 mm ridges twice as fast as more updates do, and falls more and walks off course at slow commands; it
+   is not kept (0042, 0046).
+8. 6,000 more updates of the unchanged task gain nothing (0046).
+
+### The grab
+
+9. **Grab from nothing fails.** The first probe lifted the cube by moving faster than a servo can (0044). Inside the
+   servo's limits every probe left it on the floor (0045, 0046) until half the tries started with the cube already in
+   the open claw; from there it learned to pick up off the floor (0047, 0048). Later runs start from an
+   earlier checkpoint with the action noise set back to 0.2.
+10. **A reward can pay the wrong thing.** The first squeeze reward paid an open claw (0047); the first "held" paid a
+    cube being juggled (0044); a lift could be earned by tipping the cube (0045).
+11. **The hold shook because the arm's targets flipped on every control step.** A low-pass on the targets (0.3) or a
+    cost on their movement each gives a still hold in 98% of tries; both together add nothing (0051, 0052).
+12. **Sight.** Trained with the item's place seen 10 mm off, it holds in 94% (0052). Wrong sight costs about 9 points
+    against right sight (0060). While the claw is around the item the camera cannot see it: telling the policy "it is
+    at the grip point" holds as often as seeing it (5 points less on bare plastic); freezing the last sighting costs
+    7 points (0060, 0061, 0063).
+13. **Items of several sizes:** trained on one cube it holds eight boxes in 79% and the smallest in a third; trained on
+    the eight, 85% (0053, 0055). Soft tips matter for small items: the 16 mm box is held twice as often at friction 1.5
+    as at 0.8 (0055).
+14. **A slow pick-up cannot be bought with a cost on the body's motion**: the robot then picks up nothing. A cap on how
+    fast a target may move (3 rad/s) halves the lunge, keeps every joint under the servo's speed, and costs 8 points
+    that more updates partly bring back (0055, 0056, 0059).
+15. **Why holds ended:** the claw did not open. The policy swung the held item up until the elbow was at the end of its
+    range, 100 mm over the floor, and the item left the shut claw on that swing. A cost on carrying higher than 60 mm
+    halved the item's motion and kept the small box (0057, 0060, 0061).
+16. **Round items come in one 45-minute run**, and the boxes are lost with them (finding 3 is why they cannot be
+    trained together yet) (0064, 0065).
+17. **While it holds, the robot lies on its belly.** Nothing paid for standing once the item was up, and the cost of
+    finding 15 is paid partly by lowering the body. No try of 1,024 holds for 2 s standing. This blocks "grab, then
+    walk while holding" and is what the session's last hours are for (0066).
+
+### The get-up
+
+18. **A test can pass without the skill.** The first get-up scored 100% by turning over while it fell; no robot ever
+    lay on the floor. With the robot made to lie first, zero actions raise none of 532 from the back, and the trained
+    policy raises all of them (0061, 0062, 0063).
+19. With a cost on torque over the servo's rating it takes 0.86 s in place of 0.38 s and stays inside the servo's
+    speed, and still touches the torque limit (0065).
+
+## Mistakes I made, and what catches them now
+
+- Read the item's numbers and not the clip: the belly-down hold is visible in the grab clips I sent on 8 December,
+  and the owner saw it first (0066). The test now measures the body while it holds.
+- Queued a longer get-up run before reading the first one, which was not a get-up; 7 minutes of GPU (0061).
+- The first get-up task let the robot go with parts inside the floor, gave the policy the motors while it fell, and
+  read "how it lay" after the policy had acted (0061).
+- A pass line (20 mm) set for one cube was kept for boxes of other sizes, and hid a real gain for a day (0061).
+- Named what a new cost could not be paid by, and missed the cheapest way to pay it (0060, 0066).
+- A self-overlap check that found nothing, legs folded into the body included, until it was tried on a pose that
+  must overlap (0061). A check is now first run on a case where the answer is known.
+- The GPU stood idle at least three times, for 10 to 37 minutes, when a queue ended before a check-in (0063, 0065).
+
+## Not known
+
+- Whether a real HD-1910 gives the torque these policies use for moments: every grab has a leg at the model's limit at
+  some time, and the get-up reaches 97% of it.
+- Why the robot falls with a ping-pong ball in one try of eight.
+- Whether the kept walk network keeps walking with the arm holding an item. It was trained with the arm in several
+  poses and 8 g in the claw; it has not been tested with a held item.
+- Anything on carpet, rugs or thresholds for the grab and the get-up. Soft items (a sock, a cable) cannot be
+  simulated here.
+- How the camera's real error compares with the 10 mm trained for. The camera is not part of this training.
+
+## Still running (8 December, 10:00 UTC)
+
+- Second seeds of the get-up and the round-item grab, a get-up trained with its own parts colliding, and 1,500 more
+  updates of the round-item grab (0065).
+- `grab_stand_a` and `grab_round_stand_a`: the two kept grabs with a reward for holding with the body standing (0066).
+- After those, if they stand: the carry test (the walk network on the legs while the arm holds an item), then opening
+  the claw to drop.
+
+## What the next session starts with
+
+1. The standing hold, if this session does not finish it, and the carry: grab, walk and turn while holding, drop.
+2. A scene with one item of each kind in every world, so that one grab network does boxes and round items.
+3. The grab from further away: the walk brings the robot to the item and the grab takes over (the plan's end-to-end
+   test, not started).
+4. The first measurements of the real motors (torque for short moments, speed under load), and the policies trained
+   again inside them.
+5. Jump, and the get-up from a drop off a stair or a couch.
+
+## How to pick this up
+
+- Code: this folder. Tasks are registered in `scorbi_lab/__init__.py`, one line each with what it changes; the grab
+  is `scorbi_lab/grab.py`, the get-up `scorbi_lab/getup.py`, the house ground `scorbi_lab/rough.py`.
+- On a machine with Isaac Lab 3.0.0, from the Isaac Lab folder, with `PYTHONPATH=<this repo>/training`:
+  - train a grab from a checkpoint:
+    `SCORBI_START_FROM=<run>/scorbi/ckpt_1500.pt SCORBI_START_NOISE=0.2 bash tools/run_grab.sh NAME TASK SEED UPDATES 'META JSON'`
+    (it trains, tests and records 64 tries);
+  - test: `python tools/check_grab.py --task TASK --run RUN --iteration last --out X.json [--contacts friction=0.8]`;
+    `python tools/check_getup.py --task TASK --run RUN --iteration last --out X.json`;
+  - a get-up: `bash tools/run_getup.sh NAME TASK SEED UPDATES 'META JSON'`.
+- A clip from recorded tries, on any machine with MuJoCo:
+  `python tools/render.py <run>/scorbi/grab/test_last --episode N --camera claw --look isaaclab --out clip.mp4`.
+- Copy a run to Drive and check it: `tools/drive_sync.py` (the Drive token stays off the GPU machine).
+- The record's rules are in [`research/README.md`](research/README.md): predictions before a run, results after,
+  one change a probe, corrections in a dated section.

@@ -33,6 +33,40 @@ _VARIANTS += [("Scorbi-Velocity-Flat-Remote", "production:RemoteEnvCfg")]  # Pro
 _VARIANTS += [("Scorbi-Velocity-Flat-Fast", "fast:FastEnvCfg"), ("Scorbi-Velocity-Flat-Fast-Narrow", "fast:FastNarrowEnvCfg")]
 _VARIANTS += [("Scorbi-Velocity-Flat-TopSpeed", "fast:TopSpeedEnvCfg"), ("Scorbi-Velocity-Flat-AllFast", "fast:AllFastEnvCfg")]  # past 0.8 mph; every direction faster
 _VARIANTS += [("Scorbi-Velocity-Flat-Remote-Probe", "fast:RemoteProbeEnvCfg")]  # AllFast with slow commands kept common and a price on leg speed
+# Ground that is not flat (rough.py): the remote-control task on the house terrain, and the flat task with the one physics change that needs.
+_VARIANTS += [("Scorbi-Velocity-Rough", "rough:RoughEnvCfg"), ("Scorbi-Velocity-Flat-Remote-NewtonContacts", "rough:RemoteNewtonContactsEnvCfg")]
+_VARIANTS += [("Scorbi-Velocity-Rough-NoScan", "rough:RoughNoScanEnvCfg")]  # probe: the critic without ground heights
+_VARIANTS += [("Scorbi-Velocity-Rough-Stumble", "rough:RoughStumbleEnvCfg")]  # probe: a cost on feet hitting things side-on
+_VARIANTS += [("Scorbi-Velocity-Rough-OldJoints", "rough:RoughOldJointsEnvCfg"), ("Scorbi-Velocity-Flat-Remote-OldJoints", "rough:RemoteOldJointsEnvCfg")]  # probe: joint readings one control step old
+_VARIANTS += [("Scorbi-Velocity-Rough-Memory", "rough:RoughMemoryEnvCfg"), ("Scorbi-Velocity-Flat-Remote-Memory", "rough:RemoteMemoryEnvCfg")]  # probe: the policy also gets its four last readings
+_VARIANTS += [("Scorbi-Velocity-Rough-Lift", "rough:RoughLiftEnvCfg")]  # probe: a cost on feet that move low over the ground
+_VARIANTS += [("Scorbi-Velocity-Rough-Under1", "rough:RoughUnder1EnvCfg"), ("Scorbi-Velocity-Rough-Under2", "rough:RoughUnder2EnvCfg")]  # probes: the same cost per time, at two weights
+# The grab (grab.py): all 15 joints, an item on the floor, perfect sight.
+_VARIANTS += [("Scorbi-Grab", "grab:GrabEnvCfg")]
+_VARIANTS += [("Scorbi-Grab-Servo", "grab:GrabServoEnvCfg"), ("Scorbi-Grab-Strict", "grab:GrabStrictEnvCfg")]  # the servo's limits; and a hold that is still
+_VARIANTS += [("Scorbi-Grab-Clear", "grab:GrabClearEnvCfg"), ("Scorbi-Grab-Pinch", "grab:GrabPinchEnvCfg")]  # a lift that tipping cannot earn; and a reward for the pinch
+_VARIANTS += [("Scorbi-Grab-Hold", "grab:GrabHoldEnvCfg")]  # friction that holds a pinched item (elliptic cone, impratio 100)
+_VARIANTS += [("Scorbi-Grab-Hold2", "grab:GrabHold2EnvCfg"), ("Scorbi-Grab-Hand", "grab:GrabHandEnvCfg")]  # the squeeze fixed and targets in range; and half the tries start in the hand
+_VARIANTS += [("Scorbi-Grab-Still", "grab:GrabStillEnvCfg"), ("Scorbi-Grab-Gentle", "grab:GrabGentleEnvCfg")]  # a hold that is still; and a squeeze under the rated torque
+_VARIANTS += [("Scorbi-Grab-Calm", "grab:GrabCalmEnvCfg"), ("Scorbi-Grab-Mixed", "grab:GrabMixedEnvCfg")]  # a body that stands still under the item; and the item's friction from 0.8 to 1.5
+_VARIANTS += [("Scorbi-Grab-Smooth", "grab:GrabSmoothEnvCfg"), ("Scorbi-Grab-Filter", "grab:GrabFilterEnvCfg")]  # targets that do not flip: by a cost, or by a low-pass
+_VARIANTS += [("Scorbi-Grab-Seen", "grab:GrabSeenEnvCfg"), ("Scorbi-Grab-Steady", "grab:GrabSteadyEnvCfg")]  # the item's place seen up to 10 mm off; the low-pass and the cost together
+_VARIANTS += [("Scorbi-Grab-Items", "grab:GrabItemsEnvCfg")]  # eight boxes of 16 to 30 mm and 4 to 50 g in place of the one cube
+_VARIANTS += [("Scorbi-Grab-Slow", "grab:GrabSlowEnvCfg"), ("Scorbi-Grab-Soft", "grab:GrabSoftEnvCfg")]  # a pick-up that is not a lunge: a cost on the body's motion; and on torque over the rated
+_VARIANTS += [("Scorbi-Grab-Rate", "grab:GrabRateEnvCfg"), ("Scorbi-Grab-Rate-Half", "grab:GrabRateHalfEnvCfg")]  # no target faster than 3 rad/s; than 1.5
+_VARIANTS += [("Scorbi-Grab-Keep", "grab:GrabKeepEnvCfg")]  # a price each time a held item is let go
+_VARIANTS += [("Scorbi-Grab-Rate-Keep", "grab:GrabRateKeepEnvCfg")]  # the limit on target speed and the price on letting go, together
+_VARIANTS += [("Scorbi-Grab-Covered", "grab:GrabCoveredEnvCfg"), ("Scorbi-Grab-Rate-Covered", "grab:GrabRateCoveredEnvCfg")]  # the item is not seen while the claw is around it
+_VARIANTS += [("Scorbi-Grab-Rate-Grip", "grab:GrabRateGripEnvCfg")]  # while the claw is around the item, the item is told to be at the grip point
+_VARIANTS += [("Scorbi-Grab-Rate-Low", "grab:GrabRateLowEnvCfg")]  # a cost on carrying the item higher than 60 mm
+_VARIANTS += [("Scorbi-Grab-Rate-Low-Grip", "grab:GrabRateLowGripEnvCfg")]  # both: the cost on a high carry and the grip-point reading
+_VARIANTS += [("Scorbi-Grab-Round", "grab:GrabRoundEnvCfg")]  # balls and rods (capsules) in place of the boxes
+_VARIANTS += [("Scorbi-Grab-Stand", "grab:GrabStandEnvCfg"), ("Scorbi-Grab-Round-Stand", "grab:GrabRoundStandEnvCfg")]  # a reward for holding with the body standing
+# Get up (getup.py): dropped turned any way, all 15 joints.
+_VARIANTS += [("Scorbi-GetUp", "getup:GetUpEnvCfg")]
+_VARIANTS += [("Scorbi-GetUp-Lie", "getup:GetUpLieEnvCfg")]  # let go clear of the floor, and the policy only has it once it lies
+_VARIANTS += [("Scorbi-GetUp-Lie-Rated", "getup:GetUpLieRatedEnvCfg")]  # and a cost on torque over the rated 0.36 N m
+_VARIANTS += [("Scorbi-GetUp-Lie-Rated-Self", "getup:GetUpLieRatedSelfEnvCfg")]  # and the robot's own parts collide
 for _id, _cfg in _VARIANTS:
     gym.register(
         id=_id,

@@ -126,6 +126,7 @@ parser.add_argument("--ball_radius", type=float, default=0.035, help="m")
 parser.add_argument("--detail_at", default="first,last", help="iterations recorded in full detail: a list, first, last, all or none")
 parser.add_argument("--detail_seeds", type=int, default=4, help="clean seeds per cell kept in full detail at the first and last checkpoint; half as many at the others")
 parser.add_argument("--skip_done", action="store_true", help="skip checkpoints that already have episodes.json")
+parser.add_argument("--task", default=None, help="roll the policy out in another task's world (its ground and physics), such as Scorbi-Velocity-Flat-Remote for a run trained on terrain; needs --batch; only the policy is loaded")
 add_launcher_args(parser)
 parser.set_defaults(device=None, visualizer=["newton_gl"])
 args, hydra_args = setup_preset_cli(parser, sys.argv[1:])
@@ -133,7 +134,8 @@ sys.argv = [sys.argv[0]] + hydra_args
 
 run = os.path.abspath(args.run)
 manifest = json.load(open(os.path.join(run, "scorbi", "manifest.json")))
-TASK = manifest.get("task") or "Scorbi-Velocity-Flat"
+assert not args.task or args.batch, "--task needs --batch, so the run's own evaluation is not overwritten"
+TASK = args.task or manifest.get("task") or "Scorbi-Velocity-Flat"
 saved = [c["iteration"] for c in json.load(open(os.path.join(run, "scorbi", "checkpoints.json")))]
 
 
@@ -337,7 +339,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
         checkpoint = None
         if runner is not None:
             checkpoint = os.path.join(run, "scorbi", f"ckpt_{iteration}.pt")
-            runner.load(checkpoint)
+            runner.load(checkpoint, load_cfg={"actor": True} if args.task else None)  # another task's critic may have other inputs
             policy = runner.get_inference_policy(device=device)
         set_detail(False)
         env.reset()
@@ -732,7 +734,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                             "motor_marks": {m: sum(e["motor_mark"] == m for e in rows) for m in ("green", "amber", "red")},
                             "fail_labels": {k: sum(e["fail_label"] == k for e in rows) for k in sorted({e["fail_label"] for e in rows if e["fail_label"]})}})
         meta = {
-            "task": TASK, "run": os.path.basename(run), "iteration": iteration, "batch": batch or "seeds",
+            "task": TASK, "trained_on_task": manifest.get("task"), "run": os.path.basename(run), "iteration": iteration, "batch": batch or "seeds",
             "checkpoint": os.path.basename(checkpoint) if checkpoint else None, "noise_std": noise_std, "noise_from": "training" if NOISE_FROM_TRAINING else "fixed", "seeds_per_cell": args.seeds,
             "rate_hz": 50, "steps": STEPS, "joints": JOINTS, "feet": FEET, "quat_order": quat_order,
             "channels": {"root_pos": "metres; x and y from where the robot started, z above the floor", "root_quat": quat_order, "joint_pos": "radians, in the order of `joints`",

@@ -1,0 +1,318 @@
+"""The walk on ground that is not flat (research 0036 and 0037).
+
+`Scorbi-Velocity-Rough` is the remote-control task (`production.RemoteEnvCfg`) with these changes
+and no others. Commands, rewards and the eight disturbance groups stay.
+
+  ground     terrain.house_terrain: ten levels of the house shapes, rough ground, slopes and steps.
+  levels     a robot moves up a level when it did what it was told (ground.terrain_levels).
+  contacts   Newton's collision detection for MuJoCo-Warp's: with MuJoCo-Warp's a mesh collides as its
+             convex hull and a height field leaves the robot 11 mm low (research 0037).
+  grip       each foot's friction from 0.1 to 1.3, for 0.5 to 1.3: a spill and a plastic bag are 0.1 to 0.3.
+  critic     also sees the ground around the body, each foot's force and each foot's grip. The policy
+             sees what it saw: 51 numbers, no ground.
+  ends       a robot that walks off the terrain's edge is reset, counted as time up and not as a fall.
+
+`Scorbi-Velocity-Flat-Remote-NewtonContacts` is the flat task with the contacts change alone: the
+comparison that says what that one change does.
+"""
+
+from isaaclab_newton.physics import NewtonCollisionPipelineCfg, NewtonShapeCfg
+
+from isaaclab.managers import CurriculumTermCfg as CurrTerm
+from isaaclab.managers import ObservationTermCfg as ObsTerm
+from isaaclab.managers import SceneEntityCfg
+from isaaclab.managers import TerminationTermCfg as DoneTerm
+from isaaclab.utils import configclass
+
+import torch
+
+import isaaclab_tasks.core.velocity.mdp as mdp
+
+from isaaclab.managers import RewardTermCfg as RewTerm
+from isaaclab.utils.noise import UniformNoiseCfg as Unoise
+
+from .env_cfg import ObservationsCfg, TerminationsCfg
+from .ladder import Ladder2SpeedRewardsCfg
+from .ground import foot_forces, foot_grip, ground, ground_scan, height_above_ground, terrain_levels
+from .production import RemoteEnvCfg
+from .terrain import house_terrain
+
+
+def newton_contacts(env_cfg) -> None:
+    """Newton's collision pipeline with the contact stiffness of Isaac Lab's rough-ground preset."""
+    physics = env_cfg.sim.physics
+    physics.solver_cfg.use_mujoco_contacts = False
+    physics.collision_cfg = NewtonCollisionPipelineCfg(max_triangle_pairs=2_500_000)
+    physics.default_shape_cfg = NewtonShapeCfg(margin=0.0, ke=160000.0, kd=1100.0)
+
+
+@configclass
+class RoughObservationsCfg(ObservationsCfg):
+    @configclass
+    class CriticCfg(ObservationsCfg.CriticCfg):
+        """The flat critic's 55 numbers first and in its order, so its weights can be carried over (train.py, `start_from`); then the ground."""
+
+        base_height = ObsTerm(func=height_above_ground)
+        foot_forces = ObsTerm(func=foot_forces, params={"sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_foot")})
+        foot_grip = ObsTerm(func=foot_grip, params={"asset_cfg": SceneEntityCfg("robot", body_names=".*_foot")})
+        ground_scan = ObsTerm(func=ground_scan)
+
+    critic: CriticCfg = CriticCfg()
+
+
+@configclass
+class RoughTerminationsCfg(TerminationsCfg):
+    off_the_edge = DoneTerm(func=mdp.terrain_out_of_bounds, params={"distance_buffer": 1.0}, time_out=True)
+
+
+@configclass
+class RoughCurriculumCfg:
+    terrain_levels = CurrTerm(func=terrain_levels)
+
+
+@configclass
+class RoughEnvCfg(RemoteEnvCfg):
+    """Task ``Scorbi-Velocity-Rough``."""
+
+    observations: RoughObservationsCfg = RoughObservationsCfg()
+    terminations: RoughTerminationsCfg = RoughTerminationsCfg()
+    curriculum: RoughCurriculumCfg = RoughCurriculumCfg()
+
+    def __post_init__(self):
+        super().__post_init__()
+        newton_contacts(self)
+        terrain = self.scene.terrain
+        terrain.terrain_type = "generator"
+        terrain.terrain_generator = house_terrain()
+        terrain.max_init_terrain_level = 2
+        for key in ("static_friction_range", "dynamic_friction_range"):
+            self.events.foot_friction.params[key] = (0.1, 1.3)
+
+
+@configclass
+class RemoteNewtonContactsEnvCfg(RemoteEnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-NewtonContacts``: the flat remote-control task with Newton's collision detection."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        newton_contacts(self)
+
+
+# ── probes: one change each against RoughEnvCfg (research 0038) ───────────
+@configclass
+class RoughNoScanEnvCfg(RoughEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-NoScan``: the critic without the ground around the body. It keeps the foot forces and grips."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.observations.critic.ground_scan = None
+
+
+def foot_stumble(env, sensor_cfg: SceneEntityCfg, ratio: float = 2.0, least: float = 0.3) -> torch.Tensor:
+    """How many feet are being pushed sideways harder than up: a foot against the side of a threshold or a block.
+
+    A foot carrying weight is pushed straight up by the ground, on a slope too, so this is zero for a
+    foot that stands or steps cleanly. Counted when the force along the floor is over `ratio` times
+    the force up and the whole force is over `least` N.
+    """
+    force = torch.nan_to_num(env.scene.sensors[sensor_cfg.name].data.net_forces_w_history.torch[:, 0, sensor_cfg.body_ids], nan=0.0)
+    side, up = force[..., :2].norm(dim=-1), force[..., 2].abs()
+    return ((side > ratio * up) & (force.norm(dim=-1) > least)).float().sum(dim=1)
+
+
+@configclass
+class RoughStumbleRewardsCfg(Ladder2SpeedRewardsCfg):
+    # 0.01 for each control step a foot is against something: a third of a step's full pay for following the command
+    foot_stumble = RewTerm(func=foot_stumble, weight=-0.5, params={"sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_foot")})
+
+
+@configclass
+class RoughStumbleEnvCfg(RoughEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Stumble``: a cost on feet hitting things side-on."""
+
+    rewards: RoughStumbleRewardsCfg = RoughStumbleRewardsCfg()
+
+
+def foot_low(env, asset_cfg: SceneEntityCfg, lift: float = 0.025, ahead: float = 0.02, speed_ref: float = 0.2, at_rest: float = 0.0125) -> torch.Tensor:
+    """A foot that moves along the ground without being lifted over it: `ladder.foot_drag` on ground that is not flat.
+
+    For each foot: (how far it is from `lift` over the ground, as a share of `lift`)^2 x (its speed along
+    the ground / 0.2 m/s). The ground is the higher of the ground under the foot and the ground `ahead`
+    of it the way it is moving, so a foot nearing a threshold is asked to be over the threshold. A foot
+    that stands still costs nothing. The walk of every run so far stops at ridges and steps taller
+    than about 15 mm (research 0038 to 0040): nothing asked its feet to go higher than a flat floor needs.
+    """
+    data = env.scene[asset_cfg.name].data
+    pos = torch.nan_to_num(data.body_link_pos_w.torch[:, asset_cfg.body_ids], nan=0.0)
+    vel = torch.nan_to_num(data.body_link_lin_vel_w.torch[:, asset_cfg.body_ids, :2], nan=0.0)
+    speed = vel.norm(dim=-1)
+    g = ground(env)
+    if g is None:
+        floor = env.scene.env_origins[:, 2:3]
+    else:
+        floor = torch.maximum(g.height(pos[..., :2]), g.height(pos[..., :2] + ahead * vel / speed.clamp(min=1e-3)[..., None]))
+    short = torch.clamp((at_rest + lift - (pos[..., 2] - floor)) / lift, min=0.0, max=1.5)
+    return torch.sum(torch.square(short) * speed / speed_ref, dim=1)
+
+
+@configclass
+class RoughLiftRewardsCfg(Ladder2SpeedRewardsCfg):
+    # Priced on remote_a's own walk on this ground (research 0040): at -0.3, the weight of the flat ladder's foot_drag, it cost
+    # 1.6 times what following the command pays, and that term parked the robot once (research 0010). At -0.05 it costs a quarter.
+    foot_low = RewTerm(func=foot_low, weight=-0.05, params={"asset_cfg": SceneEntityCfg("robot", body_names=".*_foot")})
+
+
+@configclass
+class RoughLiftEnvCfg(RoughEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Lift``: a cost on feet that move low over the ground."""
+
+    rewards: RoughLiftRewardsCfg = RoughLiftRewardsCfg()
+
+
+def foot_under(env, asset_cfg: SceneEntityCfg, sensor_cfg: SceneEntityCfg, command_name: str = "base_velocity", lift: float = 0.025, ahead: float = 0.02,
+               radius: float = 0.0135, rise: float = 0.005) -> torch.Tensor:
+    """Feet that are not over what is in front of them, counted per time and not per speed (research 0041).
+
+    `foot_low` charged by the foot's speed, so the fastest commands paid most and the robot stopped
+    obeying them. Here each foot costs (how far its underside is from `lift` over the ground, as a
+    share of `lift`)^2 while it is in the air, or while the ground `ahead` of it, the way the robot is
+    told to go, is more than `rise` higher than the ground under it: a foot stopped against a
+    threshold keeps costing until it is lifted. "The ground" is the higher of the two. A foot that
+    stands on level ground costs nothing, and so does any foot `lift` over the ground.
+    """
+    data = env.scene[asset_cfg.name].data
+    pos = torch.nan_to_num(data.body_link_pos_w.torch[:, asset_cfg.body_ids], nan=0.0)
+    vel = torch.nan_to_num(data.body_link_lin_vel_w.torch[:, asset_cfg.body_ids, :2], nan=0.0)
+    forces = env.scene.sensors[sensor_cfg.name].data.net_forces_w_history.torch[:, :, sensor_cfg.body_ids]
+    in_air = torch.nan_to_num(forces, nan=0.0).norm(dim=-1).amax(dim=1) < 0.3
+    g = ground(env)
+    if g is None:
+        under = front = env.scene.env_origins[:, 2:3].expand(-1, pos.shape[1])
+    else:
+        told = env.command_manager.get_command(command_name)[:, :2]
+        yaw = torch.nan_to_num(data.heading_w.torch, nan=0.0)
+        cos, sin = torch.cos(yaw), torch.sin(yaw)
+        way = torch.stack([cos * told[:, 0] - sin * told[:, 1], sin * told[:, 0] + cos * told[:, 1]], dim=-1)[:, None, :].expand(-1, pos.shape[1], -1)
+        way = torch.where((told.norm(dim=-1) > 0.01)[:, None, None], way, vel)  # told only to turn or stand: the way the foot itself moves
+        way = way / way.norm(dim=-1, keepdim=True).clamp(min=1e-3)
+        under, front = g.height(pos[..., :2]), g.height(pos[..., :2] + ahead * way)
+    short = torch.clamp((lift - (pos[..., 2] - radius - torch.maximum(under, front))) / lift, min=0.0, max=1.0)
+    return torch.sum(torch.square(short) * (in_air | (front - under > rise)), dim=1)
+
+
+@configclass
+class RoughUnder1RewardsCfg(Ladder2SpeedRewardsCfg):
+    # priced on remote_a's own walk on this ground: 15 to 20% of what following the command pays (research 0041)
+    foot_under = RewTerm(func=foot_under, weight=-0.1, params={"asset_cfg": SceneEntityCfg("robot", body_names=".*_foot"), "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_foot")})
+
+
+@configclass
+class RoughUnder1EnvCfg(RoughEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Under1``: a cost per time on feet that are not over what is in front of them."""
+
+    rewards: RoughUnder1RewardsCfg = RoughUnder1RewardsCfg()
+
+
+@configclass
+class RoughUnder2RewardsCfg(Ladder2SpeedRewardsCfg):
+    # 31 to 43% of what following the command pays
+    foot_under = RewTerm(func=foot_under, weight=-0.2, params={"asset_cfg": SceneEntityCfg("robot", body_names=".*_foot"), "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_foot")})
+
+
+@configclass
+class RoughUnder2EnvCfg(RoughEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Under2``: Under1 at twice the weight."""
+
+    rewards: RoughUnder2RewardsCfg = RoughUnder2RewardsCfg()
+
+
+def _one_step_old(env, key: str, now: torch.Tensor) -> torch.Tensor:
+    """`now` as it was one control step ago; after a reset there is nothing older, and it is `now`."""
+    store = env.__dict__.setdefault("_scorbi_old", {})
+    step, kept = int(env.common_step_counter), store.get(key)
+    if kept is None:
+        kept = {"step": step, "before": now, "latest": now}
+    elif kept["step"] != step:  # asked twice in one step, it answers the same
+        kept = {"step": step, "before": kept["latest"], "latest": now}
+    store[key] = kept
+    length = getattr(env, "episode_length_buf", None)
+    return now if length is None else torch.where((length == 0)[:, None], now, kept["before"])
+
+
+def joint_pos_old(env) -> torch.Tensor:
+    return _one_step_old(env, "joint_pos", mdp.joint_pos_rel(env).clone())
+
+
+def joint_vel_old(env) -> torch.Tensor:
+    return _one_step_old(env, "joint_vel", mdp.joint_vel_rel(env).clone())
+
+
+@configclass
+class OldJointsPolicyCfg(ObservationsCfg.PolicyCfg):
+    """The policy's 51 numbers with the joint angles and speeds of one control step (0.02 s) ago: a servo bus answers late."""
+
+    joint_pos = ObsTerm(func=joint_pos_old, noise=Unoise(n_min=-0.01, n_max=0.01))
+    joint_vel = ObsTerm(func=joint_vel_old, noise=Unoise(n_min=-0.5, n_max=0.5))
+
+
+@configclass
+class RoughOldJointsObservationsCfg(RoughObservationsCfg):
+    policy: OldJointsPolicyCfg = OldJointsPolicyCfg()
+
+
+@configclass
+class RoughOldJointsEnvCfg(RoughEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-OldJoints``: the policy's joint readings are one control step old."""
+
+    observations: RoughOldJointsObservationsCfg = RoughOldJointsObservationsCfg()
+
+
+@configclass
+class MemoryPolicyCfg(ObservationsCfg.PolicyCfg):
+    """The policy's 51 numbers of this control step and of the four before it (0.08 s back): 255 numbers.
+
+    A robot that cannot see the ground can still feel it: a leg that lags its command, a body that
+    tips. One reading shows where things are; five show how they are changing. Isaac Lab keeps each
+    term's five readings together, oldest first (train.py, `newest_readings`, maps a saved walk onto them).
+    """
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.history_length = 5
+        self.flatten_history_dim = True
+
+
+@configclass
+class RoughMemoryObservationsCfg(RoughObservationsCfg):
+    policy: MemoryPolicyCfg = MemoryPolicyCfg()
+
+
+@configclass
+class RoughMemoryEnvCfg(RoughEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Memory``: the policy also gets its four last readings."""
+
+    observations: RoughMemoryObservationsCfg = RoughMemoryObservationsCfg()
+
+
+@configclass
+class FlatMemoryObservationsCfg(ObservationsCfg):
+    policy: MemoryPolicyCfg = MemoryPolicyCfg()
+
+
+@configclass
+class RemoteMemoryEnvCfg(RemoteEnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-Memory``: the flat task with the same five readings, to test such a policy."""
+
+    observations: FlatMemoryObservationsCfg = FlatMemoryObservationsCfg()
+
+
+@configclass
+class FlatOldJointsObservationsCfg(ObservationsCfg):
+    policy: OldJointsPolicyCfg = OldJointsPolicyCfg()
+
+
+@configclass
+class RemoteOldJointsEnvCfg(RemoteEnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-OldJoints``: the flat task with the same old readings, to test such a policy on a flat floor."""
+
+    observations: FlatOldJointsObservationsCfg = FlatOldJointsObservationsCfg()

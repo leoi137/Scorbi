@@ -4,6 +4,8 @@ import torch
 
 from isaaclab.managers import SceneEntityCfg
 
+from .ground import floor_under
+
 
 def track_twist_exp(env, command_name: str, lin_std: float, ang_std: float, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
     """Paid for following the whole command at once: forward, sideways and turn.
@@ -24,7 +26,7 @@ def blow_up(env, max_height: float = 1.0, asset_cfg: SceneEntityCfg = SceneEntit
     """True for a robot the simulator has lost: a state that is not a number, or a body a metre above the floor."""
     data = env.scene[asset_cfg.name].data
     pos = data.root_link_pos_w.torch
-    height = pos[:, 2] - env.scene.env_origins[:, 2]
+    height = pos[:, 2] - floor_under(env, pos[:, :2])  # over the ground under it; on a plane, over its origin, as before
     return ~torch.isfinite(pos).all(dim=1) | ~torch.isfinite(data.joint_pos.torch).all(dim=1) | (height > max_height)
 
 

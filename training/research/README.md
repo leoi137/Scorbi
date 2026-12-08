@@ -8,3 +8,5 @@ its run; a correction is a new entry that names the one it corrects.
 - **Decisions** and **anomalies** get their own short entries, with the evidence.
 
 Nothing here is a product claim. Every number is from simulation of a robot that has not been built.
+
+A session's summary, with the kept checkpoints and where their files are, is one folder up: [`SESSION-2026-12-a.md`](../SESSION-2026-12-a.md) for notes 0036 on.
