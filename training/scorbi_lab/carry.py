@@ -19,7 +19,7 @@ from isaaclab.assets import RigidObjectCfg
 from isaaclab.managers import EventTermCfg as EventTerm
 from isaaclab.utils import configclass
 
-from .grab import ARM_AND_CLAW, HOLD_FRICTION, ITEM_MASS, ITEM_SIZE, reset_in_hand
+from .grab import ARM_AND_CLAW, HOLD_FRICTION, ITEM_MASS, ITEM_SIZE, items_spawn, reset_in_hand, round_spawn, twist_contacts
 from .production import RemoteEnvCfg
 
 
@@ -45,3 +45,26 @@ class CarryEnvCfg(RemoteEnvCfg):
         self.sim.physics.solver_cfg.impratio = 100.0
         self.events.reset_base.params["pose_range"] = {}
         self.events.item_in_hand = EventTerm(func=reset_in_hand, mode="reset", params={"share": 1.0, "asset_cfg": ARM_AND_CLAW})
+
+
+@configclass
+class CarryItemsEnvCfg(CarryEnvCfg):
+    """Task ``Scorbi-Carry-Items``: Carry with the grab's eight boxes, handed out as the grab's tasks hand them out, and contacts
+    on them that resist a twist (research 0067). No try starts with the item in the claw: `check_carry.py --from_state` puts
+    every robot and item where a grab's test left them (research 0069)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.scene.item.spawn = items_spawn()
+        twist_contacts(self.scene.item.spawn)
+        self.events.item_in_hand = None
+
+
+@configclass
+class CarryRoundEnvCfg(CarryItemsEnvCfg):
+    """Task ``Scorbi-Carry-Round``: the same with the grab's eight round items."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.scene.item.spawn = round_spawn()
+        twist_contacts(self.scene.item.spawn)

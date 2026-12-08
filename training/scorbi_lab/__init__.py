@@ -70,6 +70,7 @@ _VARIANTS += [("Scorbi-GetUp-Lie-Rated", "getup:GetUpLieRatedEnvCfg")]  # and a 
 _VARIANTS += [("Scorbi-GetUp-Lie-Rated-Self", "getup:GetUpLieRatedSelfEnvCfg")]  # and the robot's own parts collide
 # Carry (carry.py): the walk's task with an item in the claw. A test's task.
 _VARIANTS += [("Scorbi-Carry", "carry:CarryEnvCfg")]
+_VARIANTS += [("Scorbi-Carry-Items", "carry:CarryItemsEnvCfg"), ("Scorbi-Carry-Round", "carry:CarryRoundEnvCfg")]  # the grab's items, for a carry that starts where a grab ended
 for _id, _cfg in _VARIANTS:
     gym.register(
         id=_id,

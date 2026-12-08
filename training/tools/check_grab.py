@@ -69,6 +69,7 @@ parser.add_argument("--record_dir", default=None)
 parser.add_argument("--contacts", default="", help="for --driver hand: try other contact settings, as cone=elliptic,impratio=100,dt=0.0025,friction=1.5")
 parser.add_argument("--in_hand", type=float, default=0.0, help="for a task whose tries can start with the item in the claw (Scorbi-Grab-Hand): the share that do. 0: all start on the floor")
 parser.add_argument("--record", type=int, default=64, help="robots kept for render.py: the first ones")
+parser.add_argument("--save_state", default=None, help="write every robot's and item's state at the last step (.npz), for check_carry.py --from_state")
 add_launcher_args(parser)
 parser.set_defaults(device=None, visualizer=["newton_gl"])
 args, hydra_args = setup_preset_cli(parser, sys.argv[1:])
@@ -357,6 +358,16 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                            "dropped": share(dropped[which == k]), "fell": share(fell[which == k]), "knocked_away": share(away[which == k]), "share_of_time_held": round(float((held_steps / STEPS)[which == k].mean()), 4),
                            "claw_torque_n_m_while_held": mean_of((claw_sum / n_held)[which == k], picked[which == k])} for k in range(len(items))]
 
+    if args.save_state:  # the hand-over to check_carry.py: where everything is and how fast it moves, at the last step
+        state = {"alive": alive, "held": held, "joint_pos": d.joint_pos.torch, "joint_vel": d.joint_vel.torch,
+                 "root_pose": torch.cat([d.root_link_pos_w.torch - origin, d.root_link_quat_w.torch], dim=1), "root_vel": d.root_com_vel_w.torch,
+                 "item_pose": torch.cat([item.data.root_link_pos_w.torch - origin, item.data.root_link_quat_w.torch], dim=1), "item_vel": item.data.root_com_vel_w.torch}
+        half = grab.item_half(u)
+        if half is not None:
+            state["item_half"] = half
+        np.savez_compressed(args.save_state, joint_names=np.array(names), quat_order=quat_order, task=TASK, run=str(out.get("run")), iteration=int(out.get("iteration") or -1), seconds=args.seconds,
+                            **{k: v.detach().cpu().numpy() for k, v in state.items()})
+        out["saved_state"] = {"file": os.path.basename(args.save_state), "robots_holding": int((alive & held).sum())}
     if K:
         os.makedirs(args.record_dir, exist_ok=True)
         pos = rec["root_pos"].cpu().numpy()

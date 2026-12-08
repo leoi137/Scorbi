@@ -618,3 +618,33 @@ The solver does not take a contact time constant under twice the time step. With
 
 Training at 2.5 ms steps costs twice the simulator time. If 29 keeps the cube, whether the grab is worth training at
 that cost is a question for the next session's plan, not for the hours left.
+
+## Ninth round: results (8 December, 11:03 UTC)
+
+Code `10ca431`, 10:56 to 11:00 UTC. On the GPU: `/workspace/dev/carry/` `c4_30s_dt0025_solref0005`,
+`c4_30s_dt0025_solref001`.
+
+| 30 s, the carry pose, condim 4 | kept, all | seconds to the loss (from the try's start) | drift walking forward at 0.36 mph | drift turning left |
+|---|---|---|---|---|
+| 27 (5 ms steps, time constant 0.01 s) | 15.7% | 19.2 to 28.1 | 0.9 mm/s | 1.0 mm/s |
+| 29 2.5 ms steps, 0.005 s | 18.6% | 19.3 to 27.8 | 0.9 mm/s | 1.0 mm/s |
+| 30 2.5 ms steps, 0.01 s | 15.7% | 15.7 to 22.4 | 1.2 mm/s | 1.3 mm/s |
+
+| Prediction | Result |
+|---|---|
+| Test 30: the drift walking forward within a fifth of test 27's 0.9 mm/s (60%) | **Wrong**: 1.2 mm/s, a third more. |
+| Test 29: the drift walking forward under 0.6 mm/s (55%) | **Wrong**: 0.9 mm/s. |
+| Test 29: kept in half or more (35%) | **Wrong**: 18.6% (the standing robots, and 48% of the sideways ones). |
+
+The stiffest contact this simulator can be given at twice the cost drifts as the stiffest at the usual cost. Stiffer
+slows the drift each time (0.02 s to 0.01 s: 0.6 of it; 0.01 s to 0.005 s: 0.8 of it) and a smaller step alone speeds
+it a little (1.4 to 1.6, 0.9 to 1.2 mm/s). It is not going to zero this way.
+
+**I stop looking for the drift's cause here.** Nine rounds, 30 tests. What is known: a pinched cube moves about 1 to
+1.5 mm at each second of walking, across the fingers' height when the robot walks straight and along the fingers
+when it turns, the same in every try; not when it stands; not changed by the squeeze, the cube's width, the hand's
+angle or the friction stiffness; slowed by a stiffer contact and, once, by less friction. What is not known: what
+moves it, and whether a real claw does the same. On the real robot this is a five-minute test with a cube and a
+ruler, and it belongs on the list for the first day of the built robot. Until then a carry is good for about 10 s
+of walking on the task's contacts, or about 20 s with the cube's contact at a time constant of 0.01 s, and a policy
+that holds the arm (which nothing here has) could regrip.

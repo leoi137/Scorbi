@@ -27,6 +27,16 @@ What is measured, for all and by command:
   speed          what the body did over the last --seconds minus 2 of the carry, as a share of what it was told, along
                  the command (forward, sideways or turning)
 
+--from_state FILE (with --task Scorbi-Carry-Items or Scorbi-Carry-Round) is the hand-over test (research 0069). Nothing
+is put in the claw. Every robot and its item start where a grab's test left them (check_grab.py --save_state), moving
+as they moved; only robots that held their item then are counted. In the settle the walk's network takes the legs
+from the grab's last pose, the arm goes to the carry pose in --arm_seconds, and the claw's target is 0.11 rad past
+where the claw was. Touching the floor with the body is no fall in this test (a grab may end lying): a fall is tipping
+past 60 degrees, and the result says how high the body is when the command starts and how much of the carry it
+spends under 50 mm. An item counts as on the floor with its middle under the middle one of its three half-widths plus 7.5 mm (20 mm for
+the 25 mm cube, as in the cube's tests). The boxes have the friction they are made with, 0.8, the lowest the grab
+draws.
+
 --item away is the control: the cube lies 30 m off and the claw shuts on nothing. It gives what the walk does in this
 simulator with the arm in this pose and no load.
 
@@ -87,6 +97,8 @@ parser.add_argument("--multiccd", action="store_true", help="several contact poi
 parser.add_argument("--size", type=float, default=None, help="the cube's width [m]; the task's is 0.025. The fingers' faces are parallel on 0.023: on a wider cube they open towards the tips")
 parser.add_argument("--dt", type=float, default=None, help="the simulator's time step [s]; the task's is 0.005. The control step stays 0.02 s")
 parser.add_argument("--solref", type=float, default=None, help="the time constant of the cube's contacts [s] (mjc:solref, damping ratio 1): smaller is stiffer")
+parser.add_argument("--from_state", default=None, help="start where a grab's test ended (check_grab.py --save_state), with --task Scorbi-Carry-Items or -Round: only robots that held their item then are counted")
+parser.add_argument("--arm_seconds", type=float, default=1.0, help="with --from_state: how long the arm takes from the grab's last pose to the carry pose")
 parser.add_argument("--record_dir", default=None)
 parser.add_argument("--record", type=int, default=64)
 add_launcher_args(parser)
@@ -96,6 +108,10 @@ sys.argv = [sys.argv[0]] + hydra_args
 TASK = args.task
 SETTLE, STOP, DROP = 75, 50, 100
 PUT, SHUT, LET_GO = 25, 35, 50  # control steps, as the hand test's
+HANDED = args.from_state is not None
+if HANDED:
+    LET_GO = 1  # nothing is put in the claw: the item is the robot's own from the first step
+ARM_MOVE = max(1, int(round(args.arm_seconds / 0.02)))
 CARRY = int(round(args.seconds / 0.02))
 STEPS = SETTLE + CARRY + STOP + DROP
 
@@ -112,6 +128,8 @@ action_cfg.arm_poses, action_cfg.handoff_every_s, action_cfg.delay_steps, action
 env_cfg.commands.base_velocity.resampling_time_range = (1.0e6, 1.0e6)
 env_cfg.commands.base_velocity.rel_standing_envs = 0.0
 env_cfg.episode_length_s = 1000.0  # no time up inside a try
+if HANDED:  # a grab may end lying on the floor: touching it is then no fall. A fall here is tipping past 60 degrees
+    env_cfg.terminations.base_contact = None
 if args.friction is not None:
     material = env_cfg.scene.item.spawn.physics_material
     material.static_friction = material.dynamic_friction = args.friction
@@ -120,7 +138,8 @@ if args.impratio is not None:
     env_cfg.sim.physics.solver_cfg.impratio = args.impratio
 
 SIZE = grab.ITEM_SIZE if args.size is None else args.size
-env_cfg.scene.item.spawn.size = (SIZE, SIZE, SIZE)
+if hasattr(env_cfg.scene.item.spawn, "size"):  # the one cube; a task with the grab's items keeps theirs
+    env_cfg.scene.item.spawn.size = (SIZE, SIZE, SIZE)
 if args.condim is not None or args.solref is not None:
     from isaaclab_newton.sim.schemas import MujocoCollisionCfg
 
@@ -134,7 +153,7 @@ if args.dt is not None:
 if args.multiccd:
     env_cfg.sim.physics.solver_cfg.enable_multiccd = True
 
-out = {k: getattr(args, k) for k in ("task", "seconds", "num_envs", "item", "claw", "shoulder", "elbow", "friction", "impratio", "condim", "multiccd", "size", "dt", "solref")}
+out = {k: getattr(args, k) for k in ("task", "seconds", "num_envs", "item", "claw", "shoulder", "elbow", "friction", "impratio", "condim", "multiccd", "size", "dt", "solref", "arm_seconds")}
 
 with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     import gymnasium as gym
@@ -169,6 +188,8 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     assert ARM_JOINTS == ["arm_shoulder", "arm_elbow", "claw"], ARM_JOINTS
 
     which = torch.arange(N, device=device) * len(COMMANDS) // N
+    if HANDED:  # the grab's items are handed out in equal blocks of robots: every item gets every command
+        which = torch.arange(N, device=device) % len(COMMANDS)
     table = torch.tensor([c[1:] for c in COMMANDS], device=device)[which]
     command = u.command_manager.get_term("base_velocity")
     arm_term = u.action_manager.get_term("joint_pos")
@@ -179,10 +200,45 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     z = lambda *shape: torch.zeros(*shape, device=device)  # noqa: E731
     nan = lambda *shape: torch.full(shape, float("nan"), device=device)  # noqa: E731
     R = torch.arange(K, device=device) * (N // max(K, 1))
+    if HANDED:
+        R = R + torch.arange(K, device=device) % len(COMMANDS)  # recorded: every command for every item
     rec = {"root_pos": nan(STEPS + 1, K, 3), "root_quat": nan(STEPS + 1, K, 4), "joint_pos": nan(STEPS + 1, K, len(JOINTS)),
            "item_pos": nan(STEPS + 1, K, 3), "item_quat": nan(STEPS + 1, K, 4)}
 
     alive = torch.ones(N, dtype=torch.bool, device=device)
+    counted = alive.clone()  # with --from_state: the robots that held their item when the grab's test ended
+    low = torch.full((N,), 0.02, device=device)  # the item's middle under this counts as on the floor [m]: 7.5 mm over lying flat, 20 mm for the 25 mm cube
+    start_arm = carry_pose[:2].expand(N, -1).clone()
+    claw_target = carry_pose[2].expand(N).clone()
+    handed = {}
+    if HANDED:
+        st = dict(np.load(args.from_state))
+        assert list(st["joint_names"]) == names and str(st["quat_order"]) == quat_order and len(st["alive"]) == N, "the state is of another robot, order or number of robots"
+        T_ = lambda k: torch.tensor(st[k], device=device)  # noqa: E731
+        counted = T_("alive") & T_("held")
+        half = grab.item_half(u)
+        if "item_half" in st:
+            assert half is not None and torch.allclose(half, T_("item_half").float(), atol=1e-4), "the robots do not have the items they had in the grab"
+        ids = torch.nonzero(counted).squeeze(1)
+        root, thing = T_("root_pose").float()[ids], T_("item_pose").float()[ids]
+        root[:, :3] += origin[ids]
+        thing[:, :3] += origin[ids]
+        robot.write_root_link_pose_to_sim_index(root_pose=root, env_ids=ids)
+        robot.write_root_com_velocity_to_sim_index(root_velocity=T_("root_vel").float()[ids], env_ids=ids)
+        robot.write_joint_position_to_sim_index(position=T_("joint_pos").float()[ids], env_ids=ids)
+        robot.write_joint_velocity_to_sim_index(velocity=T_("joint_vel").float()[ids], env_ids=ids)
+        item.write_root_link_pose_to_sim_index(root_pose=thing, env_ids=ids)
+        item.write_root_com_velocity_to_sim_index(root_velocity=T_("item_vel").float()[ids], env_ids=ids)
+        joints_then = T_("joint_pos").float()
+        arm_ids = [names.index(j) for j in ARM_JOINTS]
+        start_arm = joints_then[:, arm_ids[:2]].clone()
+        # the squeeze of the cube tests (0.11 rad past where the claw touches), from where each claw is on its own item
+        claw_target = (joints_then[:, claw] - 0.11).clamp(min=float(d.joint_pos_limits.torch[0, claw, 0]))
+        alive &= counted
+        if half is not None:
+            low = half.median(dim=1).values + 0.0075  # a rod lies on its side, a box on any face but seldom on its smallest
+        handed = {"state": os.path.basename(args.from_state), "grab_task": str(st["task"]), "grab_run": str(st["run"]), "grab_iteration": int(st["iteration"]), "grab_seconds": float(st["seconds"]),
+                  "robots_holding_at_the_hand_over": int(counted.sum()), "of": N, "body_over_floor_mm_then": round(float(T_("root_pose")[ids, 2].mean()) * 1000, 1)}
     fell = torch.zeros_like(alive)
     fell_at = torch.full((N,), -1.0, device=device)
     kept, kept_stop = alive.clone(), alive.clone()
@@ -192,6 +248,8 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     did = z(N, 3)  # the body's forward and sideways speed and its turning, summed over the measured part of the carry
     did_steps = z(N)
     base_sum, claw_sum, held_steps, carry_steps = z(N), z(N), z(N), z(N)
+    kept_hand_over, base_at_go, legs_at_go, lying_steps, walk_steps = alive.clone(), z(N), z(N), z(N), z(N)
+    stance = d.default_joint_pos.torch[:, legs].clone()
     leg_over, leg_peak, lived = z(N), z(N), z(N)
     start_xy = d.root_link_pos_w.torch[:, :2].clone()
 
@@ -210,6 +268,12 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
 
     with torch.inference_mode():
         obs = env.get_observations()
+        if HANDED:  # what the walk first sees must be the state just written, not the reset's
+            u.scene.update(dt=u.physics_dt)
+            u.obs_buf = u.observation_manager.compute()
+            obs = env.get_observations()
+            handed["first_reading_is_the_written_state"] = bool((d.joint_pos.torch[ids] - joints_then[ids]).abs().max() < 1e-3)
+            start_xy[ids] = root[:, :2]
         arm_term.arm_target[:] = open_pose
         everyone_ids = torch.arange(N, device=device)
 
@@ -229,7 +293,14 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
         for t in range(1, STEPS + 1):
             carrying = SETTLE < t <= SETTLE + CARRY
             tell(table if carrying else torch.zeros_like(table))
-            arm_term.arm_target[:] = carry_pose if SHUT <= t <= SETTLE + CARRY + STOP else open_pose
+            if not HANDED:
+                arm_term.arm_target[:] = carry_pose if SHUT <= t <= SETTLE + CARRY + STOP else open_pose
+            elif t <= SETTLE + CARRY + STOP:  # the arm goes from where the grab left it to the carry pose; the claw keeps its squeeze
+                a = min(1.0, t / ARM_MOVE)
+                arm_term.arm_target[:, :2] = (1 - a) * start_arm + a * carry_pose[:2]
+                arm_term.arm_target[:, 2] = claw_target
+            else:
+                arm_term.arm_target[:] = open_pose
             obs, _, _, _ = env.step(policy(obs))
             if args.item == "held" and PUT <= t < LET_GO:
                 put_item()
@@ -241,7 +312,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
             lived += alive
             gap = (grab.item_pos_w(u) - grab.grip_pos_w(u, forearm)).norm(dim=1)
             height = grab.item_pos_w(u)[:, 2] - origin[:, 2]
-            held = alive & (gap < 0.04) & (height > 0.02)
+            held = alive & (gap < 0.04) & (height > low)
             if LET_GO <= t <= SETTLE + CARRY:
                 new_loss = kept & ~held
                 lost_at[new_loss & alive] = t * 0.02
@@ -259,6 +330,14 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                 leg_peak = torch.maximum(leg_peak, effort[:, legs].amax(dim=1) * alive)
             if LET_GO <= t <= SETTLE + CARRY + STOP:
                 kept_stop &= held
+            if t <= SETTLE:
+                kept_hand_over &= held
+            if t == SETTLE:
+                base_at_go = (d.root_link_pos_w.torch[:, 2] - origin[:, 2]).clone()
+                legs_at_go = (d.joint_pos.torch[:, legs] - stance).abs().mean(dim=1)
+            if SETTLE < t <= SETTLE + CARRY:
+                lying_steps += alive & (d.root_link_pos_w.torch[:, 2] - origin[:, 2] < 0.05)
+                walk_steps += alive
             if SETTLE + 100 < t <= SETTLE + CARRY:  # the walk has had 2 s to get going
                 v = torch.nan_to_num(d.root_lin_vel_b.torch, nan=0.0)
                 w = torch.nan_to_num(d.root_ang_vel_b.torch, nan=0.0)
@@ -267,8 +346,8 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
             record(t)
         end_gap = (grab.item_pos_w(u) - grab.grip_pos_w(u, forearm)).norm(dim=1)
         end_height = grab.item_pos_w(u)[:, 2] - origin[:, 2]
-        put_down = alive & kept_stop & (end_height < 0.02) & (grab.item_vel(u).norm(dim=1) < 0.05)
-        still_in_claw = alive & kept_stop & (end_height >= 0.02) & (end_gap < 0.04)
+        put_down = alive & kept_stop & (end_height < low) & (grab.item_vel(u).norm(dim=1) < 0.05)
+        still_in_claw = alive & kept_stop & (end_height >= low) & (end_gap < 0.04)
         moved = (d.root_link_pos_w.torch[:, :2] - start_xy).norm(dim=1)
 
     share = lambda mask: round(float(mask.float().mean()), 4) if mask.numel() else None  # noqa: E731
@@ -294,15 +373,25 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                 r["speed_share_of_told"] = round(float(did_mean[ok, axis].mean()) / cmd[1 + axis], 3)
         return r
 
-    everyone = torch.ones_like(alive)
+    everyone = counted.clone()
     out.update(
         **result(everyone),
-        by_command=[{"command": c[0], **result(which == k, c)} for k, c in enumerate(COMMANDS)],
+        by_command=[{"command": c[0], **result(counted & (which == k), c)} for k, c in enumerate(COMMANDS)],
         claw_torque_n_m=mean_of(claw_sum / carry_steps.clamp(min=1), everyone),
-        legs_share_of_steps_over_rated_torque=round(float((leg_over / carry_steps.clamp(min=1)).mean()), 4),
-        robots_with_a_leg_at_the_limit=share(leg_peak >= 0.999 * MOTOR["effort"]),
+        legs_share_of_steps_over_rated_torque=round(float((leg_over / carry_steps.clamp(min=1))[counted].mean()), 4),
+        robots_with_a_leg_at_the_limit=share((leg_peak >= 0.999 * MOTOR["effort"])[counted]),
+        share_of_carry_time_with_the_body_under_50_mm=round(float((lying_steps.sum() / walk_steps.sum().clamp(min=1))), 4),
         parts_seconds={"settle": SETTLE * 0.02, "carry": CARRY * 0.02, "stop": STOP * 0.02, "drop": DROP * 0.02},
     )
+    if HANDED:
+        out["hand_over"] = {**handed, "kept_through_the_hand_over": share(kept_hand_over[counted]), "fell_in_the_hand_over": share((fell & (fell_at <= SETTLE * 0.02))[counted]),
+                            "body_over_floor_mm_when_the_command_starts": mean_of(base_at_go * 1000, counted & (fell_at < 0) | counted & (fell_at > SETTLE * 0.02)),
+                            "leg_joints_from_stance_rad_then": mean_of(legs_at_go, counted & ~(fell & (fell_at <= SETTLE * 0.02))),
+                            "body_55_mm_up_or_more_when_the_command_starts": share((base_at_go >= 0.055)[counted])}
+        items = grab.item_table(env_cfg.scene.item.spawn)
+        mine = grab.item_index(N, device, len(items))
+        out["by_item"] = [{"shape": items[k]["shape"], "size_mm": [round(v * 1000, 1) for v in items[k]["size_m"]], "mass_g": round(items[k]["mass_kg"] * 1000, 1),
+                           "robots": int((counted & (mine == k)).sum()), "kept": share(kept[counted & (mine == k)]), "put_down": share(put_down[counted & (mine == k)]), "fell": share(fell[counted & (mine == k)])} for k in range(len(items))]
 
     if K:
         os.makedirs(args.record_dir, exist_ok=True)
@@ -314,8 +403,11 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                              "length": "the last step with a pose: the step before a fall, or `steps`"},
                 "parts_steps": {"settle": SETTLE, "carry": CARRY, "stop": STOP, "drop": DROP},
                 "item": {"shape": "box", "size_m": [SIZE] * 3, "mass_kg": grab.ITEM_MASS, "colour_rgb": [1.0, 0.45, 0.40]}}
-        episodes = [{"episode": k, "robot": r, "command": COMMANDS[int(which[r])][0], "kept": bool(kept[r]), "kept_to_stop": bool(kept_stop[r]), "put_down": bool(put_down[r]),
+        episodes = [{"episode": k, "robot": r, "command": COMMANDS[int(which[r])][0], "counted": bool(counted[r]), "kept": bool(kept[r]), "kept_to_stop": bool(kept_stop[r]), "put_down": bool(put_down[r]),
                      "fell": bool(fell[r]), "seconds_to_loss": round(float(lost_at[r]), 2) if lost_at[r] > 0 else None, "seconds": round(float(length[k]) * 0.02, 2)} for k, r in enumerate(R.tolist())]
+        if HANDED:  # each try has its own item; render.py draws it in place of meta's
+            for k, r in enumerate(R.tolist()):
+                episodes[k]["item"] = items[int(mine[r])]
         json.dump({"meta": meta, "episodes": episodes}, open(os.path.join(args.record_dir, "episodes.json"), "w"), separators=(",", ":"))
         out["recorded"] = {"folder": os.path.basename(os.path.abspath(args.record_dir)), "robots": K}
     json.dump(out, open(args.out, "w"), indent=1)
