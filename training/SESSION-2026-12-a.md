@@ -29,8 +29,12 @@ cube, held still in 96.5%), `grab_items_a` 750 (`a15afca9b369f654`, the eight bo
 **Where the files are.** Google Drive, folder `Autonomous-Robotics/runs/`: `walk/`, `grab/` and `getup/`, one folder
 a run, named as above. Each holds the checkpoints (`scorbi/ckpt_<updates>.pt`), the test results (`scorbi/grab/` or
 `scorbi/getup/` `test_*.json`), 64 recorded tries (`test_last/poses.npz` and `episodes.json`, which `render.py` turns
-into a clip), the logs and the task's settings. 52 runs of this session, 4,573 files, 10.8 GB, every file's checksum
-compared after the copy. To build on a checkpoint: `SCORBI_START_FROM=<run>/scorbi/ckpt_<n>.pt` (see "How to pick
+into a clip), the logs and the task's settings. All 71 runs of this session (16 walk, 49 grab, 6 get-up; 68
+finished and 3 stopped by hand: `grab_hold_b`, `grab_gentle_scratch_a`, `getup_b`), 5,951 files, 12.5 GB, every file's
+checksum compared after the copy. The tests that belong to no one run are in `runs/tests-2026-12-a/`: `hand/` (each
+grab handed to the walk: `<grab>.grab.json`, `<grab>.carry.json`, `<grab>.carry_stiff.json`, the state at the
+hand-over, and 64 recorded tries of each part in `<grab>_grab`, `<grab>_carry`, `<grab>_carry_stiff`), `carry/` (0067's
+carry tests), `twist/`, `items/`, `round_untrained/` and `getup_rated_a_self/`; 349 files, 0.4 GB. To build on a checkpoint: `SCORBI_START_FROM=<run>/scorbi/ckpt_<n>.pt` (see "How to pick
 this up").
 
 ## What the tests measure
@@ -172,6 +176,9 @@ this up").
   that ends by 19:30 UTC could follow them (0073).
 - Wrote "the reward for standing needs contacts that resist a twist" from the boxes alone; the round items stand
   without them (0068, corrections).
+- Copied the six test folders to Drive into one folder, where ten files of the same name met. Copied again, one
+  folder each, every file verified, and the first copy moved to the Drive trash. A copy's first file path is now
+  read before the rest is sent.
 
 ## Not known
 
