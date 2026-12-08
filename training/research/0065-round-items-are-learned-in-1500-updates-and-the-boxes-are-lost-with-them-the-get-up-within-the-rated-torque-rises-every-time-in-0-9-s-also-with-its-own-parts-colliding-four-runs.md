@@ -190,3 +190,21 @@ All three: EXIT 0 for the training and for the test, 1,024 tries. `grab_round_c`
   the body whose own parts collide, which is the body that will be built. It too is one seed.
 - **The round-item grab is the same with a second seed**, and falls less. The falls of `grab_round_a` with the
   ping-pong ball (12.5%) are 3.9% here.
+
+## Result of the fourth run, `grab_round_c` (8 December, 13:21 UTC)
+
+EXIT 0 for the training and the test, 1,024 tries. Checkpoint 1,500, sha256 starts `f38d8d168a163fd9`.
+
+| Round items | held 2 s | held still 2 s | fell | dropped | knocked away | ping-pong ball fell | body while holding |
+|---|---|---|---|---|---|---|---|
+| `grab_round_a` (the parent) | 95.9% | | 3.5% | | 0.8% | 12.5% | 41 mm |
+| `grab_round_c` (1,500 more updates) | 97.1% | 88.0% | 2.8% | 12.5% | 1.7% | 12% | 39.9 mm |
+
+| Prediction | Result |
+|---|---|
+| Held for 2 s within 2 points of `grab_round_a` either way (65%) | **Right**: 1.2 points over. |
+| Fell in under 2% (35%) | **Wrong**: 2.8%, and the ping-pong ball as before. |
+
+By 0065's rule: the falls stay, so they are not a matter of updates. The second seed (`grab_round_b`) falls less (1.4%,
+the ball 3.9%) on the same recipe, so they may be a matter of the seed. All three lie on their belly while holding; the
+round-item grab that matters next is the standing one (0068, 0071).

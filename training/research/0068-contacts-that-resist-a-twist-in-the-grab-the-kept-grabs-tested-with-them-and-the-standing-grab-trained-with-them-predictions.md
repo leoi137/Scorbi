@@ -87,3 +87,25 @@ recorded tries each beside them.
   0.36 mph in test 4; 20.3% forward and 28.9% sideways in test 6).
 - "Hold as well or better" (results of A and B): for the round items, 97.7% against 95.9% is inside one test's
   spread; for the boxes, 99.9% is 3.3 points over the better of the two earlier tests, also inside it.
+
+## Result of C, `grab_stand_twist_a` (8 December, 13:21 UTC)
+
+EXIT 0 for the training and the test (11:57 UTC), 1,024 tries of 10 s. Checkpoint 1,500, sha256 starts
+`dbf5c0826595cf1c`. D (`grab_round_stand_twist_a`) is at 1,290 of 1,500 updates.
+
+| | picked up | held 2 s | held still 2 s | **held standing 2 s** | dropped | fell | body while holding | held time standing | leg joints from the stance | a leg over the rated torque |
+|---|---|---|---|---|---|---|---|---|---|---|
+| the parent, A above | 99.9% | 99.9% | 97.7% | 0% | 3.1% | 0 | 41.5 mm | 1.4% | 0.74 rad | 1.2% of steps |
+| C `grab_stand_twist_a` | 99.8% | 99.6% | 98.3% | **99.6%** | 1.1% | 0.1% | **78.0 mm** | 100% | 0.72 rad | 2.7% |
+
+| Prediction | Result |
+|---|---|
+| C: held for 2 s in 90% or more (60%) | **Right**: 99.6%. |
+| C: held standing for 2 s in half or more (40%) | **Right**: 99.6%. I gave this 40%. |
+| C: held standing in more tries than `grab_stand_a` (55%) | Not known: `grab_stand_a` is at 880 of 1,500. |
+
+- **The belly-down hold is mended by the reward for standing.** Every hold is with the body up, 78 mm over the floor
+  (it stands at 73.5), on every one of the eight boxes, and nothing of the grab is lost for it.
+- It stands tall and not in the walk's stance: the leg joints are as far from the stance (0.72 rad) as when it lay. The
+  reward's half for the stance is not earned; the half for the height is.
+- Handed to the walk it is carried less often than the lying grab was. That is in 0070's results.

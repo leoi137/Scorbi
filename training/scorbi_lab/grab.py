@@ -1175,3 +1175,37 @@ class GrabStandTwistSeatEnvCfg(GrabStandTwistEnvCfg):
     """Task ``Scorbi-Grab-Stand-Twist-Seat``: Grab-Stand-Twist, and a reward for holding the item at the grip point."""
 
     rewards: GrabSeatRewardsCfg = GrabSeatRewardsCfg()
+
+
+# ── items whose contacts give less (research 0071) ────────────────────────
+STIFF = 0.01  # s: the time constant of the items' contacts. The solver's default is 0.02; it takes none under twice its 5 ms step
+
+
+def stiff_contacts(spawn, time_constant: float = STIFF) -> None:
+    """Give every item's contacts a time constant of `time_constant` s (`mjc:solref`, damping ratio 1): they give half as much.
+
+    A pinched item drifts in the claw at each step of a walk, and less on a stiffer contact (research 0067). Handed to
+    the walk, the kept grab's boxes were carried for 10 s in 72% of tries on these contacts and in 48% on the default
+    (research 0069).
+    """
+    from isaaclab_newton.sim.schemas import MujocoCollisionCfg
+
+    for item in getattr(spawn, "assets_cfg", [spawn]):
+        props = item.collision_props if isinstance(item.collision_props, list) else [item.collision_props]
+        item.collision_props = [*props, MujocoCollisionCfg(solref=(time_constant, 1.0))]
+
+
+@configclass
+class GrabStandTwistSeatStiffEnvCfg(GrabStandTwistSeatEnvCfg):
+    """Task ``Scorbi-Grab-Stand-Twist-Seat-Stiff``: Grab-Stand-Twist-Seat with the items' contacts at a time constant of 0.01 s."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        stiff_contacts(self.scene.item.spawn)
+
+
+@configclass
+class GrabRoundStandTwistSeatEnvCfg(GrabRoundStandTwistEnvCfg):
+    """Task ``Scorbi-Grab-Round-Stand-Twist-Seat``: Grab-Round-Stand-Twist, and the reward for holding the item at the grip point."""
+
+    rewards: GrabSeatRewardsCfg = GrabSeatRewardsCfg()
