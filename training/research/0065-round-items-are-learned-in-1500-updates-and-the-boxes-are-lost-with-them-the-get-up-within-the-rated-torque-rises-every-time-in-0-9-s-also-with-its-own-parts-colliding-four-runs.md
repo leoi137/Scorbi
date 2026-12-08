@@ -150,3 +150,11 @@ What each result leads to:
 
 47.5 of 52. `getup_rated_b` ends with its test at about 09:39 UTC, `grab_round_b` at about 10:23, `getup_self_a` at
 about 10:50, `grab_round_c` at about 11:36. That leaves 2.4 hours under the ceiling of 14:00 UTC.
+
+## Corrections
+
+8 December 2026, 09:30 UTC.
+
+- "What a real HD-1910 gives for a tenth of a second" has a time I did not measure. What is measured: a leg motor of
+  `getup_rated_a` is at the model's limit on 0.09% of the steps, which is under 0.01 s a motor in a try on average.
+  How long the longest stretch at the limit lasts is not in the test.
