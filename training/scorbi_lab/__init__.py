@@ -63,6 +63,7 @@ _VARIANTS += [("Scorbi-Grab-Rate-Low-Grip", "grab:GrabRateLowGripEnvCfg")]  # bo
 # Get up (getup.py): dropped turned any way, all 15 joints.
 _VARIANTS += [("Scorbi-GetUp", "getup:GetUpEnvCfg")]
 _VARIANTS += [("Scorbi-GetUp-Lie", "getup:GetUpLieEnvCfg")]  # let go clear of the floor, and the policy only has it once it lies
+_VARIANTS += [("Scorbi-GetUp-Lie-Rated", "getup:GetUpLieRatedEnvCfg")]  # and a cost on torque over the rated 0.36 N m
 for _id, _cfg in _VARIANTS:
     gym.register(
         id=_id,

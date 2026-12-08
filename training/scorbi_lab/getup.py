@@ -29,7 +29,7 @@ from isaaclab.utils import configclass
 from isaaclab.utils.noise import UniformNoiseCfg as Unoise
 
 from .env_cfg import ScorbiFlatEnvCfg
-from .grab import ALL_JOINTS, SteadyJointPositionAction, SteadyJointPositionActionCfg, all_torque, targets_beyond_range
+from .grab import ALL_JOINTS, SteadyJointPositionAction, SteadyJointPositionActionCfg, all_torque, over_rated, targets_beyond_range
 from .ladder import action_rate, leg_speed_over
 from .rewards import blow_up
 from .robot import JOINTS, STAND, STAND_HEIGHT
@@ -241,3 +241,19 @@ class GetUpLieEnvCfg(GetUpEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         self.episode_length_s = LIE + 6.0
+
+
+# ── the same within what the servo is rated for (research 0063) ───────────
+@configclass
+class GetUpRatedRewardsCfg(GetUpRewardsCfg):
+    # A motor at the model's limit (1.18 N m) is 0.82 over the rated 0.36: 3.4 a second each. `getup_lie_a` turns over
+    # in a third of a second with every robot's legs at the limit at some moment; twelve legs there for that long cost 4.
+    # Standing pays 8 a second and takes about a tenth of the limit.
+    over_rated = RewTerm(func=over_rated, weight=-5.0, params={"asset_cfg": ALL_JOINTS})
+
+
+@configclass
+class GetUpLieRatedEnvCfg(GetUpLieEnvCfg):
+    """Task ``Scorbi-GetUp-Lie-Rated``: GetUp-Lie, and a cost on every motor's torque over the servo's rated 0.36 N m."""
+
+    rewards: GetUpRatedRewardsCfg = GetUpRatedRewardsCfg()
