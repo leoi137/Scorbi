@@ -322,3 +322,65 @@ starts, `carry_look3.py`), and the walk loses the cube all the same.
 | Test 14: kept in 30% or more. | 40% |
 | Test 15: kept in half or more. | 35% |
 | Test 16: kept in half of test 13's share or more. | 45% |
+
+## Fourth round: results (8 December, 10:28 UTC)
+
+Code `d29ac82`, 10:24 to 10:28 UTC. On the GPU: `/workspace/dev/carry/` `c4_pose_carry`, `c4`, `ccd_pose_carry`,
+`c4_pose_carry_f08`. `c4_pose_carry` is also on the orb (`/home/user/workspace/rec/carry/`).
+
+| | kept, all | stand | forward 0.36 mph | forward 0.7 mph | backward | sideways | turn left | turn right | forward and turn | put down | fell |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 13 the carry pose, condim 4 | **100%** | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 0 |
+| 14 arm down, condim 4 | 63.1% | 100% | 100% | 4.7% | 0% | 0% | 100% | 100% | 100% | 62.6% | 0 |
+| 15 the carry pose, multiccd | 17.9% | 100% | 10.9% | 0% | 3.1% | 26.6% | 1.6% | 0% | 0.8% | 15.9% | 3.0% |
+| 16 the carry pose, condim 4, friction 0.8 | **100%** | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 0 |
+
+- **Test 13:** 1,024 of 1,024 robots kept the cube through 10 s of their command, through the stop, and put it down
+  when the claw opened. No robot fell. The walk did 0.96, 0.89, 1.04, 0.95, 1.02, 1.04, 0.98 of what it was told
+  (with no cube in this pose, test 8: 0.94, 0.90, 1.05, 0.97, 1.04, 1.03, 0.97). The cube turned 2 degrees at most
+  against the body (161 without the fourth dimension), and slid 13 to 21 mm in the claw over the 10 s, about
+  1.5 mm/s.
+- **Test 14:** with the arm down the cube is in the claw at the end of the carry in every try (1,024 of 1,024). The
+  37% counted as lost are the cube carried under 20 mm over the floor in the backward, sideways and 0.7 mph walks: the
+  pose, not the grip.
+- **Test 15:** the contact patches change nothing here (17.9% against test 6's 19.6%).
+- **Test 16:** on bare PETG's friction the same as on the soft tip's.
+
+| Prediction | Result |
+|---|---|
+| All four run to the end (70%) | **Right**. |
+| Test 13: kept in half or more (50%) | **Right**: 100%. |
+| Test 13: the cube turns under 30 degrees at most on every command (55%) | **Right**: 2 degrees. |
+| Test 14: kept in 30% or more (40%) | **Right**: 63.1%, and in the claw in 100%. |
+| Test 15: kept in half or more (35%) | **Wrong**: 17.9%. |
+| Test 16: kept in half of test 13's share or more (45%) | **Right**: 100%. |
+
+### What this settles
+
+- **Walking, turning, stopping and putting down with a 20 g cube in the claw needs no training.** It is the kept walk
+  on the legs, the arm in the website's carry pose, the claw's target held at -0.05 rad (0.14 N m, under half the
+  rated torque), and the claw's target at open to put it down.
+- **What was missing was in the simulator, not in the robot or the walk:** a contact that resists a twist. With three
+  contact dimensions a two-finger pinch is an axle. With four, at Newton's default 5 mm, it is a grip.
+- **Every grab of this session was trained and tested on the axle.** The shake during the hold (0051), the swing
+  that loses the item (0060) and perhaps the lying down (0066) may be the networks coping with an item that turns in
+  the claw. Not tested yet. The standing grabs now training (0066) are on the axle too.
+- **Is the fourth dimension honest?** A flat pad on a flat face touches over an area and does resist a twist. The
+  5 mm is Newton's default, not a measurement of Scorbi's finger: it stands for a contact patch of about that
+  radius. A ball or a pen touches a hard finger over far less. So it is fair for boxes and for a soft tip, and
+  generous for round hard items on hard fingers until the real claw is measured. This goes on the list of things to
+  measure on the built robot.
+
+## Fifth round: half a minute (predictions, 10:28 UTC)
+
+The cube still slides 1.5 mm/s in the claw. At that rate it would be 45 mm off after 30 s, and 40 mm counts as lost.
+
+17. Test 13 with a carry of 30 s.
+18. Test 17 with impratio 1000 (which cut the standing slide from 1.3 to 0.2 mm/s in round three).
+19. Test 16 (friction 0.8) with a carry of 30 s.
+
+| Prediction | How sure |
+|---|---|
+| Test 17: kept in half the tries or more. | 50% |
+| Test 18: kept in 95% or more, or in more tries than test 17. | 65% |
+| Test 19: kept in half or more. | 45% |
