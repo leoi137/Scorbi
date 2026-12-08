@@ -50,3 +50,68 @@ What each leads to:
 - **The walk does not get up from the grab's lie:** the hand-over needs a grab that ends standing (the four runs
   training now), or the get-up's legs in between. The test is run again on each standing grab as it finishes.
 - **It gets up and the item is lost in the hand-over:** the arm's move or the squeeze; the recorded tries say which.
+
+## Results (8 December, 11:08 UTC)
+
+Code `258fb1d`, from `/workspace/Scorbi`, 11:04 to 11:08 UTC beside two training runs. On the GPU:
+`/workspace/dev/hand/` `kept_boxes.*`, `kept_round.*` (the grab's result, the saved state, the carry's result and 64
+recorded tries of the carry each).
+
+| | A boxes | B round items |
+|---|---|---|
+| Held at the end of the grab's 10 s (the tries counted) | 1,024 of 1,024 | 977 of 1,024 |
+| The body then | 39.2 mm over the floor | 38.5 mm |
+| The walk's first reading is the saved state | yes | yes |
+| Kept through the 1.5 s hand-over | 92.6% | 89.0% |
+| The body when the command starts | 62.7 mm; 55 mm or more in every try | 62.7 mm; every try |
+| Leg joints from the stance then | 0.27 rad | 0.27 rad |
+| Kept to the end of the 10 s carry | **48.3%** | **30.4%** |
+| Kept to the stop | 47.6% | 27.9% |
+| Put down | 47.6% | 19.8% |
+| Fell (tipped past 60 degrees) | 0 | 0.1% |
+| Carry time with the body under 50 mm | 0 | 0 |
+| Seconds to the loss, mean | 6.2 | 5.5 |
+
+Kept to the end of the carry, by command (about 128 tries each):
+
+| | stand | forward 0.36 mph | forward 0.7 mph | backward | sideways | turn left | turn right | forward and turn |
+|---|---|---|---|---|---|---|---|---|
+| A boxes | 95.3% | 60.9% | 61.7% | 45.3% | 43.0% | 29.7% | 15.6% | 35.2% |
+| B round items | 82.6% | 50.8% | 47.5% | 25.6% | 19.4% | 2.5% | 2.5% | 13.6% |
+| A: speed as a share of what was told | | 0.96 | 0.89 | 1.04 | 0.96 | 1.03 | 1.03 | 0.97 |
+
+By item, kept: the 16 mm die 20.3%, the 20 mm box 39.1%, the three 25 mm cubes 60.9% (20 g), 53.9% (5 g), 53.1%
+(50 g), the 30 mm box 53.1%, the tall box 71.9%, the flat box 34.4%. Round: ping-pong ball 26.4%, bouncy ball 40.3%,
+marble 24.4%, AA battery 28.1%, AAA 14.6%, glue stick 50.4%, lip balm 37.8%, crayon 20.5%.
+
+| Prediction | Result |
+|---|---|
+| A: the tool runs, and the walk's first reading is the saved state (60%) | **Right**. |
+| A: kept through the hand-over in 80% or more (50%) | **Right**: 92.6%. |
+| A: the body 55 mm up or more when the command starts in half or more (45%) | **Right**: every try. |
+| A: kept to the end of the carry in half or more (30%) | **Wrong**, by two points: 48.3%. |
+| A: of those that kept it to the stop, put down in 90% or more (60%) | **Right**: all of them. |
+| A: where the body got up, the walk does 0.85 or more (50%) | **Right**: 0.89 to 1.04. |
+| B: kept in fewer tries than A (65%) | **Right**: 30.4%. |
+
+### What this says
+
+- **The whole of the owner's order runs end to end with the kept networks and no new training:** the grab picks the
+  item up, the walk takes the legs and stands the body up from the grab's lie in 1.5 s in every one of 2,001 tries,
+  walks and turns at its told speed with the item up in the carry pose, stops, and the claw opens. Nobody falls.
+- **The item survives all of it in about half the tries with boxes and a third with round items.** The losses are
+  three: 7% and 11% in the hand-over (the arm's swing up with the body rising under it); then on the walk, mean at 6 s,
+  most on the turns; and round items less than boxes throughout.
+- The walk was never trained from a lie and stands up from it every time. That was the question I was least sure of.
+- "Put down" for round items undercounts: a ball rolls after the claw opens, and the test asks for the item at rest
+  (the ping-pong ball: kept 26.4%, put down 1.8%).
+- Not known yet: why the walk loses these sooner than it lost the script's cube (0067's test 16, friction 0.8: all
+  kept for 10 s). The grab holds its item about 10 mm from the grip point (0068), nearer the edge the drift carries it
+  to, and the squeeze here is each claw's angle less 0.11 rad, not a known torque. Not tested.
+
+### Next
+
+1. The same test on each standing grab as it finishes (`grab_stand_twist_a` first, about 12:00 UTC).
+2. The boxes again with the grab's tries recorded for the same robots, for one clip of grab, stand up, walk, stop,
+   drop (running).
+3. One change at a time against A: a slower arm (2 s), a firmer squeeze (0.2 rad past), a longer settle.

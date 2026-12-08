@@ -69,6 +69,7 @@ parser.add_argument("--record_dir", default=None)
 parser.add_argument("--contacts", default="", help="for --driver hand: try other contact settings, as cone=elliptic,impratio=100,dt=0.0025,friction=1.5")
 parser.add_argument("--in_hand", type=float, default=0.0, help="for a task whose tries can start with the item in the claw (Scorbi-Grab-Hand): the share that do. 0: all start on the floor")
 parser.add_argument("--record", type=int, default=64, help="robots kept for render.py: the first ones")
+parser.add_argument("--record_for_carry", action="store_true", help="record the robots check_carry.py --from_state records (every item with every one of its eight commands), so a try's grab and its carry can be shown as one")
 parser.add_argument("--save_state", default=None, help="write every robot's and item's state at the last step (.npz), for check_carry.py --from_state")
 add_launcher_args(parser)
 parser.set_defaults(device=None, visualizer=["newton_gl"])
@@ -149,6 +150,8 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     z = lambda *shape: torch.zeros(*shape, device=device)  # noqa: E731
     nan = lambda *shape: torch.full(shape, float("nan"), device=device)  # noqa: E731
     R = torch.arange(K, device=device) * (N // max(K, 1)) if grab.item_half(u) is not None else torch.arange(K, device=device)  # the recorded robots: spread over the items where robots have different ones
+    if args.record_for_carry:
+        R = torch.arange(K, device=device) * (N // max(K, 1)) + torch.arange(K, device=device) % 8
     rec = {"root_pos": nan(STEPS + 1, K, 3), "root_quat": nan(STEPS + 1, K, 4), "joint_pos": nan(STEPS + 1, K, len(JOINTS)), "item_pos": nan(STEPS + 1, K, 3), "item_quat": nan(STEPS + 1, K, 4)}
 
     alive = torch.ones(N, dtype=torch.bool, device=device)
