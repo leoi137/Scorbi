@@ -123,6 +123,8 @@ The physics runs at 500 Hz (`timestep` 0.002). Control runs at 50 Hz.
 
 ## Training in Isaac Lab
 
+The tasks, tools and results of the training done so far are in [`training/`](training/): the summary of the latest session is [`training/SESSION-2026-12-a.md`](training/SESSION-2026-12-a.md), and the record of every run is [`training/research/`](training/research/). The guidance below is for starting from the model alone.
+
 - **Import:**
   - Either importer works.
   - For URDF, use `fix_base=False` and `merge_fixed_joints=False`, otherwise the foot bodies disappear into the shins.
