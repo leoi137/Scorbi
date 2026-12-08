@@ -108,3 +108,20 @@ contact):
   with the items as near the grip point. I expected standing to help the hand-over, since the walk has less to do. It
   loses more in the hand-over itself (87.8% kept against 92.6%): the body comes down from 78 mm to the walk's 62 mm
   while the arm swings up. Not tested further.
+
+### What the standing hold looks like (8 December, 13:29 UTC)
+
+"Held standing" in the test is the body's height: its origin 62 mm or more over the floor. It does not measure
+whether the body is level. In the 64 recorded tries of `grab_seat_a` (`grab_pitch.py` in the orb's scratch, the last
+5 s of each try), the body's origin is 80 mm up and the body is **tilted 21 degrees from level**, mean (median 20),
+nearly all of it to one side: 3 degrees of it is nose down. The lying grab it was built on is level (2 degrees) at
+40 mm. So the belly is off the floor and the body leans over on its legs with the arm reaching down beside it. It is
+not the walk's level stand, which fits the leg joints being 0.64 rad from the stance.
+
+The walk levels it in the hand-over: in every counted try the body is at the walk's height when the command starts.
+A clip of one try, the grab's 10 s and then the carry (episode 38 of `/workspace/dev/hand/grab_seat_a_grab` and
+`grab_seat_a_carry`: the 25 mm cube of 50 g, told to turn right at 1 rad/s, kept and put down):
+`standing_grab_turn_drop.mp4` in the orb's `.amp/in/artifacts/carry/`.
+
+For the next session: the standing reward's half for the stance was not earned by either standing grab. A reward for
+a level body while holding (the walk's own `flat_orientation` term) is the direct way to ask for it.
