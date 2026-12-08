@@ -105,3 +105,8 @@ What each result leads to:
 
 39.5 of 52. `grab_rate_b` ends at about 02:12 UTC, `grab_rate_quiet_a` at about 02:55, `grab_rate_covered_a` at about
 03:40. Get-up after that, if its task passes its checks; nothing of it is written yet.
+
+## Added, 8 December 01:33 UTC
+
+- `grab_items_a`'s `ckpt_750.pt`: sha256 starts `a15afca9b369f654`.
+- `grab_rate_covered_a` is queued (tmux `grab15`), not started: it waits for `q_grab14b`.
