@@ -384,3 +384,49 @@ The cube still slides 1.5 mm/s in the claw. At that rate it would be 45 mm off a
 | Test 17: kept in half the tries or more. | 50% |
 | Test 18: kept in 95% or more, or in more tries than test 17. | 65% |
 | Test 19: kept in half or more. | 45% |
+
+## Fifth round: results (8 December, 10:32 UTC)
+
+Code `d29ac82`, 10:28 to 10:32 UTC. On the GPU: `/workspace/dev/carry/` `c4_pose_carry_30s`,
+`c4_pose_carry_30s_imp1000`, `c4_pose_carry_30s_f08`.
+
+| 30 s of carry, the carry pose, condim 4 | kept, all | stand | forward 0.36 mph | forward 0.7 mph | backward | sideways | turn left | turn right | forward and turn | fell |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 17 | 13.3% | 100% | 0% | 0% | 0% | 6.2% | 0% | 0% | 0% | 1.0% |
+| 18 impratio 1000 | 12.5% | 100% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 2.3% |
+| 19 friction 0.8 | 33.2% | 100% | 0% | 100% | 65.6% | 0% | 0% | 0% | 0% | 0.2% |
+
+Seconds from the start of the try to the loss, mean, test 17: 17.3, 16.2, 15.0, 16.6, 15.1, 13.1, 19.0 (the carry
+starts at 1.5 s). Test 18 the same to within a second. Test 19: 21.8, none, 30.8, 22.9, 15.0, 12.7, 19.0.
+
+| Prediction | Result |
+|---|---|
+| Test 17: kept in half or more (50%) | **Wrong**: 13.3%, the standing robots. Every walking robot loses the cube between 12 and 18 s of walking. |
+| Test 18: kept in 95% or more, or in more than test 17 (65%) | **Wrong**: 12.5%, lost at the same times. |
+| Test 19: kept in half or more (45%) | **Wrong**: 33.2%. But more than at friction 1.5, and at 0.7 mph all 128 kept it. I did not expect less friction to keep more. |
+
+**The 100% of test 13 is true of 10 s and not of 30.** In the recorded tries of test 17 the cube does not turn (1 degree
+standing; the turn of 40 to 130 degrees is in the last tenth of a second, as it leaves). It moves along the fingers
+towards their tips, 20 mm forward and 14 mm up in the body's frame a tenth of a second before it leaves, at about
+3 mm/s while the robot walks, and not at all while it stands. The friction stiffness does not change it (test 18).
+The fingers point forward, 0.2 rad under level, in this pose. So each step walks the cube a little further out
+between the fingers. Why it goes out and not in, and why less friction slows it, I do not know.
+
+## Sixth round: against the slide (predictions, 10:32 UTC)
+
+One change each from test 17 (30 s, the carry pose, condim 4):
+
+20. The claw's target -0.30 rad (the rated torque). In rounds one and two the squeeze did not matter, but there the
+    cube left by turning.
+21. The elbow at -1.1 in place of -1.8: the hand 0.5 rad over level, so the fingers point up and the cube's weight
+    pulls it towards the claw's root.
+22. The elbow at -0.6: the hand 1.0 rad over level.
+
+The walk was not trained with the arm in the poses of 21 and 22.
+
+| Prediction | How sure |
+|---|---|
+| Test 20: kept in half or more. | 35% |
+| Test 21: kept in half or more. | 50% |
+| Test 22: kept in as many as test 21 or more. | 55% |
+| Tests 21 and 22: the walk does 0.85 or more of what it is told on every command, and under 2% fall. | 55% |
