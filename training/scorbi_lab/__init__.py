@@ -65,6 +65,7 @@ _VARIANTS += [("Scorbi-Grab-Round", "grab:GrabRoundEnvCfg")]  # balls and rods (
 _VARIANTS += [("Scorbi-GetUp", "getup:GetUpEnvCfg")]
 _VARIANTS += [("Scorbi-GetUp-Lie", "getup:GetUpLieEnvCfg")]  # let go clear of the floor, and the policy only has it once it lies
 _VARIANTS += [("Scorbi-GetUp-Lie-Rated", "getup:GetUpLieRatedEnvCfg")]  # and a cost on torque over the rated 0.36 N m
+_VARIANTS += [("Scorbi-GetUp-Lie-Rated-Self", "getup:GetUpLieRatedSelfEnvCfg")]  # and the robot's own parts collide
 for _id, _cfg in _VARIANTS:
     gym.register(
         id=_id,

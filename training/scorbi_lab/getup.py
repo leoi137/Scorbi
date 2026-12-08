@@ -26,6 +26,7 @@ from isaaclab.managers import RewardTermCfg as RewTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.managers import TerminationTermCfg as DoneTerm
 from isaaclab.utils import configclass
+from isaaclab_newton.sim.schemas import NewtonArticulationCfg
 from isaaclab.utils.noise import UniformNoiseCfg as Unoise
 
 from .env_cfg import ScorbiFlatEnvCfg
@@ -257,3 +258,17 @@ class GetUpLieRatedEnvCfg(GetUpLieEnvCfg):
     """Task ``Scorbi-GetUp-Lie-Rated``: GetUp-Lie, and a cost on every motor's torque over the servo's rated 0.36 N m."""
 
     rewards: GetUpRatedRewardsCfg = GetUpRatedRewardsCfg()
+
+
+# ── the robot's parts collide with each other (research 0065) ─────────────
+@configclass
+class GetUpLieRatedSelfEnvCfg(GetUpLieRatedEnvCfg):
+    """Task ``Scorbi-GetUp-Lie-Rated-Self``: GetUp-Lie-Rated with the robot's own parts colliding with each other.
+
+    Every task before this has them pass through each other (robot.py). A get-up swings legs past the body and the
+    arm, so it is the first skill for which that matters.
+    """
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.scene.robot = self.scene.robot.replace(spawn=self.scene.robot.spawn.replace(articulation_props=NewtonArticulationCfg(self_collision_enabled=True)))
