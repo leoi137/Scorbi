@@ -65,6 +65,7 @@ _VARIANTS += [("Scorbi-Grab-Stand", "grab:GrabStandEnvCfg"), ("Scorbi-Grab-Round
 _VARIANTS += [("Scorbi-Grab-Stand-Twist", "grab:GrabStandTwistEnvCfg"), ("Scorbi-Grab-Round-Stand-Twist", "grab:GrabRoundStandTwistEnvCfg")]  # contacts on the items that resist a twist (research 0067)
 _VARIANTS += [("Scorbi-Grab-Stand-Twist-Seat", "grab:GrabStandTwistSeatEnvCfg")]  # a reward for holding the item at the grip point (research 0070)
 _VARIANTS += [("Scorbi-Grab-Stand-Twist-Seat-Stiff", "grab:GrabStandTwistSeatStiffEnvCfg"), ("Scorbi-Grab-Round-Stand-Twist-Seat", "grab:GrabRoundStandTwistSeatEnvCfg")]  # stiffer item contacts; the seat for round items (research 0071)
+_VARIANTS += [("Scorbi-Grab-Stand-Twist-Seat-Level", "grab:GrabStandTwistSeatLevelEnvCfg"), ("Scorbi-Grab-Round-Stand-Twist-Seat-Level", "grab:GrabRoundStandTwistSeatLevelEnvCfg")]  # a reward for holding with the body level (research 0072)
 # Get up (getup.py): dropped turned any way, all 15 joints.
 _VARIANTS += [("Scorbi-GetUp", "getup:GetUpEnvCfg")]
 _VARIANTS += [("Scorbi-GetUp-Lie", "getup:GetUpLieEnvCfg")]  # let go clear of the floor, and the policy only has it once it lies

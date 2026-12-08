@@ -1209,3 +1209,46 @@ class GrabRoundStandTwistSeatEnvCfg(GrabRoundStandTwistEnvCfg):
     """Task ``Scorbi-Grab-Round-Stand-Twist-Seat``: Grab-Round-Stand-Twist, and the reward for holding the item at the grip point."""
 
     rewards: GrabSeatRewardsCfg = GrabSeatRewardsCfg()
+
+
+# ── a hold that is level (research 0072) ──────────────────────────────────
+LEVEL_FULL = 0.5  # the sine of the tilt at which the reward is nothing: 30 degrees
+LEVEL = 10.0  # degrees from level that the test counts as level
+
+
+def body_tilt_sin(env) -> torch.Tensor:
+    """The sine of the body's tilt from level: how much of gravity lies along the body's own floor plane. The test calls this too."""
+    g = torch.nan_to_num(env.scene["robot"].data.projected_gravity_b.torch, nan=0.0)
+    return g[:, :2].norm(dim=1).clamp(max=1.0)
+
+
+def held_level(env, asset_cfg: SceneEntityCfg, height: float = LIFT, near: float = 0.04, full: float = LEVEL_FULL) -> torch.Tensor:
+    """While the item is held and the body is up: 1 with the body level, falling in a straight line to 0 at a tilt of 30 degrees.
+
+    The standing grabs hold with the body's origin 78 to 80 mm up and the body tilted 21 degrees to one side
+    (research 0070): "standing" was paid by height alone. A straight line, because a bell around level pays nothing
+    at 21 degrees and gives no way there. Times the height, so that a body lying level on its belly earns nothing.
+    """
+    up = (item_rise(env) >= height) & (grip_to_item(env, asset_cfg).norm(dim=1) < near)
+    tall = ((base_height(env) - BELLY) / (STAND_HEIGHT - BELLY)).clamp(0.0, 1.0)
+    return up.float() * tall * (1.0 - body_tilt_sin(env) / full).clamp(min=0.0)
+
+
+@configclass
+class GrabLevelRewardsCfg(GrabSeatRewardsCfg):
+    # As much as standing and as the seat: 6 a second level, 1.7 at the 21 degrees the standing grabs hold at.
+    held_level = RewTerm(func=held_level, weight=6.0, params={"asset_cfg": FOREARM})
+
+
+@configclass
+class GrabStandTwistSeatLevelEnvCfg(GrabStandTwistSeatEnvCfg):
+    """Task ``Scorbi-Grab-Stand-Twist-Seat-Level``: Grab-Stand-Twist-Seat, and a reward for holding with the body level."""
+
+    rewards: GrabLevelRewardsCfg = GrabLevelRewardsCfg()
+
+
+@configclass
+class GrabRoundStandTwistSeatLevelEnvCfg(GrabRoundStandTwistSeatEnvCfg):
+    """Task ``Scorbi-Grab-Round-Stand-Twist-Seat-Level``: Grab-Round-Stand-Twist-Seat with the same reward."""
+
+    rewards: GrabLevelRewardsCfg = GrabLevelRewardsCfg()

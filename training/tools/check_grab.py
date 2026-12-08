@@ -166,6 +166,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     clear_sum = z(N)  # while held: how far the item's underside is over the floor [m]
     still_steps, still_now, still_best = z(N), z(N), z(N)
     slow_now, slow_best = z(N), z(N)
+    level_now, level_best, level_steps, tilt_sum = z(N), z(N), z(N), z(N)  # while held: is the body up and within 10 degrees of level, and how far it is tilted
     tall_now, tall_best, tall_steps, base_sum, legs_sum = z(N), z(N), z(N), z(N), z(N)  # while held: is the body standing, how high is it, how far are the legs from the stance
     groups = {"legs": legs, "arm": arm, "claw": [claw]}
     over, fastest = {k: z(N) for k in groups}, {k: z(N) for k in groups}
@@ -264,6 +265,12 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
             tall_now = (tall_now + 1) * tall
             tall_best = torch.maximum(tall_best, tall_now)
             base_sum += base_h * held
+            tilt = torch.rad2deg(torch.asin(grab.body_tilt_sin(u)))
+            level = tall & (tilt < grab.LEVEL)  # held standing and level (research 0072)
+            level_steps += level
+            level_now = (level_now + 1) * level
+            level_best = torch.maximum(level_best, level_now)
+            tilt_sum += tilt * held
             legs_sum += grab.legs_from_stance(u).abs().mean(dim=1) * held
             speed = torch.nan_to_num(d.joint_vel.torch, nan=0.0).abs()
             for name, cols in groups.items():
@@ -295,6 +302,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
         held_still_2s=share(still_best >= 100),
         held_slow_2s=share(slow_best >= 100),
         held_standing_2s=share(tall_best >= 100),
+        held_standing_level_2s=share(level_best >= 100),
         share_of_time_held_still=round(float((still_steps / STEPS).mean()), 4),
         # how the pick-up and the hold look: a lunge, a tremble, letting go and taking again
         pick_up={"body_speed_m_s_mean": mean_of(before_v / before_steps.clamp(min=1), picked), "body_turning_rad_s_mean": mean_of(before_w / before_steps.clamp(min=1), picked),
@@ -320,6 +328,8 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
             "item_underside_over_floor_mm": mean_of(clear_sum / n_held * 1000, picked),
             "body_over_floor_mm": mean_of(base_sum / n_held * 1000, picked),
             "share_of_held_time_standing": mean_of(tall_steps / n_held, picked),
+            "body_tilt_deg": mean_of(tilt_sum / n_held, picked),
+            "share_of_held_time_standing_level": mean_of(level_steps / n_held, picked),
             "leg_joints_from_stance_rad": mean_of(legs_sum / n_held, picked),
         },
         peak_torque_share_of_limit={"arm": round(float(arm_peak.mean()) / MOTOR["effort"], 3), "legs": round(float(leg_peak.mean()) / MOTOR["effort"], 3),

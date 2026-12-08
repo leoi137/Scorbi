@@ -109,3 +109,20 @@ EXIT 0 for the training and the test (11:57 UTC), 1,024 tries of 10 s. Checkpoin
 - It stands tall and not in the walk's stance: the leg joints are as far from the stance (0.72 rad) as when it lay. The
   reward's half for the stance is not earned; the half for the height is.
 - Handed to the walk it is carried less often than the lying grab was. That is in 0070's results.
+
+## Result of D, `grab_round_stand_twist_a`, and of C against `grab_stand_a` (8 December, 15:19 UTC)
+
+EXIT 0 for the training and the test (13:36 UTC), 1,024 tries. Checkpoint 1,500, sha256 starts `189f9dbb524182c1`.
+
+| Round items | picked up | held 2 s | held still 2 s | held standing 2 s | dropped | fell | body while holding | item from the grip point | a leg over the rated torque |
+|---|---|---|---|---|---|---|---|---|---|
+| the parent `grab_round_a`, B above | 98.5% | 97.7% | 87.0% | 0% | 11.6% | 2.1% | 40.4 mm | 12.7 mm | 2.1% of steps |
+| D `grab_round_stand_twist_a` | 99.4% | 97.2% | 89.8% | **97.2%** | 8.3% | 1.3% | 79.2 mm | 12.1 mm | 5.0% |
+
+| Prediction | Result |
+|---|---|
+| C: held standing in more tries than `grab_stand_a` (55%) | **Right**: 99.6% against 10.4% (0066). |
+| D: held standing in more tries than `grab_round_stand_a` (50%) | Not known: `grab_round_stand_a` ends at about 15:30 UTC. |
+
+The round items are held standing as the boxes are. Handed to the walk (0070's test): kept to the end of the 10 s
+carry in 30.9% of 987 counted tries, 55.6% with the stiffer contact. 0071 has the table.

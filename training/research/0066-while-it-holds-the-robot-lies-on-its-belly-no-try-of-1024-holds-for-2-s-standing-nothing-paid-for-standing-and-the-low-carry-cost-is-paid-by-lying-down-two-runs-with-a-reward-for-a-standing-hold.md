@@ -90,3 +90,28 @@ What each result leads to:
 
 47.8 of 58. `q_last1.sh` ends at about 11:36 UTC, `grab_stand_a` with its tests at about 12:24, `grab_round_stand_a` at
 about 13:12.
+
+## Result of `grab_stand_a` (8 December, 15:19 UTC)
+
+EXIT 0 for the training and both tests (14:03 UTC), 1,024 tries of 10 s each. Checkpoint 1,500, sha256 starts
+`4512e60906bd4cf3`. `grab_round_stand_a` is at 1,230 of 1,500 updates.
+
+| In `Scorbi-Grab-Stand` (the old contacts) | picked up | held 2 s | held still 2 s | held standing 2 s | dropped | fell | body while holding | held time standing | item's underside |
+|---|---|---|---|---|---|---|---|---|---|
+| the parent `grab_rate_low_grip_a` (0066) | | 94.9% | | 0% | | | 45 mm | 4% | 55 mm |
+| `grab_stand_a` | 99.9% | 97.9% | 82.8% | **10.4%** | 42.5% | 0 | 62.1 mm | 21% | 53 mm |
+| `grab_stand_a`, the items' friction 0.8 | 99.8% | 97.4% | 71.9% | 7.0% | 34.5% | 0 | 62.1 mm | 18% | 50 mm |
+
+| Prediction | Result |
+|---|---|
+| Held standing for 2 s in half the tries or more (50%) | **Wrong**: 10.4%. |
+| The body 62 mm or more over the floor while held, mean (50%) | **Right**, by 0.1 mm: 62.1. |
+| Held for 2 s in 90% or more (55%) | **Right**: 97.9%. |
+| Fell in under 1% (60%) | **Right**: none. |
+| The item's underside under 70 mm while held (55%) | **Right**: 53 mm. |
+
+**On the contacts every grab was trained on until today, the reward for standing gets the body half way up and no
+further.** The same task with the one change that the items' contacts resist a twist (`grab_stand_twist_a`, 0068) holds
+standing in 99.6% of tries, at 78 mm. So the belly-down hold had two parts: nothing paid for standing (0066), and an
+item that turns in the pinch (0067) makes a standing hold hard to learn. `grab_stand_a` also lets go in 42% of tries
+(1.1% with the other contacts). It is not kept.
