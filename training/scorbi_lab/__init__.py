@@ -56,6 +56,7 @@ _VARIANTS += [("Scorbi-Grab-Slow", "grab:GrabSlowEnvCfg"), ("Scorbi-Grab-Soft", 
 _VARIANTS += [("Scorbi-Grab-Rate", "grab:GrabRateEnvCfg"), ("Scorbi-Grab-Rate-Half", "grab:GrabRateHalfEnvCfg")]  # no target faster than 3 rad/s; than 1.5
 _VARIANTS += [("Scorbi-Grab-Keep", "grab:GrabKeepEnvCfg")]  # a price each time a held item is let go
 _VARIANTS += [("Scorbi-Grab-Rate-Keep", "grab:GrabRateKeepEnvCfg")]  # the limit on target speed and the price on letting go, together
+_VARIANTS += [("Scorbi-Grab-Covered", "grab:GrabCoveredEnvCfg"), ("Scorbi-Grab-Rate-Covered", "grab:GrabRateCoveredEnvCfg")]  # the item is not seen while the claw is around it
 for _id, _cfg in _VARIANTS:
     gym.register(
         id=_id,

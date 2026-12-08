@@ -882,3 +882,43 @@ class GrabRateKeepEnvCfg(GrabRateEnvCfg):
     """Task ``Scorbi-Grab-Rate-Keep``: Grab-Rate (no target faster than 3 rad/s) with Grab-Keep's price of 5 each time a held item is let go."""
 
     rewards: GrabKeepRewardsCfg = GrabKeepRewardsCfg()
+
+
+# ── sight that stops when the claw is around the item (research 0057) ─────
+def item_pos_last_seen(env, asset_cfg: SceneEntityCfg, covered: float = 0.04) -> torch.Tensor:
+    """`item_pos_seen`, held at its last value while the item is within `covered` of the point between the fingers [m].
+
+    A camera in the head cannot see an item the claw is around. Until now the policy was told where a held item is,
+    10 mm wrong, on every step: a place that moves when the claw moves and that the claw can never be brought to.
+    The value is kept in the body's frame, as a robot without odometry would keep it. A try's first reading is
+    always a sighting, also when the try starts with the item in the claw.
+    """
+    seen = item_pos_seen(env)
+    if not hasattr(env, "_item_last_seen"):
+        env._item_last_seen = seen.clone()
+    hidden = (grip_to_item(env, asset_cfg).norm(dim=1) < covered) & (env.episode_length_buf > 0)
+    env._item_last_seen = torch.where(hidden[:, None], env._item_last_seen, seen)
+    return env._item_last_seen.clone()
+
+
+@configclass
+class GrabCoveredObservationsCfg(GrabSeenObservationsCfg):
+    @configclass
+    class PolicyCfg(GrabSeenObservationsCfg.PolicyCfg):
+        item_pos = ObsTerm(func=item_pos_last_seen, params={"asset_cfg": FOREARM}, noise=Unoise(n_min=-SIGHT_JITTER, n_max=SIGHT_JITTER))
+
+    policy: PolicyCfg = PolicyCfg()
+
+
+@configclass
+class GrabCoveredEnvCfg(GrabItemsEnvCfg):
+    """Task ``Scorbi-Grab-Covered``: Grab-Items, and the item is not seen while it is between the fingers: the policy keeps its last sighting."""
+
+    observations: GrabCoveredObservationsCfg = GrabCoveredObservationsCfg()
+
+
+@configclass
+class GrabRateCoveredEnvCfg(GrabRateEnvCfg):
+    """Task ``Scorbi-Grab-Rate-Covered``: Grab-Rate with Grab-Covered's sight."""
+
+    observations: GrabCoveredObservationsCfg = GrabCoveredObservationsCfg()
