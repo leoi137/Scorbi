@@ -79,3 +79,11 @@ recorded tries each beside them.
   simulator with the fourth dimension.
 - They lie down just the same. The lying is the reward's (0066), not the contacts'.
 - C (`grab_stand_twist_a`) started at 10:37 UTC, at 3.6 s an update beside the queue: about 11:55 UTC.
+
+## Corrections (8 December, 10:55 UTC)
+
+- "Was out in 2 to 8 s, whatever the squeeze" (under "Why") is looser than 0067: the mean time to the loss by command
+  was 2.4 to 7.6 s in its tests 1 and 4, and some walking robots kept the cube for the 10 s (15.6% forward at
+  0.36 mph in test 4; 20.3% forward and 28.9% sideways in test 6).
+- "Hold as well or better" (results of A and B): for the round items, 97.7% against 95.9% is inside one test's
+  spread; for the boxes, 99.9% is 3.3 points over the better of the two earlier tests, also inside it.

@@ -561,3 +561,60 @@ give a great deal).
 - **Does not yet work:** a carry longer than about 12 s of walking. The cube drifts out of the claw at 1.4 to
   1.6 mm/s, cause unknown.
 - **Not done:** the grab handed to the carry (the grab's end pose to the carry pose, the walk taking the legs).
+
+## Eighth round: results (8 December, 10:55 UTC)
+
+Code `8dead94`, 10:43 to 10:48 UTC. On the GPU: `/workspace/dev/carry/` `c4_30s_dt0025`, `c4_30s_solref001`,
+`c4_30s_solref004`.
+
+| 30 s, the carry pose, condim 4 | kept, all | walking commands | seconds to the loss (from the try's start) | drift walking forward at 0.36 mph | drift turning left |
+|---|---|---|---|---|---|
+| 17 (time step 5 ms, the contact's default time constant, 0.02 s) | 13.3% | 0 to 6% | 13.1 to 19.0 | 1.4 mm/s | 1.6 mm/s |
+| 26 time step 2.5 ms | 12.8% | 0 to 2% | 11.5 to 16.3 | 1.6 mm/s | 1.8 mm/s |
+| 27 time constant 0.01 s (stiffer) | 15.7% | 0 to 23% | 19.2 to 28.1 | 0.9 mm/s | 1.0 mm/s |
+| 28 time constant 0.04 s (softer) | 12.5% | 0% | 8.4 to 11.8 | 2.2 mm/s | 2.5 mm/s |
+
+(The drifts are from `carry_look4.py`, 8 recorded tries a command: the cube's offset at the last time all 8 still
+have it, over the seconds walked.)
+
+| Prediction | Result |
+|---|---|
+| Test 26: kept in half or more (30%) | **Wrong**: 12.8%; a little sooner. |
+| Test 27: kept in half or more (30%) | **Wrong**: 15.7%. But lost 6 to 9 s later on every walking command. |
+| Test 28: fewer kept, or sooner on five walking commands or more (50%) | **Right**: sooner on all seven. |
+| One of the three changes the drift by a third or more (60%) | **Right**: the stiffer contact slows it by 40%, the softer speeds it by 55%. |
+
+**The first thing that changes the drift is how soft the cube's contact is.** Half the time constant, 0.6 of the
+drift; double, 1.55 times. A smaller time step alone does not slow it. So the drift comes with the give of the
+simulator's contact: the pinched cube sits a little way into the fingers, and each step of the walk moves it on. How
+it does so I still do not know. A hard cube on a hard finger gives far less than these contacts do, which makes it
+likely that much of this drift is the simulator's and not the claw's, but that is not shown: the stiffest contact
+here still drifts.
+
+## Corrections (8 December, 10:55 UTC)
+
+Found when the footage page was checked against this note:
+
+- Round five's "at about 3 mm/s while the robot walks" is the net slide over the time followed, which includes the
+  cube leaving. The path table's 1.4 mm/s (walking straight) and 1.6 mm/s (turning) are the drift.
+- Round five's "every walking robot loses the cube between 12 and 18 s of walking": 6.2% of the sideways robots kept
+  it for the 30 s, and the mean times, 13.1 to 19.0 s, are from the try's start, so 11.6 to 17.5 s of walking.
+- Test 20 is called "the rated torque" in the sixth round's predictions. Its claw's torque was 0.24 N m, mean, two
+  thirds of the rated 0.36. Test 7 (0.325 N m) is the one near the rated torque.
+- "What this settles" in round four says the carry "needs no training" without its limit: that is 10 s (round five).
+
+## Ninth round: a stiffer contact than 5 ms steps allow (predictions, 10:55 UTC)
+
+The solver does not take a contact time constant under twice the time step. With 2.5 ms steps it can be 0.005 s.
+
+29. Time step 2.5 ms and time constant 0.005 s.
+30. Time step 2.5 ms and time constant 0.01 s (tells 29's two changes apart: one change from test 27).
+
+| Prediction | How sure |
+|---|---|
+| Test 30: the drift walking forward is within a fifth of test 27's 0.9 mm/s. | 60% |
+| Test 29: the drift walking forward is under 0.6 mm/s. | 55% |
+| Test 29: kept in half the tries or more. | 35% |
+
+Training at 2.5 ms steps costs twice the simulator time. If 29 keeps the cube, whether the grab is worth training at
+that cost is a question for the next session's plan, not for the hours left.
