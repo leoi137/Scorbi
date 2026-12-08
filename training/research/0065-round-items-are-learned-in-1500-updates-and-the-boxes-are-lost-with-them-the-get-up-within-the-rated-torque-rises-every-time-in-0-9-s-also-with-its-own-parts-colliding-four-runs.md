@@ -158,3 +158,35 @@ about 10:50, `grab_round_c` at about 11:36. That leaves 2.4 hours under the ceil
 - "What a real HD-1910 gives for a tenth of a second" has a time I did not measure. What is measured: a leg motor of
   `getup_rated_a` is at the model's limit on 0.09% of the steps, which is under 0.01 s a motor in a try on average.
   How long the longest stretch at the limit lasts is not in the test.
+
+## Results of the first three of the four runs (8 December, 10:57 UTC)
+
+All three: EXIT 0 for the training and for the test, 1,024 tries. `grab_round_c` started at about 10:54 UTC.
+
+| Get-up | on its back (532) | on its side (169) | on its feet (323) | from its back, seconds to standing | a leg over the rated torque |
+|---|---|---|---|---|---|
+| `getup_rated_a` (seed 1, kept) | 100% | 100% | 100% | 0.86 | 1.6% of steps |
+| `getup_rated_b` (seed 2) | **29.1%** | 98.2% | 100% | 0.58 (of those that stood) | 0.9% |
+| `getup_self_a` (its own parts collide, seed 1) | 99.8% | 99.4% | 100% | 0.58 | 1.4% |
+
+| Round items | held 2 s | held still 2 s | fell | dropped | ping-pong ball fell | body while holding |
+|---|---|---|---|---|---|---|
+| `grab_round_a` (seed 1, kept) | 95.9% | | 3.5% | | 12.5% | 41 mm |
+| `grab_round_b` (seed 2) | 97.1% | 87.9% | 1.4% | 11.6% | 3.9% | 39 mm |
+
+| Prediction | Result |
+|---|---|
+| `getup_rated_b`: on its back, stood up in 95% or more (70%) | **Wrong**: 29.1%. |
+| `getup_rated_b`: from its back, standing 0.6 to 1.1 s after the hand-over (55%) | **Wrong**: 0.58 s, and that of the 29% that stood. |
+| `grab_round_b`: held for 2 s in 90% or more (70%) | **Right**: 97.1%. |
+| `grab_round_b`: fell in under 2% (35%) | **Right**: 1.4%. |
+| `getup_self_a`: on its back, stood up in 80% or more (60%) | **Right**: 99.8%. |
+| `getup_self_a`: from its back, standing within 1.0 s (50%) | **Right**: 0.58 s. |
+
+- **The get-up's recipe does not give a get-up every time it is run.** With a second seed, the same task and the same
+  1,500 updates leave a robot that rises from its back in 29% of tries. One good seed (0065) was one good seed.
+  Why this one fails is not looked at: its recorded tries are in the run.
+- **The kept get-up is now `getup_self_a` at 1,500**, as 0065 said it would be if it rose as often: it was trained on
+  the body whose own parts collide, which is the body that will be built. It too is one seed.
+- **The round-item grab is the same with a second seed**, and falls less. The falls of `grab_round_a` with the
+  ping-pong ball (12.5%) are 3.9% here.
