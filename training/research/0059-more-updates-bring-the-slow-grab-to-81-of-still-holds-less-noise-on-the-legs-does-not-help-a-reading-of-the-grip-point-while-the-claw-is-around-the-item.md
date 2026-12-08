@@ -76,3 +76,11 @@ it is queued.
 
 41.3 of 52. `grab_rate_covered_a` ends with its tests at about 03:38 UTC; `getup_a` (0058) runs from then to about
 04:20.
+
+## Corrections, 8 December 03:22 UTC
+
+- The row "The worst box" left the 16 mm box out without saying so. With it, the worst box is the 16 mm one in
+  `grab_rate_a` (51%) and in `grab_rate_b` (63%), and the flat one in `grab_rate_quiet_a` (63%). The row's numbers
+  are the worst of the other seven.
+- "31 mm under the grip point" is `grab_rate_a`'s median (0057's script, which was run on that run only), not
+  `grab_rate_b`'s.
