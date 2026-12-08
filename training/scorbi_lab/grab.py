@@ -35,7 +35,7 @@ import isaaclab_tasks.core.velocity.mdp as mdp
 
 from .env_cfg import ScorbiFlatEnvCfg, ScorbiSceneCfg, TerminationsCfg
 from .ladder import action_rate, leg_speed_over
-from .robot import JOINTS, MOTOR, STAND
+from .robot import JOINTS, LEG_JOINTS, MOTOR, STAND, STAND_HEIGHT
 
 GRIP_ON_FOREARM = (0.111, 0.0, -0.00125)
 """The `grip` site of scorpion.xml, between the two fingers near their tips, in the forearm's frame [m]."""
@@ -1061,3 +1061,56 @@ class GrabRoundEnvCfg(GrabRateLowGripEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         self.scene.item.spawn = round_spawn()
+
+
+# ── a hold that stands (research 0066) ────────────────────────────────────
+BELLY = 0.045  # m: the body's origin over the floor with the belly all but on it. The recorded holds of `grab_round_a` sit at 40 mm.
+TALL = 0.85  # share of the standing height that counts as standing, as the get-up's: 62 mm
+
+
+def base_height(env) -> torch.Tensor:
+    """The body's origin over the floor [m]."""
+    return torch.nan_to_num(env.scene["robot"].data.root_link_pos_w.torch[:, 2] - env.scene.env_origins[:, 2], nan=0.0)
+
+
+def legs_from_stance(env) -> torch.Tensor:
+    """How far each of the 12 leg joints is from the walk's stance [rad]. The joints are found by name: the test calls this too, outside any manager."""
+    robot = env.scene["robot"]
+    if not hasattr(env, "_leg_ids"):
+        names = list(robot.joint_names)
+        env._leg_ids = [names.index(j) for j in LEG_JOINTS]
+        env._leg_stance = torch.tensor([STAND[j] for j in LEG_JOINTS], device=env.device)
+    return torch.nan_to_num(robot.data.joint_pos.torch[:, env._leg_ids], nan=0.0) - env._leg_stance
+
+
+def held_standing(env, asset_cfg: SceneEntityCfg, height: float = LIFT, near: float = 0.04, width: float = 1.0) -> torch.Tensor:
+    """While the item is held: 0 with the belly on the floor, 1 with the body at its standing height and the legs in the walk's stance.
+
+    Nothing in the grab paid for how the body stands once it holds. From `grab_prod_a` on it sinks during the hold, and
+    with the cost on a high carry it lies on its belly with its legs out (the body's origin 40 mm over the floor, 73 mm
+    standing). A walk cannot start from there. Half of this is for the height alone, half for the legs' stance at that height.
+    """
+    up = (item_rise(env) >= height) & (grip_to_item(env, asset_cfg).norm(dim=1) < near)
+    tall = ((base_height(env) - BELLY) / (STAND_HEIGHT - BELLY)).clamp(0.0, 1.0)
+    stance = torch.exp(-legs_from_stance(env).square().sum(dim=1) / width)
+    return up.float() * tall * (0.5 + 0.5 * stance)
+
+
+@configclass
+class GrabStandRewardsCfg(GrabLowRewardsCfg):
+    # The hold pays about 12 a second lying or standing. Standing in the stance while holding pays half as much again.
+    held_standing = RewTerm(func=held_standing, weight=6.0, params={"asset_cfg": FOREARM})
+
+
+@configclass
+class GrabStandEnvCfg(GrabRateLowGripEnvCfg):
+    """Task ``Scorbi-Grab-Stand``: Grab-Rate-Low-Grip (the eight boxes), and a reward for holding the item with the body at its standing height and the legs in the walk's stance."""
+
+    rewards: GrabStandRewardsCfg = GrabStandRewardsCfg()
+
+
+@configclass
+class GrabRoundStandEnvCfg(GrabRoundEnvCfg):
+    """Task ``Scorbi-Grab-Round-Stand``: Grab-Round (the eight round items) with the same reward."""
+
+    rewards: GrabStandRewardsCfg = GrabStandRewardsCfg()
