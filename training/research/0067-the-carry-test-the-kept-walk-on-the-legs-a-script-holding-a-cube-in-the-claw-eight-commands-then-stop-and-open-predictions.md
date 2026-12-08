@@ -491,3 +491,73 @@ If the narrow cubes stay and the wide one goes sooner: the wedge is the cause. T
 whose faces meet the item flat (a pad that can turn on the finger, or a soft tip that gives), which is a note for
 the claw's design and for the model, and until then a held item is carried for about 10 s at a time or regripped. If
 not: the reading is wrong.
+
+## Seventh round: results (8 December, 10:42 UTC)
+
+Code `6e09355`, 10:37 to 10:42 UTC. On the GPU: `/workspace/dev/carry/` `c4_30s_size20`, `c4_30s_size22`,
+`c4_30s_size28`.
+
+| 30 s, the carry pose, condim 4 | kept, all | stand | walking commands | seconds to the loss | fell |
+|---|---|---|---|---|---|
+| 17 the 25 mm cube | 13.3% | 100% | 0 to 6% | 13.1 to 19.0 | 1.0% |
+| 23 20 mm | 14.4% | 100% | 0 to 14% | 12.4 to 19.6 | 0 |
+| 24 22 mm | 14.1% | 100% | 0 to 13% | 12.7 to 18.4 | 0 |
+| 25 28 mm | 12.5% | 100% | 0% | 13.8 to 20.2 | 12.9% |
+
+| Prediction | Result |
+|---|---|
+| Test 23: kept in half or more (55%) | **Wrong**: 14.4%. |
+| Test 24: more than test 17 by 10 points or more (55%) | **Wrong**: 14.1% against 13.3%. |
+| Test 25: lost sooner than test 17 on five walking commands or more (60%) | **Wrong**: sooner on one of seven. |
+
+**The wedge is not the cause either.** A cube the fingers close on tip first walks out at the same times as one they
+open on. (Test 25's falls are the walk tripping on a larger dropped cube: 86% at 0.7 mph.)
+
+### What the path looks like (`carry_look4.py`: the cube in the forearm's own frame, 8 recorded tries a command)
+
+The cube's offset from where it sat, in mm, as [along the fingers towards the tips, across the pinch, across the
+fingers' height], test 17:
+
+| | 3 s | 5 s | 7.5 s | 10 s | 12.5 s | 15 s |
+|---|---|---|---|---|---|---|
+| stand | 0, -1, 0 | 0, -1, 0 | 0, -1, 0 | 0, -1, 0 | 0, -1, 0 | 0, -1, 0 |
+| forward 0.36 mph | 0, 0, +2 | +1, -1, +4 | +2, -1, +7 | +3, -1, +11 | +4, -1, +14 | +4, -1, +18 |
+| forward 0.7 mph | 0, -1, +2 | +1, -1, +5 | +1, 0, +8 | +2, 0, +12 | +2, 0, +15 | +3, -1, +20 |
+| turn left | +2, -1, +1 | +5, -1, +3 | +9, -1, +4 | +13, -1, +6 | +17, -1, +8 | +21, -1, +9 |
+| turn right | +3, 0, +2 | +6, -1, +4 | +10, 0, +7 | +15, -1, +10 | +20, -1, +13 | gone |
+
+- It is a steady drift, the same in all 8 tries of a command to the millimetre: about 1.4 mm/s across the fingers'
+  height when walking straight (the same at 0.36 and 0.7 mph), about 1.6 mm/s along the fingers when turning (the
+  same way for a left and a right turn), none standing. The cube does not turn until it leaves.
+- The 20 mm cube (test 23) and the rated squeeze (test 20) give the same table to within 1 mm.
+- So the drift does not depend on the squeeze, the cube's width, the friction stiffness or which way the hand
+  points, and it does depend on the legs stepping and on the command. Less friction slowed it (test 19).
+
+Three readings tested and wrong: the solver's friction stiffness, the cube's weight, the fingers' wedge. **I do not
+know what moves the cube.** What is left untested is in the simulator's contact itself: the time step (5 ms), and
+how soft the contact is (with the rated squeeze the cube sits 4 mm into the fixed finger's box, so these contacts
+give a great deal).
+
+## Eighth round: the time step and the contact's stiffness (predictions, 10:42 UTC)
+
+`check_carry.py --dt`, `--solref`. One change each from test 17:
+
+26. The time step 2.5 ms in place of 5 (the control step stays 20 ms).
+27. The cube's contacts with a time constant of 0.01 s (the stiffest this time step allows).
+28. The cube's contacts with a time constant of 0.04 s (softer).
+
+| Prediction | How sure |
+|---|---|
+| Test 26: kept in half or more. | 30% |
+| Test 27: kept in half or more. | 30% |
+| Test 28: kept in fewer tries than test 17, or lost sooner on five walking commands or more. | 50% |
+| One of the three changes the drift's rate by a third or more. | 60% |
+
+## Where the carry stands (8 December, 10:42 UTC)
+
+- **Works, with contacts that resist a twist:** the kept walk carries a 20 g cube for 10 s on every command, stops and
+  puts it down: 1,024 of 1,024, on the soft tip's friction and on bare PETG's. No training. Clips of two recorded
+  tries: `carry_walk_turn_stop_drop.mp4`, `carry_forward_stop_drop.mp4` (orb, `.amp/in/artifacts/carry/`).
+- **Does not yet work:** a carry longer than about 12 s of walking. The cube drifts out of the claw at 1.4 to
+  1.6 mm/s, cause unknown.
+- **Not done:** the grab handed to the carry (the grab's end pose to the carry pose, the walk taking the legs).

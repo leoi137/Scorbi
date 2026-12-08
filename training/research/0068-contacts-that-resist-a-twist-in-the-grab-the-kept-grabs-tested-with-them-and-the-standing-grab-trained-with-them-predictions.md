@@ -55,3 +55,27 @@ What each leads to:
 ## Hours
 
 48.6 of 58. A and B take about a minute each. C and D about 50 minutes each alone, more beside the queue.
+
+## Results of the two tests (8 December, 10:42 UTC)
+
+Code `28bde84`, 10:35 to 10:37 UTC. On the GPU: `/workspace/dev/twist/kept_boxes.json`, `kept_round.json`, with 64
+recorded tries each beside them.
+
+| | picked up | held 2 s | held to the end | held still 2 s | dropped | fell | held standing 2 s | body while holding |
+|---|---|---|---|---|---|---|---|---|
+| A boxes, condim 4 | 99.9% | 99.9% | 99.8% | 97.7% | 3.1% | 0 | 0% | 41.5 mm |
+| the same on three dimensions (0066) | | 94.9% | | | | | 0% | 45 mm |
+| B round items, condim 4 | 98.5% | 97.7% | 95.5% | 87.0% | 11.6% | 2.1% | 0% | 40.4 mm |
+| the same on three dimensions (0066) | | 95.9% (0065) | | | | 3.5% (0065) | 0% | 41 mm |
+
+| Prediction | Result |
+|---|---|
+| A: held for 2 s in 90% or more (65%) | **Right**: 99.9%, five points over its three-dimension tests (94.9% and 96.6%; one test's spread is up to 4). |
+| A: held standing for 2 s in under 5% (85%) | **Right**: 0%. |
+| A: the body higher while holding by 5 mm or more (30%) | **Wrong**: 41.5 mm, lower. |
+| B: held for 2 s in 90% or more (55%) | **Right**: 97.7%. |
+
+- The kept grabs, never trained on these contacts, hold as well or better on them. They can be used as they are in a
+  simulator with the fourth dimension.
+- They lie down just the same. The lying is the reward's (0066), not the contacts'.
+- C (`grab_stand_twist_a`) started at 10:37 UTC, at 3.6 s an update beside the queue: about 11:55 UTC.
