@@ -69,6 +69,8 @@ parser.add_argument("--record_dir", default=None)
 parser.add_argument("--contacts", default="", help="for --driver hand: try other contact settings, as cone=elliptic,impratio=100,dt=0.0025,friction=1.5")
 parser.add_argument("--in_hand", type=float, default=0.0, help="for a task whose tries can start with the item in the claw (Scorbi-Grab-Hand): the share that do. 0: all start on the floor")
 parser.add_argument("--record", type=int, default=64, help="robots kept for render.py: the first ones")
+parser.add_argument("--record_for_carry", action="store_true", help="record the robots check_carry.py --from_state records (every item with every one of its eight commands), so a try's grab and its carry can be shown as one")
+parser.add_argument("--save_state", default=None, help="write every robot's and item's state at the last step (.npz), for check_carry.py --from_state")
 add_launcher_args(parser)
 parser.set_defaults(device=None, visualizer=["newton_gl"])
 args, hydra_args = setup_preset_cli(parser, sys.argv[1:])
@@ -148,6 +150,8 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     z = lambda *shape: torch.zeros(*shape, device=device)  # noqa: E731
     nan = lambda *shape: torch.full(shape, float("nan"), device=device)  # noqa: E731
     R = torch.arange(K, device=device) * (N // max(K, 1)) if grab.item_half(u) is not None else torch.arange(K, device=device)  # the recorded robots: spread over the items where robots have different ones
+    if args.record_for_carry:
+        R = torch.arange(K, device=device) * (N // max(K, 1)) + torch.arange(K, device=device) % 8
     rec = {"root_pos": nan(STEPS + 1, K, 3), "root_quat": nan(STEPS + 1, K, 4), "joint_pos": nan(STEPS + 1, K, len(JOINTS)), "item_pos": nan(STEPS + 1, K, 3), "item_quat": nan(STEPS + 1, K, 4)}
 
     alive = torch.ones(N, dtype=torch.bool, device=device)
@@ -162,6 +166,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     clear_sum = z(N)  # while held: how far the item's underside is over the floor [m]
     still_steps, still_now, still_best = z(N), z(N), z(N)
     slow_now, slow_best = z(N), z(N)
+    level_now, level_best, level_steps, tilt_sum = z(N), z(N), z(N), z(N)  # while held: is the body up and within 10 degrees of level, and how far it is tilted
     tall_now, tall_best, tall_steps, base_sum, legs_sum = z(N), z(N), z(N), z(N), z(N)  # while held: is the body standing, how high is it, how far are the legs from the stance
     groups = {"legs": legs, "arm": arm, "claw": [claw]}
     over, fastest = {k: z(N) for k in groups}, {k: z(N) for k in groups}
@@ -260,6 +265,12 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
             tall_now = (tall_now + 1) * tall
             tall_best = torch.maximum(tall_best, tall_now)
             base_sum += base_h * held
+            tilt = torch.rad2deg(torch.asin(grab.body_tilt_sin(u)))
+            level = tall & (tilt < grab.LEVEL)  # held standing and level (research 0072)
+            level_steps += level
+            level_now = (level_now + 1) * level
+            level_best = torch.maximum(level_best, level_now)
+            tilt_sum += tilt * held
             legs_sum += grab.legs_from_stance(u).abs().mean(dim=1) * held
             speed = torch.nan_to_num(d.joint_vel.torch, nan=0.0).abs()
             for name, cols in groups.items():
@@ -291,6 +302,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
         held_still_2s=share(still_best >= 100),
         held_slow_2s=share(slow_best >= 100),
         held_standing_2s=share(tall_best >= 100),
+        held_standing_level_2s=share(level_best >= 100),
         share_of_time_held_still=round(float((still_steps / STEPS).mean()), 4),
         # how the pick-up and the hold look: a lunge, a tremble, letting go and taking again
         pick_up={"body_speed_m_s_mean": mean_of(before_v / before_steps.clamp(min=1), picked), "body_turning_rad_s_mean": mean_of(before_w / before_steps.clamp(min=1), picked),
@@ -316,6 +328,8 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
             "item_underside_over_floor_mm": mean_of(clear_sum / n_held * 1000, picked),
             "body_over_floor_mm": mean_of(base_sum / n_held * 1000, picked),
             "share_of_held_time_standing": mean_of(tall_steps / n_held, picked),
+            "body_tilt_deg": mean_of(tilt_sum / n_held, picked),
+            "share_of_held_time_standing_level": mean_of(level_steps / n_held, picked),
             "leg_joints_from_stance_rad": mean_of(legs_sum / n_held, picked),
         },
         peak_torque_share_of_limit={"arm": round(float(arm_peak.mean()) / MOTOR["effort"], 3), "legs": round(float(leg_peak.mean()) / MOTOR["effort"], 3),
@@ -357,6 +371,16 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                            "dropped": share(dropped[which == k]), "fell": share(fell[which == k]), "knocked_away": share(away[which == k]), "share_of_time_held": round(float((held_steps / STEPS)[which == k].mean()), 4),
                            "claw_torque_n_m_while_held": mean_of((claw_sum / n_held)[which == k], picked[which == k])} for k in range(len(items))]
 
+    if args.save_state:  # the hand-over to check_carry.py: where everything is and how fast it moves, at the last step
+        state = {"alive": alive, "held": held, "joint_pos": d.joint_pos.torch, "joint_vel": d.joint_vel.torch,
+                 "root_pose": torch.cat([d.root_link_pos_w.torch - origin, d.root_link_quat_w.torch], dim=1), "root_vel": d.root_com_vel_w.torch,
+                 "item_pose": torch.cat([item.data.root_link_pos_w.torch - origin, item.data.root_link_quat_w.torch], dim=1), "item_vel": item.data.root_com_vel_w.torch}
+        half = grab.item_half(u)
+        if half is not None:
+            state["item_half"] = half
+        np.savez_compressed(args.save_state, joint_names=np.array(names), quat_order=quat_order, task=TASK, run=str(out.get("run")), iteration=int(out.get("iteration") or -1), seconds=args.seconds,
+                            **{k: v.detach().cpu().numpy() for k, v in state.items()})
+        out["saved_state"] = {"file": os.path.basename(args.save_state), "robots_holding": int((alive & held).sum())}
     if K:
         os.makedirs(args.record_dir, exist_ok=True)
         pos = rec["root_pos"].cpu().numpy()

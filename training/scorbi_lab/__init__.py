@@ -62,11 +62,18 @@ _VARIANTS += [("Scorbi-Grab-Rate-Low", "grab:GrabRateLowEnvCfg")]  # a cost on c
 _VARIANTS += [("Scorbi-Grab-Rate-Low-Grip", "grab:GrabRateLowGripEnvCfg")]  # both: the cost on a high carry and the grip-point reading
 _VARIANTS += [("Scorbi-Grab-Round", "grab:GrabRoundEnvCfg")]  # balls and rods (capsules) in place of the boxes
 _VARIANTS += [("Scorbi-Grab-Stand", "grab:GrabStandEnvCfg"), ("Scorbi-Grab-Round-Stand", "grab:GrabRoundStandEnvCfg")]  # a reward for holding with the body standing
+_VARIANTS += [("Scorbi-Grab-Stand-Twist", "grab:GrabStandTwistEnvCfg"), ("Scorbi-Grab-Round-Stand-Twist", "grab:GrabRoundStandTwistEnvCfg")]  # contacts on the items that resist a twist (research 0067)
+_VARIANTS += [("Scorbi-Grab-Stand-Twist-Seat", "grab:GrabStandTwistSeatEnvCfg")]  # a reward for holding the item at the grip point (research 0070)
+_VARIANTS += [("Scorbi-Grab-Stand-Twist-Seat-Stiff", "grab:GrabStandTwistSeatStiffEnvCfg"), ("Scorbi-Grab-Round-Stand-Twist-Seat", "grab:GrabRoundStandTwistSeatEnvCfg")]  # stiffer item contacts; the seat for round items (research 0071)
+_VARIANTS += [("Scorbi-Grab-Stand-Twist-Seat-Level", "grab:GrabStandTwistSeatLevelEnvCfg"), ("Scorbi-Grab-Round-Stand-Twist-Seat-Level", "grab:GrabRoundStandTwistSeatLevelEnvCfg")]  # a reward for holding with the body level (research 0072)
 # Get up (getup.py): dropped turned any way, all 15 joints.
 _VARIANTS += [("Scorbi-GetUp", "getup:GetUpEnvCfg")]
 _VARIANTS += [("Scorbi-GetUp-Lie", "getup:GetUpLieEnvCfg")]  # let go clear of the floor, and the policy only has it once it lies
 _VARIANTS += [("Scorbi-GetUp-Lie-Rated", "getup:GetUpLieRatedEnvCfg")]  # and a cost on torque over the rated 0.36 N m
 _VARIANTS += [("Scorbi-GetUp-Lie-Rated-Self", "getup:GetUpLieRatedSelfEnvCfg")]  # and the robot's own parts collide
+# Carry (carry.py): the walk's task with an item in the claw. A test's task.
+_VARIANTS += [("Scorbi-Carry", "carry:CarryEnvCfg")]
+_VARIANTS += [("Scorbi-Carry-Items", "carry:CarryItemsEnvCfg"), ("Scorbi-Carry-Round", "carry:CarryRoundEnvCfg")]  # the grab's items, for a carry that starts where a grab ended
 for _id, _cfg in _VARIANTS:
     gym.register(
         id=_id,

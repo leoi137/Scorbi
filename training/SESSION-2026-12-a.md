@@ -2,10 +2,10 @@
 
 Scorbi v0.8, simulated only. One rented RTX 5060 Ti (vast.ai instance 64350780), Isaac Lab 3.0.0 on Newton, from
 6 December 2026 10:00 UTC. This page is the summary; every number in it comes from a numbered note in
-[`research/`](research/), which is the record. Notes 0036 to 0066 are this session's.
+[`research/`](research/), which is the record. Notes 0036 to 0073 are this session's.
 
-**State of this page:** written 8 December 2026 at 48 of 58 GPU hours. The section "Still running" is replaced by
-results when the session ends.
+**State of this page:** final, written 8 December 2026 at 19:20 UTC, 57.3 of 58 GPU hours, when the last run had
+been tested. Nothing is running.
 
 Nothing here is a product claim. The robot has not been built. Every result is on a flat, hard floor unless it says
 otherwise, with motors that give the model's 1.18 N m (three times the servo's rated 0.36 N m).
@@ -15,11 +15,12 @@ otherwise, with motors that give the model's 1.18 N m (three times the servo's r
 | Skill | Kept run and checkpoint | sha256 starts | Tested result | Not shown |
 |---|---|---|---|---|
 | Walk on house ground | `2026-12-07_03-25-59_rough_keep_plain_a`, 4,000 | `8cbe768e378fbafe` | 0.36 mph on the house tiles; loses no command on flat ground under either contact model; 0.62 falls a robot-minute (0046) | Steps up are crossed at 0.41 of flat speed; feet swing only 10 mm high (0041) |
-| Grab, boxes | `2026-12-08_05-22-54_grab_rate_low_grip_a`, 1,500 | `2dd36cb37d684077` | Eight boxes, 16 to 30 mm, 4 to 50 g: picked up in every try, held for 2 s in 96.6%, no joint over the servo's speed (0063) | It holds lying on its belly (0066). 72% "held still" on bare plastic |
-| Grab, round items | `2026-12-08_07-37-15_grab_round_a`, 1,500 | `fedd93be77a85286` | Balls, AA and AAA batteries, glue stick, lip balm, crayon: held for 2 s in 95.9% (0065) | The same network holds the boxes in only 50%. Falls in 3.5% of tries, 12.5% with a ping-pong ball. Lies on its belly |
-| Get up | `2026-12-08_07-18-37_getup_rated_a`, 1,500 | `776e24f00839745b` | From its back 532 of 532, from its side 169 of 169, standing 0.86 s after it may move; the same with its own parts colliding (0065) | It reaches 97% of the model's torque limit for a moment. Flat hard floor only |
+| Grab, boxes | `2026-12-08_15-21-11_grab_level_a`, 1,500 | `956220b0c5f1d236` | Eight boxes, 16 to 30 mm, 4 to 50 g, on contacts that resist a twist: picked up in 99.9% of tries, held for 2 s in 99.7%, **held standing and level** for 2 s in 99.7%, the body 80 mm over the floor and 0.8 degrees from level (0072) | A leg is over the servo's rated torque on 8% of steps. Stands tall, not in the walk's stance. The second seed, `grab_level_b` (`b33c3fdfcdee5c54`), holds standing and level in 99.9% (0073). Built on `grab_rate_low_grip_a` 1,500 (`2dd36cb37d684077`), which lies on its belly (0066). Before it: `grab_seat_a` (`8897c9c040e2fcde`), which holds as often and leans 20 degrees |
+| Grab, round items | `2026-12-08_15-21-12_grab_round_level_a`, 1,500 | `2a0f67bad89fd4a1` | Balls, AA and AAA batteries, glue stick, lip balm, crayon, on contacts that resist a twist: held for 2 s in 99.1% of tries, **held standing and level** in 99.1%, 0.9 degrees from level, fell in 0.6% (0072) | A second network: it is not the box grab. Drops and takes again in 9% of tries. The second seed, `grab_round_level_b` (`5179e98db20b235b`), holds standing and level in 99.4% (0073). Built on `grab_round_a` 1,500 (`fedd93be77a85286`). Before it: `grab_round_seat_a` (`2d9646e2b4df8684`), which leans 17 degrees |
+| Get up | `2026-12-08_10-23-50_getup_self_a`, 1,500 | `bcc046a321be3d44` | Trained with its own parts colliding. From its back 531 of 532, from its side 168 of 169, standing 0.58 s after it may move (0065) | It reaches 98% of the model's torque limit for a moment. Flat hard floor only. One seed: the same recipe without self-collision gave 100% with seed 1 (`getup_rated_a`, `776e24f00839745b`) and 29% from the back with seed 2 |
 | Jump | not reached | | | |
-| Carry, put down | not started | | | |
+| Carry and put down (a test, nothing trained) | the walk above on the legs; the arm and claw by script | | With a 25 mm cube put in the claw and contacts that resist a twist: all 1,024 robots walk, turn, stop and put it down over 10 s on eight commands (0067) | Over 30 s the cube drifts out of the claw, cause not found (0067) |
+| Grab, then carry, then put down (a test) | the grabs and the walk above, switched by the test | | Nobody falls, and the walk does 0.89 to 1.03 of what it is told. The item is kept through the hand-over and 10 s of walking and turning: boxes in 59% of tries, round items in 35%; with a stiffer item contact 78% and 60% (0072); the second seeds 52% and 33%, and 74% and 58% (0073). With the earlier lying grab the walk stood the body up in every try (0069) | The arm's move is a script. One network does not do both. The turns lose most. Two seeds of one grab are 4 to 14 points apart in this number |
 
 Earlier checkpoints that later ones were built on, all in Drive: `grab_prod_a` 3,000 (`3bca5e98038d4a57`, one 25 mm
 cube, held still in 96.5%), `grab_items_a` 750 (`a15afca9b369f654`, the eight boxes without a speed limit),
@@ -28,8 +29,12 @@ cube, held still in 96.5%), `grab_items_a` 750 (`a15afca9b369f654`, the eight bo
 **Where the files are.** Google Drive, folder `Autonomous-Robotics/runs/`: `walk/`, `grab/` and `getup/`, one folder
 a run, named as above. Each holds the checkpoints (`scorbi/ckpt_<updates>.pt`), the test results (`scorbi/grab/` or
 `scorbi/getup/` `test_*.json`), 64 recorded tries (`test_last/poses.npz` and `episodes.json`, which `render.py` turns
-into a clip), the logs and the task's settings. 52 runs of this session, 4,573 files, 10.8 GB, every file's checksum
-compared after the copy. To build on a checkpoint: `SCORBI_START_FROM=<run>/scorbi/ckpt_<n>.pt` (see "How to pick
+into a clip), the logs and the task's settings. All 71 runs of this session (16 walk, 49 grab, 6 get-up; 68
+finished and 3 stopped by hand: `grab_hold_b`, `grab_gentle_scratch_a`, `getup_b`), 5,951 files, 12.5 GB, every file's
+checksum compared after the copy. The tests that belong to no one run are in `runs/tests-2026-12-a/`: `hand/` (each
+grab handed to the walk: `<grab>.grab.json`, `<grab>.carry.json`, `<grab>.carry_stiff.json`, the state at the
+hand-over, and 64 recorded tries of each part in `<grab>_grab`, `<grab>_carry`, `<grab>_carry_stiff`), `carry/` (0067's
+carry tests), `twist/`, `items/`, `round_untrained/` and `getup_rated_a_self/`; 349 files, 0.4 GB. To build on a checkpoint: `SCORBI_START_FROM=<run>/scorbi/ckpt_<n>.pt` (see "How to pick
 this up").
 
 ## What the tests measure
@@ -111,7 +116,51 @@ this up").
 19. With a cost on torque over the servo's rating it takes 0.86 s in place of 0.38 s and stays inside the servo's
     speed, and still touches the torque limit (0065).
 
+### The carry and the hand-over (8 December, 0067 to 0070)
+
+20. **Every item of this session was pinched on contacts that cannot resist a twist.** With the simulator's three
+    contact dimensions two fingers hold a cube like an axle: the kept walk turned it up to 160 degrees in a shut claw
+    and had it out in 2 to 8 s, whatever the squeeze. With a fourth (`mjc:condim` 4 on the item, torsional friction)
+    it turns 2 degrees and is carried. The kept grabs hold as well on the four as on the three (0068).
+21. **Carrying a held item is not a walking problem at these weights.** The walk does 0.89 to 1.04 of what it is told
+    with a cube in the claw, arm down or up, and falls only by treading on a cube it dropped (0067).
+22. **The walk stands up from the grab's belly-down hold,** 2,001 tries of 2,001, though it never started a training
+    try lying (0069).
+23. **What loses the item on the way is where the grab holds it.** Held within 6 mm of the grip point: 69% carried;
+    16 mm or more off: 30%. A harder squeeze at the hand-over loses more (0069). `grab_seat_a` trains for the seat
+    (0070).
+24. **A pinched item drifts about 1 to 1.5 mm for each second of walking** and not at all standing. Nine rounds of
+    tests ruled out the squeeze, the item's width, the hand's angle, the friction stiffness and the time step; a
+    stiffer contact slows it. The cause is not found (0067).
+
+25. **For boxes the reward for standing works only on contacts that resist a twist; for round items it works on
+    both.** Boxes, the same task, parent, seed and updates: held standing in 10% of tries on the old contacts and in
+    99.6% on the new. Round items: 97.8% and 97.2% (0066, 0068). Why they differ was not looked at.
+26. **"Standing" by the test was height, and the first standing grabs lean** 17 to 20 degrees while they hold (0070,
+    0072). **A reward for a level body while holding mends it at no cost to the hold:** 6 a second, times the body's
+    height so that lying level earns nothing. Tilt 0.8 and 0.9 degrees, held standing and level for 2 s in 99.7% of
+    tries (boxes) and 99.1% (round items), and on a second seed of each in 99.9% and 99.4% (0072, 0073).
+27. **Training the grab on the stiffer item contact buys nothing for the carry** (76.8% against 77.5%): the contact
+    matters while walking, not while learning to grab (0071).
+28. **A grab's hold repeats on a second seed; how often its item is then carried does not.** `grab_seat_a` and
+    `grab_seat_b` both hold in 99.9 to 100% of tries, and the walk keeps their items in 53% and 40% (stiffer contact
+    78% and 65%); the two seeds of the level grab are 4 to 7 points apart. Carry numbers that compare two grabs by
+    less than about 13 points do not rank them (0072, 0073).
+29. **What repeats in the carry on every grab and seed:** the stiffer item contact adds 19 to 27 points; the turns
+    lose most, and on the default contact nearly every round item (0 to 5% kept by the level grabs); the 16 mm cube
+    is the box most often lost; on the stiffer contact an item within 6 mm of the grip point at the hand-over is kept
+    in 77 to 98% of tries by the level grabs and beyond 16 mm in 36 to 48% (0070 to 0073).
+
 ## Mistakes I made, and what catches them now
+
+- Called a hold "standing" from a height alone and told the owner the belly-down hold was mended before I had looked
+  at a clip of it: it leans 20 degrees. The test now measures the tilt (0072).
+
+- Three confident readings of why the walk loses a held cube, each wrong when tested: the solver's friction
+  stiffness, the cube's weight, the fingers' wedge. The recorded tries had the answer to the first (the cube turns)
+  before I guessed (0067).
+- A mean over recorded tries that included tries whose item was already on the floor gave "the grab pinches past the
+  fingertips". It does not. Means over poses are now taken over the tries that still hold (0069).
 
 - Read the item's numbers and not the clip: the belly-down hold is visible in the grab clips I sent on 8 December,
   and the owner saw it first (0066). The test now measures the body while it holds.
@@ -122,36 +171,49 @@ this up").
 - Named what a new cost could not be paid by, and missed the cheapest way to pay it (0060, 0066).
 - A self-overlap check that found nothing, legs folded into the body included, until it was tried on a pose that
   must overlap (0061). A check is now first run on a case where the answer is known.
-- The GPU stood idle at least three times, for 10 to 37 minutes, when a queue ended before a check-in (0063, 0065).
+- The GPU stood idle at least three times, for 10 to 37 minutes, when a queue ended before a check-in (0063, 0065),
+  and for the session's last hour and a half: the last two runs ended 25 minutes sooner than I planned and nothing
+  that ends by 19:30 UTC could follow them (0073).
+- Wrote "the reward for standing needs contacts that resist a twist" from the boxes alone; the round items stand
+  without them (0068, corrections).
+- Copied the six test folders to Drive into one folder, where ten files of the same name met. Copied again, one
+  folder each, every file verified, and the first copy moved to the Drive trash. A copy's first file path is now
+  read before the rest is sent.
 
 ## Not known
 
 - Whether a real HD-1910 gives the torque these policies use for moments: every grab has a leg at the model's limit at
   some time, and the get-up reaches 97% of it.
 - Why the robot falls with a ping-pong ball in one try of eight.
-- Whether the kept walk network keeps walking with the arm holding an item. It was trained with the arm in several
-  poses and 8 g in the claw; it has not been tested with a held item.
+- What moves a pinched item along the fingers while the robot walks, and whether a real claw does the same. A cube
+  and a ruler on the built robot answer it in five minutes.
+- Whether torsional friction of 5 mm (Newton's default) is right for Scorbi's fingers. It stands for a contact patch
+  of about that radius: fair for a box on a soft tip, generous for a pen on hard plastic.
+- Why the get-up's recipe gives 100% from the back with one seed and 29% with another (0065).
 - Anything on carpet, rugs or thresholds for the grab and the get-up. Soft items (a sock, a cable) cannot be
   simulated here.
 - How the camera's real error compares with the 10 mm trained for. The camera is not part of this training.
 
-## Still running (8 December, 10:00 UTC)
-
-- Second seeds of the get-up and the round-item grab, a get-up trained with its own parts colliding, and 1,500 more
-  updates of the round-item grab (0065).
-- `grab_stand_a` and `grab_round_stand_a`: the two kept grabs with a reward for holding with the body standing (0066).
-- After those, if they stand: the carry test (the walk network on the legs while the arm holds an item), then opening
-  the claw to drop.
-
 ## What the next session starts with
 
-1. The standing hold, if this session does not finish it, and the carry: grab, walk and turn while holding, drop.
-2. A scene with one item of each kind in every world, so that one grab network does boxes and round items.
-3. The grab from further away: the walk brings the robot to the item and the grab takes over (the plan's end-to-end
+1. **One network for the carry.** Now the grab's network holds, a test switches the legs to the walk's network and a
+   script moves the arm. The item is lost in the hand-over (4 to 8% of tries) and in the turns. A task that starts
+   from a level hold (the saved states of the hand-over test) and is told to walk and turn, with the arm and claw the
+   policy's own, and a reward for the item staying at the grip point.
+2. **The item seated at the grip point.** It decides the carry more than anything else measured (within 6 mm: 77 to
+   98% kept on the stiffer contact; beyond 16 mm: 36 to 48%). The seat reward gets the mean to 9 mm for boxes and
+   12 mm for round items.
+3. **The real claw, as soon as the robot is built:** a cube and a ruler say whether a pinched item creeps along the
+   fingers as it does here (0067), and whether a held box resists a twist as the 4-dimension contact says. Every
+   carry number above depends on those two.
+4. **Seeds.** Two seeds of one recipe differ by up to 14 points in the carry, and the get-up's recipe gave 100% and
+   29%. A result that decides what is kept gets three seeds.
+5. A scene with one item of each kind in every world, so that one grab network does boxes and round items.
+6. The grab from further away: the walk brings the robot to the item and the grab takes over (the plan's end-to-end
    test, not started).
-4. The first measurements of the real motors (torque for short moments, speed under load), and the policies trained
-   again inside them.
-5. Jump, and the get-up from a drop off a stair or a couch.
+7. The first measurements of the real motors (torque for short moments, speed under load), and the policies trained
+   again inside them: the level grabs have a leg over the rated torque on 8 to 14% of steps.
+8. Jump, and the get-up from a drop off a stair or a couch. Carpet, rugs and thresholds for the grab and the get-up.
 
 ## How to pick this up
 

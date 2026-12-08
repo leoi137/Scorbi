@@ -1114,3 +1114,141 @@ class GrabRoundStandEnvCfg(GrabRoundEnvCfg):
     """Task ``Scorbi-Grab-Round-Stand``: Grab-Round (the eight round items) with the same reward."""
 
     rewards: GrabStandRewardsCfg = GrabStandRewardsCfg()
+
+
+def twist_contacts(spawn) -> None:
+    """Give every item's contacts a fourth dimension: friction against a twist about the contact's normal (research 0067).
+
+    With three (push, and slide two ways) a contact point cannot resist a twist, and an item pinched between two fingers
+    turns about the line between them like a wheel on an axle: the kept walk shook a cube out of a shut claw in 2 to 8 s
+    however hard the claw squeezed. With four, at Newton's default 5 mm (a contact patch of about that radius), the cube
+    turned 2 degrees in 10 s of walking where it had turned 160.
+    """
+    from isaaclab_newton.sim.schemas import MujocoCollisionCfg
+
+    for item in getattr(spawn, "assets_cfg", [spawn]):
+        item.collision_props = [item.collision_props, MujocoCollisionCfg(condim=4)]
+
+
+@configclass
+class GrabStandTwistEnvCfg(GrabStandEnvCfg):
+    """Task ``Scorbi-Grab-Stand-Twist``: Grab-Stand with contacts on the items that resist a twist."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        twist_contacts(self.scene.item.spawn)
+
+
+@configclass
+class GrabRoundStandTwistEnvCfg(GrabRoundStandEnvCfg):
+    """Task ``Scorbi-Grab-Round-Stand-Twist``: Grab-Round-Stand with the same contacts."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        twist_contacts(self.scene.item.spawn)
+
+
+# ── a hold that is seated at the grip point (research 0070) ───────────────
+SEAT = 0.008  # m: the width of the bell. 6 mm off pays 0.57 of the reward, 10 mm 0.21, 16 mm 0.02
+
+
+def held_seated(env, asset_cfg: SceneEntityCfg, height: float = LIFT, near: float = 0.04, width: float = SEAT) -> torch.Tensor:
+    """While the item is held: 1 with its middle at the point between the fingers, falling off as a bell `width` wide.
+
+    The hold pays the same anywhere within 40 mm of the grip point, and the kept grab holds its boxes 10 mm from it,
+    mean. Handed to the walk (research 0069), items within 6 mm at the hand-over were carried for 10 s in 69% of tries,
+    those 16 mm or more off in 30%.
+    """
+    gap = grip_to_item(env, asset_cfg).norm(dim=1)
+    up = (item_rise(env) >= height) & (gap < near)
+    return up.float() * torch.exp(-torch.square(gap / width))
+
+
+@configclass
+class GrabSeatRewardsCfg(GrabStandRewardsCfg):
+    # As much again as standing pays: 6 a second with the item's middle at the grip point.
+    held_seated = RewTerm(func=held_seated, weight=6.0, params={"asset_cfg": FOREARM})
+
+
+@configclass
+class GrabStandTwistSeatEnvCfg(GrabStandTwistEnvCfg):
+    """Task ``Scorbi-Grab-Stand-Twist-Seat``: Grab-Stand-Twist, and a reward for holding the item at the grip point."""
+
+    rewards: GrabSeatRewardsCfg = GrabSeatRewardsCfg()
+
+
+# ── items whose contacts give less (research 0071) ────────────────────────
+STIFF = 0.01  # s: the time constant of the items' contacts. The solver's default is 0.02; it takes none under twice its 5 ms step
+
+
+def stiff_contacts(spawn, time_constant: float = STIFF) -> None:
+    """Give every item's contacts a time constant of `time_constant` s (`mjc:solref`, damping ratio 1): they give half as much.
+
+    A pinched item drifts in the claw at each step of a walk, and less on a stiffer contact (research 0067). Handed to
+    the walk, the kept grab's boxes were carried for 10 s in 72% of tries on these contacts and in 48% on the default
+    (research 0069).
+    """
+    from isaaclab_newton.sim.schemas import MujocoCollisionCfg
+
+    for item in getattr(spawn, "assets_cfg", [spawn]):
+        props = item.collision_props if isinstance(item.collision_props, list) else [item.collision_props]
+        item.collision_props = [*props, MujocoCollisionCfg(solref=(time_constant, 1.0))]
+
+
+@configclass
+class GrabStandTwistSeatStiffEnvCfg(GrabStandTwistSeatEnvCfg):
+    """Task ``Scorbi-Grab-Stand-Twist-Seat-Stiff``: Grab-Stand-Twist-Seat with the items' contacts at a time constant of 0.01 s."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        stiff_contacts(self.scene.item.spawn)
+
+
+@configclass
+class GrabRoundStandTwistSeatEnvCfg(GrabRoundStandTwistEnvCfg):
+    """Task ``Scorbi-Grab-Round-Stand-Twist-Seat``: Grab-Round-Stand-Twist, and the reward for holding the item at the grip point."""
+
+    rewards: GrabSeatRewardsCfg = GrabSeatRewardsCfg()
+
+
+# ── a hold that is level (research 0072) ──────────────────────────────────
+LEVEL_FULL = 0.5  # the sine of the tilt at which the reward is nothing: 30 degrees
+LEVEL = 10.0  # degrees from level that the test counts as level
+
+
+def body_tilt_sin(env) -> torch.Tensor:
+    """The sine of the body's tilt from level: how much of gravity lies along the body's own floor plane. The test calls this too."""
+    g = torch.nan_to_num(env.scene["robot"].data.projected_gravity_b.torch, nan=0.0)
+    return g[:, :2].norm(dim=1).clamp(max=1.0)
+
+
+def held_level(env, asset_cfg: SceneEntityCfg, height: float = LIFT, near: float = 0.04, full: float = LEVEL_FULL) -> torch.Tensor:
+    """While the item is held and the body is up: 1 with the body level, falling in a straight line to 0 at a tilt of 30 degrees.
+
+    The standing grabs hold with the body's origin 78 to 80 mm up and the body tilted 21 degrees to one side
+    (research 0070): "standing" was paid by height alone. A straight line, because a bell around level pays nothing
+    at 21 degrees and gives no way there. Times the height, so that a body lying level on its belly earns nothing.
+    """
+    up = (item_rise(env) >= height) & (grip_to_item(env, asset_cfg).norm(dim=1) < near)
+    tall = ((base_height(env) - BELLY) / (STAND_HEIGHT - BELLY)).clamp(0.0, 1.0)
+    return up.float() * tall * (1.0 - body_tilt_sin(env) / full).clamp(min=0.0)
+
+
+@configclass
+class GrabLevelRewardsCfg(GrabSeatRewardsCfg):
+    # As much as standing and as the seat: 6 a second level, 1.7 at the 21 degrees the standing grabs hold at.
+    held_level = RewTerm(func=held_level, weight=6.0, params={"asset_cfg": FOREARM})
+
+
+@configclass
+class GrabStandTwistSeatLevelEnvCfg(GrabStandTwistSeatEnvCfg):
+    """Task ``Scorbi-Grab-Stand-Twist-Seat-Level``: Grab-Stand-Twist-Seat, and a reward for holding with the body level."""
+
+    rewards: GrabLevelRewardsCfg = GrabLevelRewardsCfg()
+
+
+@configclass
+class GrabRoundStandTwistSeatLevelEnvCfg(GrabRoundStandTwistSeatEnvCfg):
+    """Task ``Scorbi-Grab-Round-Stand-Twist-Seat-Level``: Grab-Round-Stand-Twist-Seat with the same reward."""
+
+    rewards: GrabLevelRewardsCfg = GrabLevelRewardsCfg()
