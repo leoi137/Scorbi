@@ -20,9 +20,9 @@ from isaaclab.managers import RewardTermCfg as RewTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.utils import configclass
 
-from .getup import LIE, UP, GetUpLieRatedSelfEnvCfg, base_height, in_stance, risen, upness
+from .getup import LIE, UP, GetUpLieRatedSelfEnvCfg, base_height, in_stance, risen, standing, upness
 from .grab import ALL_JOINTS, BELLY, all_torque
-from .robot import STAND_HEIGHT
+from .robot import LEG_JOINTS, STAND, STAND_HEIGHT
 
 SAT = BELLY + 0.008  # m: the body's origin under this, and upright, is sitting. The belly is on the floor at about 45 mm.
 EASE = 0.2  # N^2 m^2: the torques' squares summed at which `at_rest` pays 37%. Standing takes about that; lying on the belly, none.
@@ -113,3 +113,41 @@ class SitEnvCfg(GetUpLieRatedSelfEnvCfg):
         r.sat = RewTerm(func=sat, weight=3.0)
         r.at_rest = RewTerm(func=at_rest, weight=3.0)
         r.moving_while_sat = RewTerm(func=moving_while_sat, weight=-0.002, params={"asset_cfg": ALL_JOINTS})
+
+
+# ── on the website's contacts, and a stand that ends in the walk's stance (research 0078) ──
+LEGS = SceneEntityCfg("robot", joint_names=LEG_JOINTS, preserve_order=True)
+CLOSE = 0.1  # rad: the website's line for a stand-up the walk can start from, on every leg joint
+
+
+@configclass
+class SitSiteEnvCfg(SitEnvCfg):
+    """Task ``Scorbi-Sit-Site``: Scorbi-Sit on the website's contacts (elliptic friction cone, impratio 100), as the grabs.
+
+    `sit_a`, trained on the walk's pyramidal cone, stands up lopsided on the website in 14 or 15 tries of 32.
+    """
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.sim.physics.solver_cfg.cone = "elliptic"
+        self.sim.physics.solver_cfg.impratio = 100.0
+
+
+def stance_close(env, asset_cfg: SceneEntityCfg, within: float = CLOSE) -> torch.Tensor:
+    """Told to stand and standing: 1 with every leg joint at the walk's stance, falling off as a bell `within` wide with the joint furthest from it."""
+    q = torch.nan_to_num(env.scene[asset_cfg.name].data.joint_pos.torch[:, asset_cfg.joint_ids], nan=0.0)
+    stance = torch.tensor([STAND[j] for j in LEG_JOINTS], device=q.device)
+    off = (q - stance).abs().amax(dim=1)
+    return torch.exp(-torch.square(off / within)) * standing(env) * (1.0 - sit(env))
+
+
+@configclass
+class SitSiteStanceEnvCfg(SitSiteEnvCfg):
+    """Task ``Scorbi-Sit-Site-Stance``: Sit-Site, and 3 a second for standing with every leg joint within about 0.1 rad of the walk's stance.
+
+    The get-up's own `in_stance` is a bell 0.7 rad wide over all 15 joints: two joints 0.3 rad off still earn 70% of it.
+    """
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.stance_close = RewTerm(func=stance_close, weight=3.0, params={"asset_cfg": LEGS})

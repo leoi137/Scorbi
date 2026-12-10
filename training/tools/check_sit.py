@@ -35,7 +35,7 @@ from isaaclab_tasks.utils import resolve_task_config, setup_preset_cli  # noqa: 
 import scorbi_lab  # noqa: E402,F401
 from scorbi_lab import getup, sit  # noqa: E402
 from scorbi_lab.grab import all_torque  # noqa: E402
-from scorbi_lab.robot import JOINTS, LEG_JOINTS, MOTOR  # noqa: E402
+from scorbi_lab.robot import JOINTS, LEG_JOINTS, MOTOR, STAND  # noqa: E402
 
 
 PHASES = [("stand", 4.0), ("sit", 3.0), ("stand", 3.0), ("sit", 3.0), ("stand", 3.0)]  # what every robot is told, and for how long [s]
@@ -48,6 +48,8 @@ parser.add_argument("--num_envs", type=int, default=1024)
 parser.add_argument("--out", required=True)
 parser.add_argument("--record_dir", default=None)
 parser.add_argument("--record", type=int, default=64)
+parser.add_argument("--cone", default=None, help="the friction cone in place of the task's: pyramidal or elliptic")
+parser.add_argument("--impratio", type=float, default=None)
 add_launcher_args(parser)
 parser.set_defaults(device=None, visualizer=["newton_gl"])
 args, hydra_args = setup_preset_cli(parser, sys.argv[1:])
@@ -61,13 +63,18 @@ env_cfg.observations.policy.enable_corruption = False
 env_cfg.episode_length_s = 1000.0
 env_cfg.events.flip_posture = None  # the test says what is told
 env_cfg.events.reset_posture.params = {"share": 0.0}
+if args.cone:
+    env_cfg.sim.physics.solver_cfg.cone = args.cone
+if args.impratio is not None:
+    env_cfg.sim.physics.solver_cfg.impratio = args.impratio
 HOLD = int(round(getattr(env_cfg.actions.joint_pos, "hold_s", 0.0) / 0.02))
 ENDS, t0 = [], HOLD
 for _, seconds in PHASES:
     t0 += int(round(seconds / 0.02))
     ENDS.append(t0)
 STEPS = ENDS[-1]
-out = {"task": TASK, "num_envs": args.num_envs, "phases": [{"told": k, "seconds": v} for k, v in PHASES], "let_lie_seconds": HOLD * 0.02}
+out = {"task": TASK, "num_envs": args.num_envs, "phases": [{"told": k, "seconds": v} for k, v in PHASES], "let_lie_seconds": HOLD * 0.02,
+       "cone": env_cfg.sim.physics.solver_cfg.cone, "impratio": env_cfg.sim.physics.solver_cfg.impratio}
 
 with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     import gymnasium as gym
@@ -93,6 +100,8 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
 
     names = list(robot.joint_names)
     order = [names.index(j) for j in JOINTS]
+    legs = [names.index(j) for j in LEG_JOINTS]
+    stance = torch.tensor([STAND[j] for j in LEG_JOINTS], device=device)
     identity = d.default_root_pose.torch[0, 3:7].tolist()
     quat_order = "xyzw" if abs(identity[3]) > 0.5 else "wxyz"
     K = min(args.record, N) if args.record_dir else 0
@@ -107,6 +116,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     in_2s = torch.ones(P, N, dtype=torch.bool, device=device)  # in the posture on every step from 1.5 s to 2 s after being told
     at_end = torch.ones(P, N, dtype=torch.bool, device=device)  # and on every step of the phase's last second
     torque, torque_n, height, fastest = z(P, N), z(P, N), z(P, N), z(P, N)
+    off, peak = z(P, N), z(P, N)  # the leg joint furthest from the walk's stance over the last second [rad]; the fastest joint in the whole phase [rad/s]
     started_up = None
 
     def record(t: int) -> None:
@@ -133,6 +143,9 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
             run_now = (run_now + 1) * ok
             new = (run_now >= 10) & (first[phase] < 0)
             first[phase, new] = (t - 9 - begun) * 0.02
+            speed = torch.nan_to_num(d.joint_vel.torch, nan=0.0).abs().amax(dim=1)
+            if t > HOLD:
+                peak[phase] = torch.maximum(peak[phase], speed * alive)
             since = t - begun
             if 75 < since <= 100:
                 in_2s[phase] &= ok
@@ -141,6 +154,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                 torque[phase] += all_torque(u) * ok
                 torque_n[phase] += ok
                 height[phase] += getup.base_height(u) * ok
+                off[phase] += (torch.nan_to_num(d.joint_pos.torch, nan=0.0)[:, legs] - stance).abs().amax(dim=1) * ok
                 fastest[phase] = torch.maximum(fastest[phase], torch.nan_to_num(d.joint_vel.torch, nan=0.0).abs().amax(dim=1) * ok)
             record(t)
 
@@ -155,7 +169,11 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                 "seconds_to_it_mean": round(float(first[p][got].mean()), 2) if got.any() else None,
                 "torque_squares_summed_mean": round(float((torque[p] / n)[held].mean()), 4) if held.any() else None,
                 "body_height_mm_mean": round(float((height[p] / n)[held].mean()) * 1000, 1) if held.any() else None,
-                "fastest_joint_rad_s_mean": round(float(fastest[p][held].mean()), 2) if held.any() else None}
+                "fastest_joint_rad_s_mean": round(float(fastest[p][held].mean()), 2) if held.any() else None,
+                "leg_joint_furthest_from_the_walks_stance_rad_mean": round(float((off[p] / n)[held].mean()), 3) if held.any() else None,
+                "every_leg_joint_within_0.1_rad_of_the_walks_stance": share((off[p] / n)[held] < 0.1) if held.any() else None,
+                "fastest_joint_in_the_whole_phase_rad_s_mean": round(float(peak[p][mask].mean()), 1) if mask.any() else None,
+                "robots_with_a_joint_over_the_servos_speed": share(peak[p][mask] > MOTOR["velocity"])}
 
     out.update(phases_result=[result(p, everyone) for p in range(P)],
                first_stand_by_start={"standing": result(0, started_up), "let_go_turned_over_or_on_its_side": result(0, ~started_up)},

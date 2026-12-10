@@ -80,6 +80,7 @@ _VARIANTS += [("Scorbi-Carry-Net", "carrynet:CarryNetEnvCfg"), ("Scorbi-Carry-Ne
 _VARIANTS += [("Scorbi-Carry-Gate", "carrynet:CarryGateEnvCfg"), ("Scorbi-Carry-Gate-Site", "carrynet:CarryGateSiteEnvCfg")]  # the item pays only while the command is followed (research 0077)
 # Sit and stand up (sit.py): the get-up, told which to do.
 _VARIANTS += [("Scorbi-Sit", "sit:SitEnvCfg")]  # research 0076
+_VARIANTS += [("Scorbi-Sit-Site", "sit:SitSiteEnvCfg"), ("Scorbi-Sit-Site-Stance", "sit:SitSiteStanceEnvCfg")]  # the website's contacts; and a stand that ends in the walk's stance (research 0078)
 for _id, _cfg in _VARIANTS:
     gym.register(
         id=_id,
