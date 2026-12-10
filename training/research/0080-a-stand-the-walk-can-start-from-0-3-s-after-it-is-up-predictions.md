@@ -77,3 +77,29 @@ read) is not expected to settle it. It was left running: the lane had nothing be
 over the servo's 9.6 rad/s and on the body rising past its standing height; floor friction and the sit's length
 varied from try to try; an even sitting pose. And the test here needs the same variety, or it will pass anything.
 
+## The website's measurements (about 16:45 UTC): the fault is the website's floor, not `sit_a`
+
+`sit_a` alone, 40 tries a case, elliptic cone, impratio 100, sat 3 s unless said.
+
+- **The room's floor on the website is a MuJoCo heightfield on a 25 mm grid, and the 13.5 mm sphere feet catch on its
+  triangles.** Lopsided stand-ups: plain floor plane 0 of 40; oak (heightfield) 14 of 40; rug 15 of 40 and 3 not up
+  in 1 s; threshold 9 of 40; heightfield alone without the plane under it 17 of 40. By sit length on oak: 0.5 s 19,
+  1 s 20, 3 s 14, 6 s 6 of 40.
+- The sitting pose there is this simulator's to 0.03 rad (rear right knee 1.31, rear left hip lift -0.14), body at
+  38.3 to 38.7 mm. On the plane the body peaks at 82.7 to 83.3 mm at 0.18 s (here: 86 mm at 0.2 s).
+- **All four feet leave the floor in every stand-up**, on the plane too (front left for 186 ms, rear left 146, rear
+  right 122, front right 25).
+- In the lopsided tries the rear right knee is furthest off in 14 of 14: its target is 0.05 rad from the stance, its
+  angle 0.24 rad, its motor at 1.10 N m on average and at the 1.18 limit in 9 of 14. The foot is held, the network
+  asks for the right pose.
+
+**My reading above, marked:** the foot is stuck after the throw: right. That the website's contacts hold it: wrong in
+the part that matters. It is the floor's shape. The elliptic cone only decides whether a caught foot slips free, which
+is why the fault first looked like a cone fault (0078).
+
+**What follows.** The website replaces the heightfield with the plane and two sloped solids and tests `sit_a` again
+on both cones. Nothing has to change in training for the website. `sit_site_a` is tested and kept as a second
+candidate; `sit_soon_a` was left to finish as a third, until that test is in. 0082 (a stand-up that is not a throw)
+is not started: it is no longer needed for the website. It stays on the list for the built robot, whose feet will
+leave a real floor for a tenth of a second and whose servo cannot turn at the 12 rad/s read on the website.
+
