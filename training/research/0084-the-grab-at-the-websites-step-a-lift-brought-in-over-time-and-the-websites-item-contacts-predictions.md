@@ -1,0 +1,49 @@
+# 0084 · The grab at the website's step, a lift brought in over time, and the website's item contacts; predictions
+
+10 December 2026, 21:45 UTC. Instance 64350780. GPU hours of session 2026-12-b: 11.7 of 42.
+
+R, S and T (0082, 0083) are still training (R at update 943 of 1,000; S and T at 688), none tested. Their lanes empty
+before the next check-in, so what follows them is decided now, from the website's test of `carry_arm_site_b` (0082),
+and does not depend on how they come out.
+
+## Why: where the website still loses items (64 tries an item, `carry_arm_site_b`)
+
+- 4 blocks of 63 are out of the claw before any key: the grab's. Both grabs were trained at 5 ms steps, with the
+  items' contacts at 0.01 s where the website has 0.006 s.
+- 7 sticks of 128 are dropped standing still in the first 1.2 s, while the arm lifts 0.4 rad. The lift is a step in
+  the target, slowed only by the low-pass and the 3 rad/s limit: 0.13 s.
+- The rest in the turns.
+
+Fixing the first would take the block from 53 to 57 of 63 (90%); the second, the pencil from 54 to 59 of 64 (92%).
+
+## What is new
+
+- `Scorbi-Grab-Site-Fine`: `Scorbi-Grab-Site` in 2 ms steps, the items' contacts at 0.006 s.
+- `Scorbi-Carry-Net-Site-Fine-Ease`: 0083's task with the lift brought in over 0.6 s, in a line (`ArmEaseAction`). The
+  squeeze is there from the first step. The website would have to do the same; the rule is in the class.
+- `Scorbi-Carry-Net-Site-Match`: 0083's task with the items' contacts at 0.006 s.
+- `check_carry.py` writes `lift_seconds`.
+
+## Runs, each on the lane a run of 0082 or 0083 leaves; none could be tried first (the GPU's memory is full)
+
+The first lane to empty tries each new task for 5 updates, and a task that does not train is replaced by a further
+seed of 0083's S or T.
+
+- **U. `grab_site_fine_a`:** `Scorbi-Grab-Site-Fine`, 1,000 updates from `grab_site_b` at 1,500, noise 0.2, seed 1; its
+  test in its own world; then its held states.
+- **V. `carry_ease_siteb_a`:** `Scorbi-Carry-Net-Site-Fine-Ease`, held states of `grab_site_b`, 1,000 updates, seed 1;
+  tested at 2 ms. Against S: the lift.
+- **X. `carry_match_siteb_a`:** `Scorbi-Carry-Net-Site-Match`, the same states; tested at 2 ms. Against S: the contacts.
+
+| Prediction | How sure |
+|---|---|
+| U: held at the end of the grab test in 95% or more for the block, the pen and the pencil. | 65% |
+| U on the website: 2 or fewer blocks of 63 out of the claw before any key (now 4). | 40% |
+| V: kept through the hand-over in 98% or more (S and the others: 95 to 96%). | 50% |
+| V: kept over all items 2 points or more above S. | 45% |
+| X: kept over all items above S; the pencil above S. | 50% |
+| V and X: 80% or more of the speed told on every command. | 90% |
+
+**What would count as wrong.** V loses as many in the hand-over as S: it is not the lift that drops them but the
+legs coming down 20 mm, or the squeeze arriving at once. U holds fewer than `grab_site_b` did at 5 ms: a grab learnt
+on soft contacts does not carry over to stiff ones in 1,000 updates, and the grab needs a full run at 2 ms.

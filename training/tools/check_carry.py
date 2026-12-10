@@ -163,7 +163,7 @@ if args.multiccd:
 out = {"carry_network": NET, **{k: getattr(args, k) for k in ("task", "seconds", "num_envs", "item", "claw", "shoulder", "elbow", "friction", "impratio", "condim", "multiccd", "size", "dt", "solref", "arm_seconds", "squeeze")}}
 
 if NET:  # the carry network's arm term sets these, not the arguments
-    out.update(squeeze=env_cfg.actions.arm.squeeze, lift=env_cfg.actions.arm.lift)
+    out.update(squeeze=env_cfg.actions.arm.squeeze, lift=env_cfg.actions.arm.lift, lift_seconds=getattr(env_cfg.actions.arm, "lift_s", 0.0))
 with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     import gymnasium as gym
     from isaaclab_rl.entrypoints.backends.train_rsl_rl import check_rsl_rl_version, create_rsl_rl_runner, handle_deprecated_rsl_rl_cfg

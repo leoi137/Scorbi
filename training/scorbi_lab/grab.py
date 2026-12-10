@@ -1290,3 +1290,24 @@ class GrabSiteEnvCfg(GrabStandTwistSeatLevelEnvCfg):
         twist_contacts(self.scene.item.spawn)
         stiff_contacts(self.scene.item.spawn)
         self.events.reset_item.params["stick_yaw"] = STICK_YAW
+
+
+# ── at the website's time step and item contacts (research 0084) ──────────
+SITE_STIFF = 0.006  # s: the time constant of the website's item contacts (solref 0.006 1). A 2 ms step can take it; a 5 ms step cannot.
+
+
+@configclass
+class GrabSiteFineEnvCfg(GrabSiteEnvCfg):
+    """Task ``Scorbi-Grab-Site-Fine``: Grab-Site simulated in 2 ms steps with the items' contacts at 0.006 s, as the website. The control step stays 20 ms."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.scene.item.spawn = items_spawn(SITE_ITEMS)
+        twist_contacts(self.scene.item.spawn)
+        stiff_contacts(self.scene.item.spawn, SITE_STIFF)
+        self.sim.dt = 0.002
+        self.decimation = 10
+        self.sim.render_interval = self.decimation
+        if getattr(self.scene, "contact_forces", None) is not None:
+            self.scene.contact_forces.update_period = self.sim.dt
+

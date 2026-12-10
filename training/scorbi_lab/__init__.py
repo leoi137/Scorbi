@@ -67,6 +67,7 @@ _VARIANTS += [("Scorbi-Grab-Stand-Twist-Seat", "grab:GrabStandTwistSeatEnvCfg")]
 _VARIANTS += [("Scorbi-Grab-Stand-Twist-Seat-Stiff", "grab:GrabStandTwistSeatStiffEnvCfg"), ("Scorbi-Grab-Round-Stand-Twist-Seat", "grab:GrabRoundStandTwistSeatEnvCfg")]  # stiffer item contacts; the seat for round items (research 0071)
 _VARIANTS += [("Scorbi-Grab-Stand-Twist-Seat-Level", "grab:GrabStandTwistSeatLevelEnvCfg"), ("Scorbi-Grab-Round-Stand-Twist-Seat-Level", "grab:GrabRoundStandTwistSeatLevelEnvCfg")]  # a reward for holding with the body level (research 0072)
 _VARIANTS += [("Scorbi-Grab-Site", "grab:GrabSiteEnvCfg")]  # the website's block, pen and pencil beside the eight boxes (research 0074)
+_VARIANTS += [("Scorbi-Grab-Site-Fine", "grab:GrabSiteFineEnvCfg")]  # 2 ms steps and the website item contacts (research 0084)
 # Get up (getup.py): dropped turned any way, all 15 joints.
 _VARIANTS += [("Scorbi-GetUp", "getup:GetUpEnvCfg")]
 _VARIANTS += [("Scorbi-GetUp-Lie", "getup:GetUpLieEnvCfg")]  # let go clear of the floor, and the policy only has it once it lies
@@ -81,6 +82,7 @@ _VARIANTS += [("Scorbi-Carry-Gate", "carrynet:CarryGateEnvCfg"), ("Scorbi-Carry-
 _VARIANTS += [("Scorbi-Carry-Net-Site-Light", "carrynet:CarryNetSiteLightEnvCfg")]  # the claw squeezes 0.02 rad at the hand-over, not 0.11 (research 0081)
 _VARIANTS += [("Scorbi-Carry-Net-Site-Light-Fine", "carrynet:CarryNetSiteLightFineEnvCfg")]  # 2 ms steps, as the website (research 0082)
 _VARIANTS += [("Scorbi-Carry-Net-Site-Fine", "carrynet:CarryNetSiteFineEnvCfg")]  # squeeze 0.11 in 2 ms steps (research 0083)
+_VARIANTS += [("Scorbi-Carry-Net-Site-Fine-Ease", "carrynet:CarryNetSiteFineEaseEnvCfg"), ("Scorbi-Carry-Net-Site-Match", "carrynet:CarryNetSiteMatchEnvCfg")]  # the lift over 0.6 s; the website item contacts (research 0084)
 # Sit and stand up (sit.py): the get-up, told which to do.
 _VARIANTS += [("Scorbi-Sit", "sit:SitEnvCfg")]  # research 0076
 _VARIANTS += [("Scorbi-Sit-Site", "sit:SitSiteEnvCfg"), ("Scorbi-Sit-Site-Stance", "sit:SitSiteStanceEnvCfg")]  # the website's contacts; and a stand that ends in the walk's stance (research 0078)

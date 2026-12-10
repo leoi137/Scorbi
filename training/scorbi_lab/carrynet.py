@@ -31,7 +31,7 @@ import isaaclab_tasks.core.velocity.mdp as mdp
 
 from .carry import CarryItemsEnvCfg
 from .grab import (CLAW, FOREARM, SteadyJointPositionAction, SteadyJointPositionActionCfg, claw_effort, claw_over, grip_to_item, held_seated,
-                   item_half, item_index, item_rise, item_rise_obs, item_vel, items_spawn, stiff_contacts, target_rate, twist_contacts, SITE_ITEMS)
+                   item_half, item_index, item_rise, item_rise_obs, item_vel, items_spawn, stiff_contacts, target_rate, twist_contacts, SITE_ITEMS, SITE_STIFF)
 from .rewards import track_twist_exp
 from .robot import ARM_JOINTS
 
@@ -238,4 +238,68 @@ class CarryNetSiteFineEnvCfg(CarryNetSiteEnvCfg):
         self.decimation = 10
         self.sim.render_interval = self.decimation
         self.scene.contact_forces.update_period = self.sim.dt
+
+
+# ── the lift brought in over time, and the website's item contacts (research 0084) ──
+class ArmEaseAction(ArmHoldAction):
+    """ArmHoldAction with the lift brought in over `lift_s` seconds, in a line. The claw's squeeze is there from the first step.
+
+    offset = the arm's angles on the carry's first control step, the claw `squeeze` further shut; then, on control
+    step k (the first is 1), the upper arm + lift x min(1, k x 0.02 / lift_s) and the elbow as much the other way.
+    """
+
+    cfg: "ArmEaseActionCfg"
+
+    def __init__(self, cfg, env):
+        super().__init__(cfg, env)
+        self._base = self._offset.clone()
+        self._steps = torch.zeros(self.num_envs, dtype=torch.long, device=self.device)
+
+    def process_actions(self, actions: torch.Tensor):
+        fresh = self._fresh.clone()
+        if fresh.any():
+            now = torch.nan_to_num(self._asset.data.joint_pos.torch[:, self._joint_ids], nan=0.0).clone()
+            now[:, self._claw] -= self.cfg.squeeze
+            self._base = torch.where(fresh[:, None], now, self._base)
+            self._steps = torch.where(fresh, torch.zeros_like(self._steps), self._steps)
+        self._steps = self._steps + 1
+        share = (self._steps.float() * self._env.step_dt / self.cfg.lift_s).clamp(max=1.0)
+        offset = self._base.clone()
+        offset[:, self._shoulder] += self.cfg.lift * share
+        offset[:, self._elbow] -= self.cfg.lift * share
+        self._offset = offset.clamp(self._lowest, self._highest)
+        SteadyJointPositionAction.process_actions(self, actions)
+
+
+@configclass
+class ArmEaseActionCfg(ArmHoldActionCfg):
+    class_type: type = ArmEaseAction
+    lift_s: float = 0.6
+    """Seconds over which the lift comes in, from the carry's first control step."""
+
+
+@configclass
+class CarryNetSiteFineEaseEnvCfg(CarryNetSiteFineEnvCfg):
+    """Task ``Scorbi-Carry-Net-Site-Fine-Ease``: Carry-Net-Site-Fine with the arm's 0.4 rad lift brought in over 0.6 s.
+
+    On the website `carry_arm_site_b` drops 7 sticks of 128 standing still in the first 1.2 s, while its arm lifts; the
+    website's scripted carry drops none there.
+    """
+
+    def __post_init__(self):
+        super().__post_init__()
+        a = self.actions.arm
+        self.actions.arm = ArmEaseActionCfg(asset_name=a.asset_name, joint_names=a.joint_names, preserve_order=a.preserve_order, scale=a.scale,
+                                            use_default_offset=a.use_default_offset, smoothing=a.smoothing, max_rate=a.max_rate, squeeze=a.squeeze, lift=a.lift)
+
+
+@configclass
+class CarryNetSiteMatchEnvCfg(CarryNetSiteFineEnvCfg):
+    """Task ``Scorbi-Carry-Net-Site-Match``: Carry-Net-Site-Fine with the items' contacts at the website's 0.006 s, not 0.01 s."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.scene.item.spawn = items_spawn(SITE_ITEMS)
+        twist_contacts(self.scene.item.spawn)
+        stiff_contacts(self.scene.item.spawn, SITE_STIFF)
 
