@@ -103,3 +103,27 @@ candidate; `sit_soon_a` was left to finish as a third, until that test is in. 00
 is not started: it is no longer needed for the website. It stays on the list for the built robot, whose feet will
 leave a real floor for a tenth of a second and whose servo cannot turn at the 12 rad/s read on the website.
 
+## The website's retest on its new floor (about 17:00 UTC): `sit_a` passes
+
+The room's floor there is now a plane with two sloped solids (rug, threshold). 32 tries a line, elliptic cone, impratio 100.
+
+- **`sit_a`:** sit 32 of 32; sit, then told to walk, 32 of 32; 1 and 0 stand-ups end over 0.1 rad from the walk's
+  stance (before: 14 and 15). Pyramidal: 32, 32, none off. 0 of 40 lopsided on oak, rug and threshold after 0.5 s of
+  sitting. It sits 0.12 s after the key, stands 0.08 s after; fastest leg joint 12.5 rad/s; body peaks at 83.2 mm.
+- **`getup_self_a`:** 32 of 32 from the back, the left and the right (the earlier 29 was the website's scorer).
+- **The kept walk:** all 13 keys 32 of 32, no falls, 88 to 108% of the speed asked.
+- **`grab_site_b`, no glue, the website's scripted carry:** grabs 31 of 32 block, 32 pen, 32 pencil, no falls in the
+  grab (the 3 falls of 0074 were the old floor). Carried 24 of 31, 29 of 32, 25 of 32, lost mostly in the turns.
+  That is the line a carry network has to beat.
+
+`sit_a` goes to the website as the sit (release 3, the owner's to approve). `sit_site_a` and `sit_soon_a` are not
+needed for it. Still true of `sit_a`: one seed, an uneven sitting pose, and a stand-up with all four feet in the air.
+
+**The website's physics, as it gave them, to match in training:** MuJoCo, 2 ms steps, implicitfast, control every 10
+steps; elliptic cone, impratio 100. Floor: plane, condim 3, friction 1 / 0.02 / 0.001. Rug 7 mm high, top 2.44 x 1.52 m,
+sides sloping over 22 mm; threshold 8 mm high, top 0.88 x 0.046 m, base 0.92 x 0.094 m; both the floor's friction.
+Feet: spheres of 13.5 mm radius, friction 1.1 with priority (1.1 on every foot contact); other robot shapes 0.9;
+fingers 30 x 9 x 21 mm boxes. Joints: damping 0.05, armature 0.002, frictionloss 0.02. Items: boxes, condim 4,
+torsional friction 0.02, solref 0.006 1; block 22.5 mm, 8 g, friction 1.2; pen 140 x 9.5 x 9.5 mm, 6 g, 1.0; pencil
+120 x 8 x 8 mm, 5 g, 1.0; a finger on an item gets the larger friction of the two. Walls and furniture: boxes, 0.8.
+
