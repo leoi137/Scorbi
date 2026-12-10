@@ -38,7 +38,7 @@ written while it trains.
 no gradient to start from at this noise, and the sit gets tries that start sitting. It sits by falling over: the
 reward for upright is too small beside the one for being low.
 
-## Results (10 December, 13:50 UTC)
+## Results (10 December, 13:46 UTC)
 
 Run `2026-12-10_11-42-19_sit_a`, update 1,500 (trained beside the two carry runs, see 0075's last part). The test is
 new, `tools/check_sit.py`: 1,024 robots, no noise, started as the task starts them (750 standing, 274 let go turned

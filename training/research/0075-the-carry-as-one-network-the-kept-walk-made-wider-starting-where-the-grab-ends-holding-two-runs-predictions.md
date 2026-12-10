@@ -72,7 +72,7 @@ again with both (the elbow held inside its range). The offsets are `lift` and `s
 run's `params/env.yaml`: shoulder +lift, elbow -lift, claw -squeeze, from the angles at the hand-over.
 `grab_site_a` held every one of its 16 items in 16 tries or more, so run D is `carry_site_a` on its held states.
 
-## Results (10 December, 13:50 UTC): both runs keep the item by standing still
+## Results (10 December, 13:46 UTC): both runs keep the item by standing still
 
 Runs `2026-12-10_11-31-01_carry_net_a` and `2026-12-10_11-32-10_carry_site_a`, update 1,500. The carry's test
 (`check_carry.py --from_state`, which now takes a carry network: 1.5 s told to stand, 10 s of one of eight commands;
