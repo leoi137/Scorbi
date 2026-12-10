@@ -43,14 +43,15 @@ LOST_UP = 0.012  # m: lower than this, the item is lost and the try ends
 
 
 class ArmHoldAction(SteadyJointPositionAction):
-    """Arm and claw targets = where they were when the try started (the upper arm `lift` higher, the claw `squeeze` further shut) + scale x action."""
+    """Arm and claw targets = where they were when the try started (the upper arm `lift` higher and the elbow as much the other way, the claw `squeeze` further shut) + scale x action."""
 
     cfg: "ArmHoldActionCfg"
 
     def __init__(self, cfg, env):
         super().__init__(cfg, env)
         self._offset = self._asset.data.default_joint_pos.torch[:, self._joint_ids].clone()
-        self._claw, self._shoulder = list(self._joint_names).index("claw"), list(self._joint_names).index("arm_shoulder")
+        names = list(self._joint_names)
+        self._claw, self._shoulder, self._elbow = names.index("claw"), names.index("arm_shoulder"), names.index("arm_elbow")
 
     def process_actions(self, actions: torch.Tensor):
         fresh = self._fresh.clone()
@@ -58,6 +59,7 @@ class ArmHoldAction(SteadyJointPositionAction):
             now = torch.nan_to_num(self._asset.data.joint_pos.torch[:, self._joint_ids], nan=0.0).clone()
             now[:, self._claw] -= self.cfg.squeeze
             now[:, self._shoulder] += self.cfg.lift
+            now[:, self._elbow] -= self.cfg.lift  # the forearm keeps its angle to level: the claw rises about 30 mm and does not tilt
             self._offset = torch.where(fresh[:, None], now.clamp(self._lowest, self._highest), self._offset)
         super().process_actions(actions)
 

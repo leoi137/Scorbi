@@ -64,3 +64,10 @@ policy could learn anything. The predictions above stand.
 
 **Run D's rule, changed:** if `grab_site_a` does not hold every item in 16 tries or more, the held states are taken
 from `grab_round_level_a` tested in `Scorbi-Grab-Site` instead, and only if that fails too is D the second seed of C.
+
+**11:33 UTC: both runs were started again, 3 minutes in.** The lift the website thread tested was the upper arm
+0.4 rad up and the elbow 0.4 rad the other way, so that the claw rises about 30 mm and keeps its angle to level.
+The runs had started at 11:30 with the upper arm alone; they were stopped and their folders removed, and they start
+again with both (the elbow held inside its range). The offsets are `lift` and `squeeze` of `actions.arm` in a
+run's `params/env.yaml`: shoulder +lift, elbow -lift, claw -squeeze, from the angles at the hand-over.
+`grab_site_a` held every one of its 16 items in 16 tries or more, so run D is `carry_site_a` on its held states.
