@@ -72,3 +72,31 @@ Also read from the held states: the claw's range ends at -0.436 rad. On the penc
 pen at -0.324: the target can go 0.09 and 0.11 rad further shut and no more, so 0.11 is as much squeeze as the
 range gives a pencil (0.8 N m asked).
 
+## The website's test of S and T (about 23:50 UTC; `grab_site_b` grabbing, 64 tries an item, 8 a key, the same grabs for all)
+
+| | Block | Pen | Pencil | All | A and D | Other keys | Sticks dropped standing, before the key |
+|---|---|---|---|---|---|---|---|
+| `carry_arm_site_b` (5 ms, a's holds) | 53 of 63 | 60 of 64 | 54 of 64 | **167 of 191** | 32 of 48 | 135 of 143 | 7 |
+| T `carry_firm_fine_site_a` | 51 of 63 | 59 of 64 | 55 of 64 | 165 of 191 | 33 of 48 | 132 of 143 | 5 |
+| S `carry_firm_fine_siteb_a` | 52 of 63 | 56 of 64 | 53 of 64 | 161 of 191 | 27 of 48 | 134 of 143 | **1** |
+| The website's scripted carry | 52 of 63 | 58 of 64 | 51 of 64 | 161 of 191 | 27 of 48 | 134 of 143 | 0 |
+
+Prediction "S on the website: more than 167 of 191" (50%): **wrong, 161.** Neither 2 ms carry beats `carry_arm_site_b` there.
+
+What the website read besides:
+
+- **Trained on `grab_site_b`'s holds, the carry drops 1 stick while the arm lifts, not 5 or 7.** S also passes all three
+  drop lines at 95% (52 of 52, 55 of 56, 51 of 53); T and `carry_arm_site_b` each fail one or two.
+- Every carry loses the same 4 blocks before any key: the grab's.
+- **Left turns lose more sticks than right turns in every network.** The pencil on A and on D: 3 and 6 of 8, 4 and 7, 1 and 6.
+- **Sticks slip out late in a turn:** of 26 stick losses on A or D after the key, 21 come 4 to 10 s in, 4 at about 2.5 s, 1 at 0.24 s.
+- **Blocks fall at a turn's start or end:** of 15 block losses on A or D, 7 come 0.1 to 0.7 s after the key, 8 after 8 s.
+- A and D ask 1.0 rad/s (Shift: 1.8 rad/s), the same with an item, and the turn command jumps to its full rate on the
+  first tick; forward and sideways speed ease in over about 0.17 s.
+
+**What this says.** The carry on the website is at the script's level or just over it (161 to 167 of 191), whatever
+the step it was trained at; the squeeze, the step and the lift are not what holds it there. A turn held for seconds
+is. Two things on the website's side could be set by the owner: a lower turn rate while carrying (the sticks), and a
+turn that eases in (the blocks lost in the first 0.7 s). The website tests both on `carry_arm_site_b`; 0085 tests the
+turn rate here.
+
