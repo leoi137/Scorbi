@@ -62,3 +62,10 @@ itself: a lost item ends it, and at update 0 walking loses 39% of the items in t
 to learn the hold and keep the walk gives up the walk first. So the plan's fallback (0079): the walk is not trained at
 all. `carry_gate_site_b` (seed 2) was left to finish, as a second reading of G.
 
+## `carry_gate_site_b` (G with seed 2), tested 17:25 UTC
+
+Kept 78.3% (G: 89.7%), no falls. It walks more than G and keeps less: forward 0.137 of 0.16 m/s, 0.117 of 0.31 m/s,
+backward 0.098, sideways 0.126 of 0.15, turns 0.82 and 0.61 of 1 rad/s. Kept in the left turn 50%, in the right 85%.
+Block 94 and 97%, pen 61 to 70%, pencil 50 to 60%, boxes 73 to 98%. Two seeds of one setting, 12 points apart, and
+neither does what it is told at 0.7 mph. The gate is not taken further.
+

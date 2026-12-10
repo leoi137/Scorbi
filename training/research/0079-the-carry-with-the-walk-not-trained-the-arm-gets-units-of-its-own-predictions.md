@@ -40,3 +40,37 @@ At update 0 this is 0075's untrained reading: it walks as told and 61% of the it
 the walk, and the walk needs a touch-up with an arm held out. Kept stays near 61%: an arm cannot save what the legs'
 first jolt throws out; then the hand-over itself has to be eased (leg targets blended from the grab's stance to the
 walk's over half a second, which the website can do as well).
+
+## Results: J `carry_arm_site_a` (17:26 UTC; 1,019 tries from the held states of `grab_site_a`, 10 s a command, update 1,500)
+
+| Command | Did | Kept for the 10 s |
+|---|---|---|
+| Stand | still | 92% |
+| Forward 0.16 m/s (0.36 mph) | 0.154 m/s | 70% |
+| Forward 0.31 m/s (0.7 mph) | 0.281 m/s | 59% |
+| Backward 0.16 m/s | 0.162 m/s | 73% |
+| Sideways 0.15 m/s | 0.147 m/s | 85% |
+| Turn left / right 1 rad/s | 1.03 / 1.04 rad/s | 56% / 54% |
+| Forward 0.16 m/s and turn 0.8 rad/s | 0.150 m/s and 0.81 rad/s | 68% |
+| **All** | | **69.7%**, no falls |
+
+By item: block 94 and 95%; the eight boxes 81 to 95%; **pen 48 to 61%; pencil 14 to 25%**. By how far the item's
+middle was from the grip point at the hand-over: 0 to 9 mm 93 to 94% kept; 9 to 12 mm 79%; 12 to 16 mm 57%; over 16 mm
+40%. Kept through the hand-over itself: 96%. A lost item is lost after 4.7 s on average. Claw torque 0.07 N m: the arm
+has taken most of the 0.11 rad squeeze back.
+
+| Prediction | Result |
+|---|---|
+| J does 80% or more of the speed told on every command (85%). | **Right:** 91 to 104%. This is the first carry here that walks as it is told. |
+| J: kept in 70% or more over all items (60%). | Wrong by a hair: 69.7%. |
+| J: kept in 85% or more, the pen in 80% or more (35%). | Wrong: the pen 48 to 61%. |
+| The losses that remain are in the first second after the hand-over (60%). | **Wrong.** 96% outlast the hand-over; the losses come seconds into the walking, most in the turns. |
+| K | Not run yet (moved behind 0081's M). |
+
+**What this says.** The legs are settled: frozen, they walk as the kept walk does with an item in the claw. What is
+left is the sticks, and an item that was not seated at the grip point when the grab ended. The website's stand-in with
+the same squeeze kept the pen in 15 of 29 and the pencil in 5 of 29: the two simulators agree here. A recording of a
+lost pencil (try 55, forward and turn) shows it working down out of the claw over seconds, not thrown. So the next
+step is at the grab, not at the hand-over's first second: a stick held nearer its middle and deeper in the claw
+(decided after M's test, 0081). Leg-target blending is dropped: the hand-over loses 4%.
+
