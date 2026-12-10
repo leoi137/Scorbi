@@ -1,7 +1,7 @@
 # 0075 · The carry as one network: the kept walk made wider, starting where the grab ends holding; two runs; predictions
 
-10 December 2026, 11:30 UTC. Instance 64350780. GPU hours of session 2026-12-b: 1.4 of 42. The two runs of 0074 are
-at update 300 of 1,500.
+10 December 2026, 10:20 UTC. Instance 64350780. GPU hours of session 2026-12-b: 0.3 of 42. The two runs of 0074 are
+at update 210 of 1,500.
 
 ## Why
 
