@@ -76,3 +76,23 @@ that the kept round-item grab's pen and pencil slide out of so light a hold once
 how far from the grip point the sticks are held, and the website's own test of these two runs (asked for).
 `grab_site_a` held every item in 61 tries of 64 or more in the test that saved its states, so the carry on the
 website's items (`carry_site_a`, 0075) starts from them.
+
+## The website's own test of both runs (website thread, 10 December, about 12:00 UTC)
+
+The site's simulator: v0.8, 2 ms steps, elliptic cone, impratio 100, no weld, no sight error, on the oak, the rug and
+the threshold in turn; 32 tries a line. A carry there is the kept walk on the legs with the arm held where the grab
+left it and the upper arm raised 0.4 rad, 10 s on one of 8 commands; the drop is a script that opens the claw.
+
+| | `grab_site_a` | `grab_site_b` |
+|---|---|---|
+| Grab: block, pen, pencil | 31, 31, 30 of 32 | 32, 30, 30 of 32 |
+| Carry (of those grabbed): block, pen, pencil | 27 of 31, 22 of 31, 15 of 30 | 27 of 32, 25 of 30, 22 of 30 |
+| Drop (of those carried) | 27 of 27, 22 of 22, 15 of 15 | 27 of 27, 25 of 25, 20 of 22 |
+
+- Both pass the site's grab line (90%) on all three items. Neither passes the carry line (90%).
+- **Falls while the grab has the motors: 3 of 96 tries (a) and 3 of 96 (b), 2 to 4 s in.** My test on a flat floor had
+  0.1% and none. The site's floor has a rug up to 7 mm and an 8 mm threshold; the grab was never trained on either.
+- One pencil a run is missed where the site put it on the rug 170 to 300 mm away: the placement, not the network.
+- Hand-over on the site: 0.128 to 0.171 m ahead, within 0.034 m sideways for a stick, up to 0.27 rad from end-on:
+  inside what was trained (0.11 to 0.18 m, 0.04 m, 0.35 rad).
+- The website thread would use `grab_site_b` (74 of 92 grabbed items carried, against 64).
