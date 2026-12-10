@@ -103,6 +103,8 @@ def start_from(runner: OnPolicyRunner, path: str) -> dict:
     had, has = actor_state["mlp.0.weight"].shape[1], actor.state_dict()["mlp.0.weight"].shape[1]
     if os.environ.get("SCORBI_START_APPEND"):  # a wider policy: its new inputs and its new actions come after the saved ones (carrynet.py)
         now = actor.state_dict()
+        arm_units = int(os.environ.get("SCORBI_ARM_UNITS", 0))  # research 0079: hidden units of the arm's own, beside the saved walk's
+        last = max(int(k.split(".")[1]) for k in now if k.startswith("mlp.") and k.endswith(".weight"))
         for key, old in list(actor_state.items()):
             new = now[key]
             if new.shape == old.shape:
@@ -110,6 +112,8 @@ def start_from(runner: OnPolicyRunner, path: str) -> dict:
             assert new.dim() == old.dim() and all(a >= b for a, b in zip(new.shape, old.shape)), f"{key}: saved {tuple(old.shape)} does not fit inside {tuple(new.shape)}"
             fill = torch.ones_like(new) if key.endswith(("_var", "_std")) else torch.full_like(new, float(old.mean())) if key.endswith("std_param") else torch.zeros_like(new)
             fill[tuple(slice(0, n) for n in old.shape)] = old
+            if arm_units and key.startswith("mlp.") and int(key.split(".")[1]) != last:
+                fill[old.shape[0]:] = new[old.shape[0]:]  # the arm's hidden units start with fresh weights; the saved units read nothing from them
             actor_state[key] = fill
         remembered = {"appended": True, "inputs": [had, has], "actions": [saved["actor_state_dict"]["distribution.std_param"].shape[-1], now["distribution.std_param"].shape[-1]]}
     elif has != had:
@@ -130,6 +134,21 @@ def start_from(runner: OnPolicyRunner, path: str) -> dict:
     if noise:
         actor_state["distribution.std_param"] = torch.full_like(actor_state["distribution.std_param"], float(noise))
     actor.load_state_dict(actor_state, strict=True)
+    if remembered and os.environ.get("SCORBI_ARM_UNITS"):
+        # The saved policy stays as it is (research 0079): its rows of every layer get no gradient, so the legs do what the saved walk does.
+        # Only the rows after them learn: the arm's hidden units and the arm's three actions.
+        for name, p in actor.named_parameters():
+            old = saved["actor_state_dict"].get(name)
+            if old is not None and name.startswith(("mlp.", "distribution.std_param")):
+                mask = torch.ones_like(p)
+                mask[: old.shape[0]] = 0.0
+                p.register_hook(lambda g, m=mask: g * m)
+        legs_noise = float(os.environ.get("SCORBI_LEGS_NOISE", 0.05))
+        with torch.no_grad():
+            actor.distribution.std_param[..., : remembered["actions"][0]] = legs_noise
+        if getattr(actor, "obs_normalizer", None) is not None:
+            actor.obs_normalizer.update = lambda *a, **k: None  # the walk's inputs keep the walk's scaling
+        remembered["saved_rows_frozen"] = {"arm_units": int(os.environ["SCORBI_ARM_UNITS"]), "legs_noise": legs_noise, "normaliser_frozen": True}
     critic = runner.alg._raw_critic
     state, widened = critic.state_dict(), {}
     shared = int(os.environ.get("SCORBI_START_CRITIC_SHARED", 0))  # with SCORBI_START_APPEND: how many of the saved critic's first inputs are this critic's first

@@ -45,3 +45,21 @@ It does not ship. The grabs were trained on the website's contacts; the sit, as 
 **What would count as wrong.** `sit_a` stands even on the elliptic cone here: then this simulator does not show the
 website's fault, H cannot be trusted to fix it, and only the website's test decides between H and I. I stops sitting:
 the stance pays too much beside the sit.
+
+## First result (15:40 UTC): `sit_a` tested here on both cones
+
+1,024 tries, update 1,500, this simulator (5 ms steps), with the new measures.
+
+| | Elliptic, impratio 100 | Pyramidal |
+|---|---|---|
+| Every sit and stand held | 99.9 to 100% | 99.9 to 100% |
+| Stand-ups ending within 0.1 rad of the walk's stance | **100%** (furthest leg joint 0.044 rad on average) | 100% (0.038 rad) |
+| Fastest joint in a stand-up, mean | 9.5 rad/s | 9.4 rad/s |
+| Fastest joint in a sit, mean | 8.4 to 8.8 rad/s | 8.4 to 8.5 rad/s |
+
+**Prediction 1 (it shows here too, 50%): wrong.** This simulator does not show the website's lopsided stand-up, on
+either cone. So, as written above, H and I cannot be judged here; only the website's test decides. One difference to
+chase: here no joint passes 9.5 rad/s, because the servo model stops at its 9.6 rad/s; the website measured 9 to 14
+rad/s on the same network. If the website's servos are not held to 9.6 rad/s, its legs arrive faster than anything the
+network was trained with. Asked of the website thread.
+
