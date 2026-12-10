@@ -44,3 +44,23 @@ No drop yet: a flag input can be appended later the same way.
 learn to carry from here. Then the kept walk stays on the legs untrained, and a small policy for the arm alone is
 trained under it (the plan's fallback). The carry's own test, with the eight commands of 0067, is written while
 these train.
+
+## Added at 10:50 UTC, before either run started: what the website's test found, and one change
+
+The website thread ran the four kept networks in the site's own simulator (v0.8, 2 ms steps, elliptic cone,
+impratio 100, no weld; 32 tries a line):
+
+- The kept walk passes every key on the oak, the rug and the threshold: 32 of 32, no fall, 88 to 106% of the speed asked.
+- `grab_round_level_a` grabs the site's block in 32 of 32, the pen in 30, the pencil in 31. `grab_level_a` grabs the
+  block in 32 and the pen and pencil in none (5 to 7 falls). The get-up stands in 11 of 11.
+- The joined carry fails there too (block 15 of 32, pen 24 of 30, pencil 16 of 31), for two reasons it measured:
+  **the walk stands 15 mm lower than the grab** (body at 60 to 63 mm against 78), so an arm left where the grab had
+  it hangs the item 5 to 15 mm over the floor, and raising the upper arm 0.4 rad took the block from 7 to 17 of 20;
+  and the pen and pencil slide out while walking, held 24 mm from the grip point with the claw 0.02 rad past touching.
+
+**The change:** the arm term's targets start 0.4 rad higher at the upper arm (`LIFT_ARM`), as well as 0.11 rad
+further shut at the claw. Without it most tries would end in their first second, under the 12 mm line, before the
+policy could learn anything. The predictions above stand.
+
+**Run D's rule, changed:** if `grab_site_a` does not hold every item in 16 tries or more, the held states are taken
+from `grab_round_level_a` tested in `Scorbi-Grab-Site` instead, and only if that fails too is D the second seed of C.

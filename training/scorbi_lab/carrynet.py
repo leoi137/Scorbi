@@ -34,6 +34,7 @@ from .grab import (CLAW, FOREARM, SteadyJointPositionAction, SteadyJointPosition
                    item_half, item_index, item_rise, item_rise_obs, item_vel, items_spawn, stiff_contacts, target_rate, twist_contacts, SITE_ITEMS)
 from .robot import ARM_JOINTS
 
+LIFT_ARM = 0.4  # rad: the upper arm's target is this far above where it was when the try started. The walk stands 15 mm lower than the grab, and an arm left where it was hangs the item 5 to 15 mm over the floor (the website's test, 10 December)
 SQUEEZE = 0.11  # rad: the claw's target is this far past where the claw was when the try started, as in the hand-over test
 KEPT_NEAR = 0.04  # m from the grip point, and
 KEPT_UP = 0.02  # m over where the item rests: the hand-over test's "kept"
@@ -42,20 +43,21 @@ LOST_UP = 0.012  # m: lower than this, the item is lost and the try ends
 
 
 class ArmHoldAction(SteadyJointPositionAction):
-    """Arm and claw targets = where they were when the try started (the claw `squeeze` further shut) + scale x action."""
+    """Arm and claw targets = where they were when the try started (the upper arm `lift` higher, the claw `squeeze` further shut) + scale x action."""
 
     cfg: "ArmHoldActionCfg"
 
     def __init__(self, cfg, env):
         super().__init__(cfg, env)
         self._offset = self._asset.data.default_joint_pos.torch[:, self._joint_ids].clone()
-        self._claw = list(self._joint_names).index("claw")
+        self._claw, self._shoulder = list(self._joint_names).index("claw"), list(self._joint_names).index("arm_shoulder")
 
     def process_actions(self, actions: torch.Tensor):
         fresh = self._fresh.clone()
         if fresh.any():
             now = torch.nan_to_num(self._asset.data.joint_pos.torch[:, self._joint_ids], nan=0.0).clone()
             now[:, self._claw] -= self.cfg.squeeze
+            now[:, self._shoulder] += self.cfg.lift
             self._offset = torch.where(fresh[:, None], now.clamp(self._lowest, self._highest), self._offset)
         super().process_actions(actions)
 
@@ -64,6 +66,7 @@ class ArmHoldAction(SteadyJointPositionAction):
 class ArmHoldActionCfg(SteadyJointPositionActionCfg):
     class_type: type = ArmHoldAction
     squeeze: float = SQUEEZE
+    lift: float = LIFT_ARM
 
 
 def reset_from_bank(env, env_ids: torch.Tensor, file: str) -> None:
