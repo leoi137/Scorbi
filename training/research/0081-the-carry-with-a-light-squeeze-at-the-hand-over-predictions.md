@@ -49,3 +49,14 @@ loses the item, and what is left is the legs' first move from the grab's stance 
 20 to 30 mm at once). Then the next run blends the leg targets over the first half second, which the website can do
 as well. M keeps the sticks and loses the boxes: the squeeze has to depend on the item, which the claw motor's
 effort at the hand-over can tell.
+
+## Added 17:40 UTC, before M's test: a second seed on the lane the sit leaves
+
+- M's training log, updates 70 to 150: 0.70 to 0.72 of ended tries end with the item lost; at update 978 still 0.70
+  (`carry_arm_site_a` ended at 0.59 to 0.60). **Prediction 1: wrong.** In training the light squeeze loses no fewer.
+- `carry_arm_site_a`'s test is in (0079): it walks as told and keeps 70%, the boxes and the block 81 to 95%, the pen
+  48 to 61%, the pencil 14 to 25%. The sticks are what is lost, as on the website.
+- **N. `carry_light_site_b`:** M with seed 2, on the third lane when `sit_soon_a` and its test end (about 17:45 UTC).
+  The two gated seeds differed by 12 points (90% and 78%), so one seed does not settle M against J.
+  Prediction: N's kept is within 8 points of M's (65%).
+
