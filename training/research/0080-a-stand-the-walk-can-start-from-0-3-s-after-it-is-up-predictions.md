@@ -38,3 +38,42 @@ show the fault at any time, `stance_soon` has nothing to teach, and the differen
 or contacts (2 ms against 5 ms steps did not explain it on the website). Then the next run trains with the website's
 own settings read from its model file, one by one. `sit_soon_a` stands up harder to be in the stance sooner and falls
 or bounces: the first-second pay is too high.
+
+## First results (16:25 UTC): the stance read where the website hands over, 1,024 tries, update 1,500
+
+Share of stand-ups with every leg joint within 0.1 rad of the walk's stance once the robot has stood for 0.3 s:
+
+| | Stand-up after a sit (two in a try) | First stand of the try (a quarter start on the back or side) |
+|---|---|---|
+| `sit_a`, elliptic cone, impratio 100 | **100% and 100%** (median 0.043 rad) | 99.5% |
+| `sit_a`, pyramidal cone | 100% and 100% (median 0.042 to 0.045 rad) | 99.6% |
+| `sit_site_a` (trained on elliptic), elliptic | 100% and 100% (median 0.081 rad) | 76% |
+
+`sit_site_a` otherwise: every sit and stand held 99.5 to 100%; up from the back or side in 2 s: 98.5% (`sit_a`: 99.6%).
+
+| Prediction | Result |
+|---|---|
+| `sit_a`, elliptic, once stood 0.3 s: under 80% within 0.1 rad (55%). | **Wrong: 100%.** |
+| `sit_a`, pyramidal: 95% or more (70%). | Right: 100%. |
+| `sit_site_a`: 90% or more (30%). | Right after a sit (100%); 76% on the first stand, which counts the get-ups. |
+
+**This is the case written above as wrong.** Read at the right time, this simulator still does not show the website's
+lopsided stand-up, so `stance_soon` has little to teach here, and `sit_soon_a` (started 16:20 UTC, before these were
+read) is not expected to settle it. It was left running: the lane had nothing better ready.
+
+**What the recording of `sit_a` shows instead** (64 robots, elliptic cone):
+
+- All 64 sit in the same pose to 0.00 rad, body at 39.3 mm (the website: 38 to 40 mm). The pose is uneven: rear right
+  knee 1.31 rad where the other knees are 2.26 to 2.70; rear left hip lift at -0.11 where the others are 1.6.
+- Told to stand, the body is at 53 mm after 0.1 s, **86 mm after 0.2 s** (12 mm over the standing height), 70 mm after
+  0.3 s and 73 mm after 0.5 s. The stand-up is a throw, from one uneven pose, and it has only ever been made from
+  exactly that pose on exactly this floor.
+- The website's fault is in the leg that travels furthest (rear right: knee 1.0 rad, hip turn 1.0 rad) and comes in two
+  kinds (0.04 rad or 0.14 to 0.43 rad off). My reading, not yet tested: after the throw that foot lands a little off
+  and the website's contacts hold it there. Every try here lands the same; the website's tries differ (rug, threshold,
+  when the key is pressed).
+
+**Next (0082, after the website's answer):** a stand-up that is not a throw. Candidates: a cost on leg joint speed
+over the servo's 9.6 rad/s and on the body rising past its standing height; floor friction and the sit's length
+varied from try to try; an even sitting pose. And the test here needs the same variety, or it will pass anything.
+
