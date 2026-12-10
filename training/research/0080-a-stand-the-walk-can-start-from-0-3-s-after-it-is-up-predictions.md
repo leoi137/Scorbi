@@ -127,3 +127,19 @@ fingers 30 x 9 x 21 mm boxes. Joints: damping 0.05, armature 0.002, frictionloss
 torsional friction 0.02, solref 0.006 1; block 22.5 mm, 8 g, friction 1.2; pen 140 x 9.5 x 9.5 mm, 6 g, 1.0; pencil
 120 x 8 x 8 mm, 5 g, 1.0; a finger on an item gets the larger friction of the two. Walls and furniture: boxes, 0.8.
 
+## L `sit_soon_a`, tested 17:41 UTC (1,024 tries, elliptic cone, impratio 100, update 1,500)
+
+Every sit and stand held 99.8 to 100%; up from the back or side in 2 s 99.3%. It sits lower (body at 31 mm; `sit_a`
+39 mm) and stands up slower: fastest joint 8.7 rad/s on average, none over the servo's 9.6 as read every 20 ms
+(`sit_a`: 9.5). But once stood 0.3 s after a sit, the leg joint furthest from the walk's stance is 0.106 and 0.107 rad
+in the median, and **no stand-up is within 0.1 rad** (`sit_a`: 100%, median 0.043).
+
+| Prediction | Result |
+|---|---|
+| `sit_soon_a`, once stood 0.3 s: 95% or more within 0.1 rad (55%). | **Wrong: 0%.** All of them just outside the line. |
+| On the website's test: 4 or fewer of 32 over 0.1 rad (40%). | Not sent to the website: `sit_a` passes there and is better here. |
+
+The reward meant to bring the stance sooner left it a little further off than no such reward. One seed, and not
+looked into: the website needs nothing more of the sit. What is worth keeping from it for the built robot is that a
+slower stand-up came out of the same task.
+
