@@ -73,7 +73,7 @@ the losses are in the turns (A and D 32 of 48, the other six keys 135 of 143).
 | `carry_light_site_a` at 2 ms: the pencil in 50% or more (50%). | Wrong in number (28 to 37%), right in direction: twice the 14%. |
 | `carry_arm_site_b` at 2 ms: the pencil under 35% (60%). | **Wrong: 48 to 60%**, and the pen 97 to 100%. |
 | Both at 2 ms: 80% or more of the speed told (80%). | Right. |
-| Q | Stopped at update 143 (below). |
+| Q | Stopped at update 168 (below). |
 
 **What this says.**
 
@@ -84,7 +84,7 @@ the losses are in the turns (A and D 32 of 48, the other six keys 135 of 143).
   trained at the wrong step. Not yet 90% on the block or the pencil.
 - The pencil is still 48 to 60% here against 84% there: the grab (`grab_site_a` here, `grab_site_b` there), or the
   test (10 s here, turns at 1 rad/s). Not settled.
-- **Q `carry_light_siteb_a` was stopped at update 143**: it trained at 5 ms with the light squeeze, both now shown
+- **Q `carry_light_siteb_a` was stopped at update 168**: it trained at 5 ms with the light squeeze, both now shown
   wrong for the sticks. The held states of `grab_site_b` were written and are used in 0083. R runs on (light, 2 ms).
 - `train.py` wrote only the 12 leg joints as a carry network's `action_joints` (the website found it). Now every
   action term's joints, in output order, and `action_terms`.

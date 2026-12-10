@@ -1,6 +1,6 @@
 # 0083 · The carry trained at 2 ms with the squeeze that works on the website; predictions
 
-10 December 2026, 20:10 UTC. Instance 64350780. GPU hours of session 2026-12-b: 10.1 of 42.
+10 December 2026, 20:00 UTC. Instance 64350780. GPU hours of session 2026-12-b: 9.9 of 42.
 
 ## Why
 
