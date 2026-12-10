@@ -98,6 +98,7 @@ parser.add_argument("--size", type=float, default=None, help="the cube's width [
 parser.add_argument("--dt", type=float, default=None, help="the simulator's time step [s]; the task's is 0.005. The control step stays 0.02 s")
 parser.add_argument("--solref", type=float, default=None, help="the time constant of the cube's contacts [s] (mjc:solref, damping ratio 1): smaller is stiffer")
 parser.add_argument("--from_state", default=None, help="start where a grab's test ended (check_grab.py --save_state), with --task Scorbi-Carry-Items or -Round: only robots that held their item then are counted")
+parser.add_argument("--turn_scale", type=float, default=1.0, help="every turning command times this: 0.5 turns at 0.5 rad/s where the list says 1")
 parser.add_argument("--squeeze", type=float, default=0.11, help="with --from_state: the claw's target is this far past where the claw was when the grab ended [rad]")
 parser.add_argument("--arm_seconds", type=float, default=1.0, help="with --from_state: how long the arm takes from the grab's last pose to the carry pose")
 parser.add_argument("--record_dir", default=None)
@@ -131,6 +132,8 @@ env_cfg.commands.base_velocity.rel_standing_envs = 0.0
 env_cfg.episode_length_s = 1000.0  # no time up inside a try
 if HANDED:  # a grab may end lying on the floor: touching it is then no fall. A fall here is tipping past 60 degrees
     env_cfg.terminations.base_contact = None
+if args.turn_scale != 1.0:
+    COMMANDS = [(n + (f" (turning x {args.turn_scale:g})" if t else ""), f, w, t * args.turn_scale) for n, f, w, t in COMMANDS]
 NET = hasattr(env_cfg.actions, "arm")  # a carry network (scorbi_lab/carrynet.py): the arm and the claw are the policy's, and nothing below moves them
 if NET:
     assert HANDED, "a carry network starts where a grab's test ended: give --from_state"
@@ -163,7 +166,7 @@ if args.multiccd:
 out = {"carry_network": NET, **{k: getattr(args, k) for k in ("task", "seconds", "num_envs", "item", "claw", "shoulder", "elbow", "friction", "impratio", "condim", "multiccd", "size", "dt", "solref", "arm_seconds", "squeeze")}}
 
 if NET:  # the carry network's arm term sets these, not the arguments
-    out.update(squeeze=env_cfg.actions.arm.squeeze, lift=env_cfg.actions.arm.lift, lift_seconds=getattr(env_cfg.actions.arm, "lift_s", 0.0))
+    out.update(squeeze=env_cfg.actions.arm.squeeze, lift=env_cfg.actions.arm.lift, lift_seconds=getattr(env_cfg.actions.arm, "lift_s", 0.0), turn_scale=args.turn_scale)
 with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     import gymnasium as gym
     from isaaclab_rl.entrypoints.backends.train_rsl_rl import check_rsl_rl_version, create_rsl_rl_runner, handle_deprecated_rsl_rl_cfg
