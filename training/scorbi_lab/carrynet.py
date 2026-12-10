@@ -214,3 +214,16 @@ class CarryNetSiteLightEnvCfg(CarryNetSiteEnvCfg):
         super().__post_init__()
         self.actions.arm.squeeze = LIGHT
 
+
+# ── at the website's time step (research 0082) ────────────────────────────
+@configclass
+class CarryNetSiteLightFineEnvCfg(CarryNetSiteLightEnvCfg):
+    """Task ``Scorbi-Carry-Net-Site-Light-Fine``: Carry-Net-Site-Light simulated in 2 ms steps, as the website, not 5 ms. The control step stays 20 ms."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.sim.dt = 0.002
+        self.decimation = 10
+        self.sim.render_interval = self.decimation
+        self.scene.contact_forces.update_period = self.sim.dt
+

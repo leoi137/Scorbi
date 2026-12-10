@@ -60,3 +60,33 @@ effort at the hand-over can tell.
   The two gated seeds differed by 12 points (90% and 78%), so one seed does not settle M against J.
   Prediction: N's kept is within 8 points of M's (65%).
 
+## Results (19:36 UTC; 1,019 tries from the held states of `grab_site_a`, 10 s a command, update 1,500)
+
+| | J `carry_arm_site_a` (0.11) | `carry_arm_site_b` (0.11, seed 2) | M `carry_light_site_a` (0.02) | N `carry_light_site_b` (0.02, seed 2) |
+|---|---|---|---|---|
+| Kept for the 10 s, all | 69.7% | 69.5% | 68.1% | 66.7% |
+| Block | 94, 95% | 92, 92% | 88, 87% | 94, 87% |
+| Pen | 48 to 61% | 55 to 67% | 66 to 67% | 59 to 62% |
+| Pencil | 14 to 25% | 16 to 23% | 14% | 8 to 13% |
+| 50 g box / 30 g box | 83 / 92% | 77 / 90% | 77 / 82% | 75 / 87% |
+| Both turns | 56, 54% | 50, 52% | 50, 45% | 47, 51% |
+| Speed, of what is told | 91 to 104% | 91 to 103% | 89 to 104% | 90 to 103% |
+| Claw torque | 0.07 N m | 0.05 | 0.05 | 0.05 |
+
+No falls in any. Kept through the hand-over: 95 to 96% in all four.
+
+| Prediction | Result |
+|---|---|
+| M's log, updates 70 to 150: under 0.55 lost (55%). | Wrong (above). |
+| M: 80% or more of the speed told on every command (85%). | Right. |
+| M: kept in 70% or more over all items (50%). | Wrong: 68%. |
+| M: pen and pencil each 80% or more (35%). | **Wrong: pen 66%, pencil 14%.** |
+| M keeps the 50 g and 30 g boxes worse than J (55%). | Right: 77 and 82% against 83 and 92%. |
+| N within 8 points of M (65%). | Right: 1.4 points. Seeds of the frozen-walk carry agree; the gate's did not. |
+
+**What this says.** Here the squeeze changes nothing: four runs, 67 to 70%, the pencil lost in all. The arm ends at the
+same claw torque from either start. And the two simulators now **disagree**: with the claw 0.02 rad past its angle and
+no arm action the website keeps the pencil in 22 of 30 (0.11: 5 of 29); here 0.02 keeps it in 14% of tries. What is
+written above as wrong ("M loses as many: what is left is the legs' first move") is half right: M loses as many, but
+96% outlast the legs' first move (0079). Something in how this simulator holds a thin stick is not the website's. 0082.
+
