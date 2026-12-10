@@ -197,3 +197,20 @@ class CarryGateSiteEnvCfg(CarryNetSiteEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         _gate(self)
+
+
+# ── a light squeeze at the hand-over (research 0081) ──────────────────────
+LIGHT = 0.02  # rad: about where the grab's own last claw target is, past the claw's angle
+
+@configclass
+class CarryNetSiteLightEnvCfg(CarryNetSiteEnvCfg):
+    """Task ``Scorbi-Carry-Net-Site-Light``: Carry-Net-Site with the claw's target 0.02 rad past where it was at the hand-over, not 0.11.
+
+    0.11 rad on a 9 N m/rad servo asks 1 N m of a claw that held the pen with 0.03 N m. On the website that squeeze
+    pushes the pen and the pencil out of the claw: 15 of 29 and 5 of 29 kept, against 25 and 22 of 30 at 0.02 rad.
+    """
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.actions.arm.squeeze = LIGHT
+
