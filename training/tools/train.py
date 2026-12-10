@@ -101,7 +101,18 @@ def start_from(runner: OnPolicyRunner, path: str) -> dict:
     saved = torch.load(path, map_location=runner.device, weights_only=False)
     actor, actor_state, remembered = runner.alg._raw_actor, dict(saved["actor_state_dict"]), None
     had, has = actor_state["mlp.0.weight"].shape[1], actor.state_dict()["mlp.0.weight"].shape[1]
-    if has != had:
+    if os.environ.get("SCORBI_START_APPEND"):  # a wider policy: its new inputs and its new actions come after the saved ones (carrynet.py)
+        now = actor.state_dict()
+        for key, old in list(actor_state.items()):
+            new = now[key]
+            if new.shape == old.shape:
+                continue
+            assert new.dim() == old.dim() and all(a >= b for a, b in zip(new.shape, old.shape)), f"{key}: saved {tuple(old.shape)} does not fit inside {tuple(new.shape)}"
+            fill = torch.ones_like(new) if key.endswith(("_var", "_std")) else torch.full_like(new, float(old.mean())) if key.endswith("std_param") else torch.zeros_like(new)
+            fill[tuple(slice(0, n) for n in old.shape)] = old
+            actor_state[key] = fill
+        remembered = {"appended": True, "inputs": [had, has], "actions": [saved["actor_state_dict"]["distribution.std_param"].shape[-1], now["distribution.std_param"].shape[-1]]}
+    elif has != had:
         source, newest = newest_readings(runner.env.unwrapped)
         assert len(source) == has and max(source) + 1 == had, f"the policy has {has} inputs, the saved one {had}, and they are not readings of the same terms"
         live = torch.tensor(newest, device=runner.device)
@@ -121,6 +132,7 @@ def start_from(runner: OnPolicyRunner, path: str) -> dict:
     actor.load_state_dict(actor_state, strict=True)
     critic = runner.alg._raw_critic
     state, widened = critic.state_dict(), {}
+    shared = int(os.environ.get("SCORBI_START_CRITIC_SHARED", 0))  # with SCORBI_START_APPEND: how many of the saved critic's first inputs are this critic's first
     for key, old in saved["critic_state_dict"].items():
         new = state[key]
         if new.shape == old.shape:
@@ -130,6 +142,13 @@ def start_from(runner: OnPolicyRunner, path: str) -> dict:
             fill[..., : old.shape[-1]] = old
             state[key] = fill
             widened[key] = [old.shape[-1], new.shape[-1]]
+        elif shared and new.shape[:-1] == old.shape[:-1]:
+            # The saved critic also had inputs this one has not (the walk's view of the ground, which reads 0 on a flat floor):
+            # its first `shared` inputs are this critic's first, and they keep their weights and normaliser.
+            fill = torch.ones_like(new) if key.endswith(("_var", "_std")) else torch.zeros_like(new)
+            fill[..., :shared] = old[..., :shared]
+            state[key] = fill
+            widened[key] = {"saved": old.shape[-1], "kept_first": shared, "now": new.shape[-1]}
         else:
             raise ValueError(f"{key}: saved {tuple(old.shape)} does not fit {tuple(new.shape)}")
     critic.load_state_dict(state, strict=True)

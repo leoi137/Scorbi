@@ -75,6 +75,8 @@ _VARIANTS += [("Scorbi-GetUp-Lie-Rated-Self", "getup:GetUpLieRatedSelfEnvCfg")] 
 # Carry (carry.py): the walk's task with an item in the claw. A test's task.
 _VARIANTS += [("Scorbi-Carry", "carry:CarryEnvCfg")]
 _VARIANTS += [("Scorbi-Carry-Items", "carry:CarryItemsEnvCfg"), ("Scorbi-Carry-Round", "carry:CarryRoundEnvCfg")]  # the grab's items, for a carry that starts where a grab ended
+# The carry as one network (carrynet.py): the walk made wider, with the arm and the claw its own.
+_VARIANTS += [("Scorbi-Carry-Net", "carrynet:CarryNetEnvCfg"), ("Scorbi-Carry-Net-Site", "carrynet:CarryNetSiteEnvCfg")]  # the eight boxes; the website's items too (research 0075)
 for _id, _cfg in _VARIANTS:
     gym.register(
         id=_id,
