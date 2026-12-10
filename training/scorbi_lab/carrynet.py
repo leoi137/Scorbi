@@ -32,6 +32,7 @@ import isaaclab_tasks.core.velocity.mdp as mdp
 from .carry import CarryItemsEnvCfg
 from .grab import (CLAW, FOREARM, SteadyJointPositionAction, SteadyJointPositionActionCfg, claw_effort, claw_over, grip_to_item, held_seated,
                    item_half, item_index, item_rise, item_rise_obs, item_vel, items_spawn, stiff_contacts, target_rate, twist_contacts, SITE_ITEMS)
+from .rewards import track_twist_exp
 from .robot import ARM_JOINTS
 
 LIFT_ARM = 0.4  # rad: the upper arm's target is this far above where it was when the try started. The walk stands 15 mm lower than the grab, and an arm left where it was hangs the item 5 to 15 mm over the floor (the website's test, 10 December)
@@ -158,3 +159,41 @@ class CarryNetSiteEnvCfg(CarryNetEnvCfg):
         self.scene.item.spawn = items_spawn(SITE_ITEMS)
         twist_contacts(self.scene.item.spawn)
         stiff_contacts(self.scene.item.spawn)
+
+
+# ── the item pays only while the command is followed (research 0077) ──────
+def kept_following(env, asset_cfg: SceneEntityCfg, command_name: str, lin_std: float, ang_std: float) -> torch.Tensor:
+    """`item_kept` times the walk's own tracking kernel (0 to 1): a kept item pays nothing to a robot that does not do what it is told."""
+    return item_kept(env, asset_cfg) * track_twist_exp(env, command_name, lin_std, ang_std)
+
+
+def seated_following(env, asset_cfg: SceneEntityCfg, command_name: str, lin_std: float, ang_std: float) -> torch.Tensor:
+    return held_seated(env, asset_cfg, height=KEPT_UP) * track_twist_exp(env, command_name, lin_std, ang_std)
+
+
+def _gate(cfg) -> None:
+    follow = {"asset_cfg": FOREARM, **{k: cfg.rewards.track_twist_exp.params[k] for k in ("command_name", "lin_std", "ang_std")}}
+    cfg.rewards.item_kept = RewTerm(func=kept_following, weight=1.5, params=dict(follow))
+    cfg.rewards.item_seated = RewTerm(func=seated_following, weight=1.5, params=dict(follow))
+
+
+@configclass
+class CarryGateEnvCfg(CarryNetEnvCfg):
+    """Task ``Scorbi-Carry-Gate``: Carry-Net, and the item's two rewards are multiplied by how well the command is followed.
+
+    `carry_net_a` kept its box in 95% of tries by standing still whatever it was told (research 0075): a kept item
+    paid 3 a second standing, walking paid 1.5 more and shook the item out, which ends the try.
+    """
+
+    def __post_init__(self):
+        super().__post_init__()
+        _gate(self)
+
+
+@configclass
+class CarryGateSiteEnvCfg(CarryNetSiteEnvCfg):
+    """Task ``Scorbi-Carry-Gate-Site``: the same for Carry-Net-Site."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        _gate(self)

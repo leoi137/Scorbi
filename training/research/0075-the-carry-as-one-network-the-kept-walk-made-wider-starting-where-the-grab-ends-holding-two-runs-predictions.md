@@ -71,3 +71,38 @@ The runs had started at 11:30 with the upper arm alone; they were stopped and th
 again with both (the elbow held inside its range). The offsets are `lift` and `squeeze` of `actions.arm` in a
 run's `params/env.yaml`: shoulder +lift, elbow -lift, claw -squeeze, from the angles at the hand-over.
 `grab_site_a` held every one of its 16 items in 16 tries or more, so run D is `carry_site_a` on its held states.
+
+## Results (10 December, 13:50 UTC): both runs keep the item by standing still
+
+Runs `2026-12-10_11-31-01_carry_net_a` and `2026-12-10_11-32-10_carry_site_a`, update 1,500. The carry's test
+(`check_carry.py --from_state`, which now takes a carry network: 1.5 s told to stand, 10 s of one of eight commands;
+no noise; 1,024 tries on the held states the run trained on).
+
+| | `carry_net_a` (eight boxes) | `carry_site_a` (16 items) |
+|---|---|---|
+| Kept for the 10 s | 95.4% | 95.0% |
+| Speed done, every command | 0.00 m/s and 0.00 rad/s | the same |
+| Moved from the start in 10 s | 32 mm | 26 mm |
+| Pen, pencil, block kept | | 89 to 94%, 91 to 98%, 97% |
+| Fell | 0 | 0 |
+| Training, last update: tries ended by a lost item, by time | 60%, 39% | 54% (time not read) |
+
+- **Predicted (55%): more tries end at 20 s than by a lost item.** Wrong.
+- **Predicted (60%): the tracking reward stays at 80% of its early value (it does not park).** Wrong, and this is the
+  result: the reward for following the command, a second, was 0.18 at update 50 and 0.04 to 0.10 from update 150 on.
+  The 3-second look at update 180 already showed 26 mm moved.
+- **Predicted (60%): the claw's cost under a tenth of the kept reward.** Right: none.
+
+**It is learned, not a fault of the wider policy.** The same policy before any update (`--iteration 0` of a 5-update
+run, 4 s of carry, site items) does what it is told: 0.153 of 0.16 m/s forward, 0.288 of 0.31, 1.01 of 1.0 rad/s.
+It keeps the item in 61.5% of tries, and as few when told to stand (60.9%): at update 0 the items are lost in the
+first second, at the hand-over, whatever the command (mean 0.68 s). Training fixed the hand-over (95%) and then found
+that an item pays 3 a second standing still, while walking pays 1.5 more and shakes the item out, which ends the try.
+My reward did that. This is not the "does not learn" that the plan's fallback was for: next is the reward (0077).
+
+**A mistake in the queue.** The waiter for the second lane's next step (`q_next2.sh d`) found a done-marker of
+`q_carry1.sh d` that should not have existed yet (cause not found; the two restarts of 11:28 and 11:31 are the
+suspects) and did not wait: `carry_site_a` was first tested at update 170 (kept in `scorbi/carry/test_170.json`),
+and `sit_a` (0076) trained from 11:42 beside the two carry runs, three at once, not after them. Nothing was lost but
+order: `carry_site_a` was tested again at 1,500 (above). Both lanes then stood idle from 13:00 to 13:50 UTC, until
+the check-in. The queues from here on run their steps in one script each, with no waiting on marker files.

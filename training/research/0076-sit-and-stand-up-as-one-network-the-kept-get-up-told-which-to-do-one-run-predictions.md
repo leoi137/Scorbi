@@ -37,3 +37,29 @@ written while it trains.
 **What would count as wrong.** It never sits (it stands whatever it is told): the zero weight on the new input gives
 no gradient to start from at this noise, and the sit gets tries that start sitting. It sits by falling over: the
 reward for upright is too small beside the one for being low.
+
+## Results (10 December, 13:50 UTC)
+
+Run `2026-12-10_11-42-19_sit_a`, update 1,500 (trained beside the two carry runs, see 0075's last part). The test is
+new, `tools/check_sit.py`: 1,024 robots, no noise, started as the task starts them (750 standing, 274 let go turned
+over or on a side and left to lie 1 s), told stand 4 s, sit 3 s, stand 3 s, sit 3 s, stand 3 s.
+
+| Told | In the posture from 1.5 to 2 s after | For the whole last second | Time to it | Body's origin | Torques' squares summed |
+|---|---|---|---|---|---|
+| stand (first) | 99.9% | 100% | 0.02 s standing starts, 0.58 s from lying | 72.7 mm | 0.040 |
+| sit | 100% | 100% | 0.22 s | 38.9 mm | 0.029 |
+| stand | 100% | 100% | 0.14 s | 72.7 mm | 0.040 |
+| sit | 100% | 100% | 0.22 s | 38.9 mm | 0.029 |
+| stand | 100% | 100% | 0.14 s | 72.7 mm | 0.040 |
+
+No joint moves in either posture (under 0.01 rad/s). None lost by the simulator.
+
+- **Predicted (60%): sitting 2 s after being told, 90% or more.** Right: 100%.
+- **Predicted (70%): standing 2 s after, 90% or more.** Right: 100%.
+- **Predicted (60%): from its back and told to stand, 95% or more.** Right: 99.6% at 2 s, 100% in the last second.
+- **Predicted (50%): sitting takes under a quarter of standing's torque squares.** Wrong: 73%. Standing takes little
+  to begin with (0.040), and the sit holds its legs somewhere with torque; nothing asked for a pose of the legs.
+
+Not measured: whether a servo can do it. It sits in 0.22 s and stands in 0.14 s, which is a drop and a hop; the
+test does not yet count joint speeds over the servo's 9.6 rad/s or torque over the rated, as the get-up's does. One
+seed. The website's own test has not run it.
