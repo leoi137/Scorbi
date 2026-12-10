@@ -63,3 +63,14 @@ chase: here no joint passes 9.5 rad/s, because the servo model stops at its 9.6 
 rad/s on the same network. If the website's servos are not held to 9.6 rad/s, its legs arrive faster than anything the
 network was trained with. Asked of the website thread.
 
+## The website's answer (about 15:55 UTC), and what it changes
+
+- The speed guess is wrong. Neither simulator holds a joint to 9.6 rad/s (`ladder.py` says so itself). The 9.5 rad/s
+  here is read every 20 ms control step; the website reads the same stand-up at 12.0 rad/s every 2 ms step and 9.2
+  rad/s every 20 ms. On the website, clipping the joints, 5 ms steps and floor friction 1.0 each leave the fault.
+- **The difference is when the stance is read.** `check_sit.py` reads it over the last second of a stand. The website
+  reads it when the walk takes the legs, 0.3 s after the robot stands. There `sit_a` straightens slowly: 35 of 80 over
+  0.1 rad at 0.3 s, 24 at 1 s, 20 at 2 s, 7 at 4 s; its median from 0.6 s on is the 0.045 rad read here.
+- `sit_stance_a` (I) is skipped before it started. `stance_close` does pay from the first step of standing, but
+  evenly, and nothing here measured the first half second. 0080 replaces it. `sit_site_a` (H) runs on.
+

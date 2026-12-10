@@ -39,14 +39,23 @@ def posture(env) -> torch.Tensor:
     return sit(env).unsqueeze(1)
 
 
+def told_at(env) -> torch.Tensor:
+    """The step of its try at which each robot was last told something new (research 0080)."""
+    if not hasattr(env, "_told_at"):
+        env._told_at = torch.zeros(env.num_envs, device=env.device, dtype=torch.long)
+    return env._told_at
+
+
 def reset_posture(env, env_ids: torch.Tensor, share: float = 0.5) -> None:
     told = sit(env)
     told[env_ids] = (torch.rand(len(told[env_ids]), device=env.device) < share).float()
+    told_at(env)[env_ids] = 0
 
 
 def flip_posture(env, env_ids: torch.Tensor) -> None:
     told = sit(env)
     told[env_ids] = 1.0 - told[env_ids]
+    told_at(env)[env_ids] = env.episode_length_buf[env_ids]
 
 
 def reset_standing(env, env_ids: torch.Tensor, share: float) -> None:
@@ -151,3 +160,36 @@ class SitSiteStanceEnvCfg(SitSiteEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         self.rewards.stance_close = RewTerm(func=stance_close, weight=3.0, params={"asset_cfg": LEGS})
+
+
+# ── a stand the walk can start from 0.3 s after it is up (research 0080) ──
+SOON = 1.0  # s after being told to stand in which the stance pays `early` times as much
+
+
+def stance_soon(env, asset_cfg: SceneEntityCfg, within: float = CLOSE, far: float = 0.6, soon: float = SOON, early: float = 3.0) -> torch.Tensor:
+    """Told to stand and standing: how near the leg joint furthest from the walk's stance is, and three times that in the first second after being told.
+
+    Half of it is `stance_close`'s bell `within` wide; the other half falls in a line to nothing at `far`, so that
+    a stance 0.3 rad off still earns more than one 0.4 rad off. The clock runs from when the robot was told, which
+    it cannot start again by ducking and rising.
+    """
+    q = torch.nan_to_num(env.scene[asset_cfg.name].data.joint_pos.torch[:, asset_cfg.joint_ids], nan=0.0)
+    stance = torch.tensor([STAND[j] for j in LEG_JOINTS], device=q.device)
+    off = (q - stance).abs().amax(dim=1)
+    near = 0.5 * torch.exp(-torch.square(off / within)) + 0.5 * (1.0 - off / far).clamp(min=0.0)
+    since = (env.episode_length_buf - told_at(env)).float() * env.step_dt
+    weight = 1.0 + (early - 1.0) * (since < soon).float()
+    return near * weight * standing(env).float() * (1.0 - sit(env))
+
+
+@configclass
+class SitSiteSoonEnvCfg(SitSiteEnvCfg):
+    """Task ``Scorbi-Sit-Site-Soon``: Sit-Site, and the walk's stance pays from the first step it stands, most in the first second.
+
+    The website gives the legs to the walk once the robot has stood for 0.3 s. `sit_a` is up in 0.1 s and takes up
+    to 4 s more to straighten its legs.
+    """
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.stance_soon = RewTerm(func=stance_soon, weight=3.0, params={"asset_cfg": LEGS})

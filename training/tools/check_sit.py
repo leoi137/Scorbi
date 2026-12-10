@@ -117,6 +117,8 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     at_end = torch.ones(P, N, dtype=torch.bool, device=device)  # and on every step of the phase's last second
     torque, torque_n, height, fastest = z(P, N), z(P, N), z(P, N), z(P, N)
     off, peak = z(P, N), z(P, N)  # the leg joint furthest from the walk's stance over the last second [rad]; the fastest joint in the whole phase [rad/s]
+    AT = (15, 30, 50, 100)  # control steps after being told: 0.3, 0.6, 1 and 2 s
+    off_hand, off_at = torch.full((P, N), -1.0, device=device), nan(len(AT), P, N)  # the leg joint furthest from the walk's stance once the robot has stood for 0.3 s (where the website gives the legs to the walk), and at those times after being told [rad]
     started_up = None
 
     def record(t: int) -> None:
@@ -141,12 +143,17 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                 started_up = -torch.nan_to_num(d.projected_gravity_b.torch, nan=0.0)[:, 2] > 0.5
             ok = alive & (sit.is_sat(u) if PHASES[phase][0] == "sit" else getup.standing(u)) & (t > HOLD)
             run_now = (run_now + 1) * ok
+            off_now = (torch.nan_to_num(d.joint_pos.torch, nan=0.0)[:, legs] - stance).abs().amax(dim=1)
+            hand = (run_now >= 15) & (off_hand[phase] < 0)
+            off_hand[phase, hand] = off_now[hand]
             new = (run_now >= 10) & (first[phase] < 0)
             first[phase, new] = (t - 9 - begun) * 0.02
             speed = torch.nan_to_num(d.joint_vel.torch, nan=0.0).abs().amax(dim=1)
             if t > HOLD:
                 peak[phase] = torch.maximum(peak[phase], speed * alive)
             since = t - begun
+            if since in AT:
+                off_at[AT.index(since), phase] = torch.where(alive, off_now, torch.full_like(off_now, float("nan")))
             if 75 < since <= 100:
                 in_2s[phase] &= ok
             if t > ENDS[phase] - 50:
@@ -161,6 +168,15 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     share = lambda mask: round(float(mask.float().mean()), 4) if mask.numel() else None  # noqa: E731
     everyone = torch.ones_like(alive)
 
+    def stance_soon(p: int, mask: torch.Tensor) -> dict:
+        if PHASES[p][0] != "stand":
+            return {}
+        h = off_hand[p][mask & (off_hand[p] >= 0)]
+        return {"once_it_has_stood_0.3_s_where_the_website_gives_the_legs_to_the_walk": {
+                    "robots": int(h.numel()), "leg_joint_furthest_from_the_walks_stance_rad_median": round(float(h.median()), 3), "mean": round(float(h.mean()), 3),
+                    "every_leg_joint_within_0.1_rad": share(h < 0.1), "furthest_over_0.14_rad": share(h > 0.14)} if h.numel() else None,
+                "every_leg_joint_within_0.1_rad_by_seconds_after_told": {f"{k * 0.02:g}": share(off_at[i, p][mask & torch.isfinite(off_at[i, p])] < 0.1) for i, k in enumerate(AT)}}
+
     def result(p: int, mask: torch.Tensor) -> dict:
         got = mask & (first[p] >= 0)
         n = torque_n[p].clamp(min=1)
@@ -173,11 +189,11 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                 "leg_joint_furthest_from_the_walks_stance_rad_mean": round(float((off[p] / n)[held].mean()), 3) if held.any() else None,
                 "every_leg_joint_within_0.1_rad_of_the_walks_stance": share((off[p] / n)[held] < 0.1) if held.any() else None,
                 "fastest_joint_in_the_whole_phase_rad_s_mean": round(float(peak[p][mask].mean()), 1) if mask.any() else None,
-                "robots_with_a_joint_over_the_servos_speed": share(peak[p][mask] > MOTOR["velocity"])}
+                "robots_with_a_joint_over_the_servos_speed": share(peak[p][mask] > MOTOR["velocity"]), **stance_soon(p, mask)}
 
     out.update(phases_result=[result(p, everyone) for p in range(P)],
                first_stand_by_start={"standing": result(0, started_up), "let_go_turned_over_or_on_its_side": result(0, ~started_up)},
-               lost_by_the_simulator=share(~alive), stand_height_mm=round(getup.STAND_HEIGHT * 1000, 1), sitting_is_under_mm=round(sit.SAT * 1000, 1))
+               lost_by_the_simulator=share(~alive), joint_speeds_are_read_every_s=0.02, stand_height_mm=round(getup.STAND_HEIGHT * 1000, 1), sitting_is_under_mm=round(sit.SAT * 1000, 1))
     if K:
         os.makedirs(args.record_dir, exist_ok=True)
         pos = rec["root_pos"].cpu().numpy()
