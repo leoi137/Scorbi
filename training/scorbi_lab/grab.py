@@ -49,6 +49,7 @@ STILL = 0.1  # m/s: an item that is held does not move faster than this; one tha
 TIPPED = 0.010  # m: a 25 mm cube tipped onto an edge has its middle 5.2 mm higher, onto a corner 9.2 mm. Over this it is off the floor.
 PINCH_TORQUE = 0.3  # share of the claw motor's limit that is a full pinch: 11 N at the finger's middle, 50 times the cube's weight
 HOLD_TORQUE = 0.15  # share of the limit: 0.18 N m, half the servo's rated torque. Nothing pays for a harder squeeze.
+STICK = 0.05  # m: an item longer than this is a stick (a pen, a pencil), which the claw takes lengthwise
 HOLD_FRICTION = 1.5  # the item's friction in Grab-Hold: a soft fingertip. At 0.8 the simulator loses the item from 0.3 N m of squeeze up.
 
 FOREARM = SceneEntityCfg("robot", body_names="forearm")
@@ -246,8 +247,12 @@ def item_away(env, limit: float = 0.35) -> torch.Tensor:
     return item_pos_b(env)[:, :2].norm(dim=1) > limit
 
 
-def reset_item(env, env_ids: torch.Tensor, ahead: tuple[float, float], side: tuple[float, float]) -> None:
-    """Put the item on the floor ahead of where the robot starts, turned any way. The robot starts at its origin, facing +x."""
+def reset_item(env, env_ids: torch.Tensor, ahead: tuple[float, float], side: tuple[float, float], stick_yaw: float | None = None) -> None:
+    """Put the item on the floor ahead of where the robot starts, turned any way. The robot starts at its origin, facing +x.
+
+    With `stick_yaw`, an item longer than `STICK` lies with its length within that angle [rad] of the way the robot faces:
+    the claw has no wrist, and the walk that brings the robot to a pen lines it up end-on (research 0074).
+    """
     item = env.scene["item"]
     if not isinstance(env_ids, torch.Tensor):  # the first reset names every robot with a slice
         env_ids = torch.arange(env.num_envs, device=env.device)[env_ids]
@@ -255,10 +260,12 @@ def reset_item(env, env_ids: torch.Tensor, ahead: tuple[float, float], side: tup
     r = torch.rand(n, 3, device=env.device)
     origin = env.scene.env_origins[env_ids]
     yaw = (2.0 * r[:, 2] - 1.0) * math.pi
+    half = item_half(env)
+    if stick_yaw is not None and half is not None:
+        yaw = torch.where(half[env_ids, 0] > STICK / 2, yaw * (stick_yaw / math.pi), yaw)
     pose = torch.zeros(n, 7, device=env.device)
     pose[:, 0] = origin[:, 0] + ahead[0] + r[:, 0] * (ahead[1] - ahead[0])
     pose[:, 1] = origin[:, 1] + side[0] + r[:, 1] * (side[1] - side[0])
-    half = item_half(env)
     pose[:, 2] = origin[:, 2] + (ITEM_SIZE / 2 if half is None else half[env_ids, 2])
     pose[:, 5], pose[:, 6] = torch.sin(yaw / 2), torch.cos(yaw / 2)  # x y z w
     item.write_root_pose_to_sim_index(root_pose=pose, env_ids=env_ids)
@@ -767,8 +774,8 @@ def item_table(spawn) -> list[dict]:
     return table
 
 
-def items_spawn() -> sim_utils.MultiAssetSpawnerCfg:
-    """One box of `ITEMS` for each robot, in equal blocks (see `item_index`)."""
+def items_spawn(items: tuple = ITEMS) -> sim_utils.MultiAssetSpawnerCfg:
+    """One box of `items` for each robot, in equal blocks (see `item_index`)."""
     return sim_utils.MultiAssetSpawnerCfg(
         assets_cfg=[
             sim_utils.CuboidCfg(
@@ -779,7 +786,7 @@ def items_spawn() -> sim_utils.MultiAssetSpawnerCfg:
                 physics_material=sim_utils.RigidBodyMaterialCfg(static_friction=0.8, dynamic_friction=0.8),
                 visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(1.0, 0.45, 0.40)),
             )
-            for x, y, z, mass in ITEMS
+            for x, y, z, mass in items
         ],
         random_choice=False,
     )
@@ -1252,3 +1259,34 @@ class GrabRoundStandTwistSeatLevelEnvCfg(GrabRoundStandTwistSeatEnvCfg):
     """Task ``Scorbi-Grab-Round-Stand-Twist-Seat-Level``: Grab-Round-Stand-Twist-Seat with the same reward."""
 
     rewards: GrabLevelRewardsCfg = GrabLevelRewardsCfg()
+
+
+# ── the website's items (research 0074) ───────────────────────────────────
+SITE_ITEMS = ITEMS + (  # what lies on the floor of the website's room (src/sim/home.ts of Autonomous-Robotics), each a box as there
+    (0.0225, 0.0225, 0.0225, 0.008),  # the toy block
+    (0.0225, 0.0225, 0.0225, 0.008),
+    (0.140, 0.0095, 0.0095, 0.006),  # a ballpoint pen, three times so that sticks are 6 of the 16
+    (0.140, 0.0095, 0.0095, 0.006),
+    (0.140, 0.0095, 0.0095, 0.006),
+    (0.120, 0.008, 0.008, 0.005),  # a pencil
+    (0.120, 0.008, 0.008, 0.005),
+    (0.120, 0.008, 0.008, 0.005),
+)
+STICK_YAW = 0.35  # rad: 20 degrees. How far from end-on a pen may lie when the grab starts.
+
+
+@configclass
+class GrabSiteEnvCfg(GrabStandTwistSeatLevelEnvCfg):
+    """Task ``Scorbi-Grab-Site``: Grab-Stand-Twist-Seat-Level with the website's block, pen and pencil beside the eight boxes.
+
+    A pen or pencil lies within 20 degrees of end-on, its middle where a box's would be; the policy is not told which
+    item it has nor how it is turned. The items' contacts have a time constant of 0.01 s (the website's is 0.006 s,
+    which a 5 ms step cannot take).
+    """
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.scene.item.spawn = items_spawn(SITE_ITEMS)
+        twist_contacts(self.scene.item.spawn)
+        stiff_contacts(self.scene.item.spawn)
+        self.events.reset_item.params["stick_yaw"] = STICK_YAW
