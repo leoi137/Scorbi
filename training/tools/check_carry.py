@@ -131,6 +131,11 @@ env_cfg.commands.base_velocity.rel_standing_envs = 0.0
 env_cfg.episode_length_s = 1000.0  # no time up inside a try
 if HANDED:  # a grab may end lying on the floor: touching it is then no fall. A fall here is tipping past 60 degrees
     env_cfg.terminations.base_contact = None
+NET = hasattr(env_cfg.actions, "arm")  # a carry network (scorbi_lab/carrynet.py): the arm and the claw are the policy's, and nothing below moves them
+if NET:
+    assert HANDED, "a carry network starts where a grab's test ended: give --from_state"
+    env_cfg.terminations.item_lost = None  # a lost item is counted below, and the try goes on
+    env_cfg.events.from_bank = None  # every robot gets its own state below
 if args.friction is not None:
     material = env_cfg.scene.item.spawn.physics_material
     material.static_friction = material.dynamic_friction = args.friction
@@ -155,7 +160,7 @@ if args.dt is not None:
 if args.multiccd:
     env_cfg.sim.physics.solver_cfg.enable_multiccd = True
 
-out = {k: getattr(args, k) for k in ("task", "seconds", "num_envs", "item", "claw", "shoulder", "elbow", "friction", "impratio", "condim", "multiccd", "size", "dt", "solref", "arm_seconds", "squeeze")}
+out = {"carry_network": NET, **{k: getattr(args, k) for k in ("task", "seconds", "num_envs", "item", "claw", "shoulder", "elbow", "friction", "impratio", "condim", "multiccd", "size", "dt", "solref", "arm_seconds", "squeeze")}}
 
 with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     import gymnasium as gym

@@ -45,3 +45,34 @@ Both: 1,500 updates from `grab_level_a` at 1,500, noise 0.2, from `/workspace/Sc
 floor is the problem, not the amount of training. Then the recorded tries say which: the fingers do not get low
 enough, the stick is pushed away, or it is pinched and turns out. Boxes under 90%: the sticks cost the boxes, and the
 sticks get their own network as the round items did (0065).
+
+## Results (10 December, 11:40 UTC; both runs ended at 11:25)
+
+Runs `2026-12-10_10-08-37_grab_site_a` and `2026-12-10_10-08-57_grab_site_b`, update 1,500, the grab's test in the
+task's own world: 1,024 tries of 10 s, 64 for each of the 16 items, sight error and friction as trained. Both runs
+are in Drive under `runs/grab/` (76 files, 97.7 MB each, every file verified).
+
+| | `grab_site_a` (seed 1) | `grab_site_b` (seed 2) |
+|---|---|---|
+| Picked up | 99.8% | 100% |
+| Held for 2 s | 99.7% | 100% |
+| Held standing and level for 2 s | 98.8% | 100% |
+| Pen (192 tries), held standing 2 s | 100% | 100% |
+| Pencil (192 tries), held standing 2 s | 100% | 100% |
+| The website's block (128 tries), held standing 2 s | 99.2% | 100% |
+| The eight boxes, held standing 2 s, lowest of the eight | 96.9% (30 x 30 x 18 mm, 30 g) | 100% |
+| Fell | 0.1% | 0 |
+| Legs' share of steps over the rated torque | 11.2% | 8.3% |
+| Claw torque while held: pen, pencil | 0.029, 0.015 N m | 0.028, 0.014 N m |
+
+- **Predicted (80%): boxes and block at 95% or more on both seeds.** Right: 96.9% at the lowest.
+- **Predicted (50%): the pen at 50% or more on one seed.** Right, and far under what happened: 100% on both.
+- **Predicted (40%): the pencil at 40% or more.** Right: 100% on both.
+- **Predicted (60%): the seeds differ by under 5 points on boxes and by more on sticks.** Wrong on the sticks: no difference.
+
+So these fingers do pinch an 8 mm stick whose middle is 4 mm over the floor, in this simulator, when it lies within
+20 degrees of end-on. The squeeze on a stick is a twelfth to a twentieth of the rated torque; the website thread found
+that the kept round-item grab's pen and pencil slide out of so light a hold once the robot walks. Not measured here:
+how far from the grip point the sticks are held, and the website's own test of these two runs (asked for).
+`grab_site_a` held every item in 61 tries of 64 or more in the test that saved its states, so the carry on the
+website's items (`carry_site_a`, 0075) starts from them.
