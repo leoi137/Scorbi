@@ -74,3 +74,9 @@ lost pencil (try 55, forward and turn) shows it working down out of the claw ove
 step is at the grab, not at the hand-over's first second: a stick held nearer its middle and deeper in the claw
 (decided after M's test, 0081). Leg-target blending is dropped: the hand-over loses 4%.
 
+## K `carry_arm_a` (boxes, held states of `grab_level_a`), tested about 19:50 UTC
+
+Kept 83.1% of 1,020, no falls, 88 to 103% of the speed told. By box: 62 and 64% (16 and 20 mm), 75% (30 x 30 x 18 mm,
+30 g), 91 to 96% the rest. Turns 69 and 63%; the other commands 78 to 96%.
+Prediction "K: boxes kept in 85% or more" (40%): wrong by 2 points. "80% or more of the speed" (85%): right.
+

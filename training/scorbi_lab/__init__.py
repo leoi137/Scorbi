@@ -80,6 +80,7 @@ _VARIANTS += [("Scorbi-Carry-Net", "carrynet:CarryNetEnvCfg"), ("Scorbi-Carry-Ne
 _VARIANTS += [("Scorbi-Carry-Gate", "carrynet:CarryGateEnvCfg"), ("Scorbi-Carry-Gate-Site", "carrynet:CarryGateSiteEnvCfg")]  # the item pays only while the command is followed (research 0077)
 _VARIANTS += [("Scorbi-Carry-Net-Site-Light", "carrynet:CarryNetSiteLightEnvCfg")]  # the claw squeezes 0.02 rad at the hand-over, not 0.11 (research 0081)
 _VARIANTS += [("Scorbi-Carry-Net-Site-Light-Fine", "carrynet:CarryNetSiteLightFineEnvCfg")]  # 2 ms steps, as the website (research 0082)
+_VARIANTS += [("Scorbi-Carry-Net-Site-Fine", "carrynet:CarryNetSiteFineEnvCfg")]  # squeeze 0.11 in 2 ms steps (research 0083)
 # Sit and stand up (sit.py): the get-up, told which to do.
 _VARIANTS += [("Scorbi-Sit", "sit:SitEnvCfg")]  # research 0076
 _VARIANTS += [("Scorbi-Sit-Site", "sit:SitSiteEnvCfg"), ("Scorbi-Sit-Site-Stance", "sit:SitSiteStanceEnvCfg")]  # the website's contacts; and a stand that ends in the walk's stance (research 0078)

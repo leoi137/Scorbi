@@ -227,3 +227,15 @@ class CarryNetSiteLightFineEnvCfg(CarryNetSiteLightEnvCfg):
         self.sim.render_interval = self.decimation
         self.scene.contact_forces.update_period = self.sim.dt
 
+
+@configclass
+class CarryNetSiteFineEnvCfg(CarryNetSiteEnvCfg):
+    """Task ``Scorbi-Carry-Net-Site-Fine``: Carry-Net-Site (the claw 0.11 rad past its angle at the hand-over) in 2 ms steps (research 0083)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.sim.dt = 0.002
+        self.decimation = 10
+        self.sim.render_interval = self.decimation
+        self.scene.contact_forces.update_period = self.sim.dt
+

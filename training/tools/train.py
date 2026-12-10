@@ -175,6 +175,12 @@ def start_from(runner: OnPolicyRunner, path: str) -> dict:
             "action_noise": {"saved": saved_noise, "set_to": float(noise) if noise else None}}
 
 
+def term_joints(term, names: list[str]) -> list[str]:
+    """The joints one action term drives, in the order of its actions."""
+    ids = term._joint_ids
+    return [names[int(i)] for i in (range(len(names))[ids] if isinstance(ids, slice) else ids)]
+
+
 def write_manifest(runner: OnPolicyRunner, out: str, started_from: dict | None = None) -> None:
     import importlib.metadata as md
 
@@ -213,7 +219,8 @@ def write_manifest(runner: OnPolicyRunner, out: str, started_from: dict | None =
         "policy_observation_dims": [list(d) for d in u.observation_manager.group_obs_term_dim["policy"]],
         "critic_observations": list(u.observation_manager.active_terms["critic"]),
         "observation_joints": names,
-        "action_joints": [names[i] for i in action._joint_ids],
+        "action_joints": [j for t in u.action_manager._terms.values() for j in term_joints(t, names)],  # every action term, in the order of the policy outputs (a carry network: the legs, then the arm)
+        "action_terms": {k: term_joints(t, names) for k, t in u.action_manager._terms.items()},
         "action_scale": plain(u.cfg.actions.joint_pos.scale),
         "default_joint_pos": dict(zip(names, robot.data.default_joint_pos.torch[0].tolist())),
         "command_ranges": plain(command.ranges),
