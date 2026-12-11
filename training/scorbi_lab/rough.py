@@ -423,3 +423,51 @@ class RoughRest2RareEven3EnvCfg(RoughRest2RareEvenEnvCfg):
         super().__post_init__()
         self.rewards.uneven_feet.weight = -6.0
 
+
+# ── the website's friction cone, and commands down to a crawl (research 0097) ──
+def site_cone(cfg) -> None:
+    """The website's friction cone: elliptic, impratio 100. It holds a loaded foot where the pyramidal cone at impratio 1 lets it creep."""
+    cfg.sim.physics.solver_cfg.cone = "elliptic"
+    cfg.sim.physics.solver_cfg.impratio = 100.0
+
+
+def share_of_asked_speed(env, command_name: str = "base_velocity", asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
+    """Told to walk: the body's speed along the asked direction as a share of the asked speed, 0 to 1.
+
+    The tracking reward is as wide as 0.075 m/s: standing still earns 93% of it at a command of 0.02 m/s, and the walk
+    that was also paid at rest stood still under 0.045 m/s on the website (research 0097). This pays the same for half
+    of 0.02 m/s as for half of 0.4.
+    """
+    command = env.command_manager.get_command(command_name)[:, :2]
+    asked = command.norm(dim=1)
+    along = (env.scene[asset_cfg.name].data.root_lin_vel_b.torch[:, :2] * command).sum(dim=1) / asked.clamp(min=1e-6).square()
+    return along.clamp(0.0, 1.0) * (asked > 1e-6)
+
+
+@configclass
+class RemoteSiteContactsEnvCfg(RemoteEnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-SiteContacts``: the flat remote task with the website's friction cone, to test a walk in."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        site_cone(self)
+
+
+@configclass
+class RemoteRest2SiteEnvCfg(RemoteEnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-Rest2-Site``: the flat remote task in the website's friction cone, with Rest2-Rare's rewards at rest,
+    commands down to 0.02 m/s, and 0.5 a second for the share of the asked speed it walks at.
+
+    The rough task does not run in this cone: `RoughEnvCfg` with `site_cone` stops at its first step with a CUDA illegal
+    memory access (research 0097). The critic is the rough task's, so a rough walk's critic carries over whole.
+    """
+
+    observations: RoughObservationsCfg = RoughObservationsCfg()
+
+    def __post_init__(self):
+        super().__post_init__()
+        site_cone(self)
+        self.commands.base_velocity.min_speed = 0.02
+        self.rewards.feet_share_at_rest = RewTerm(func=feet_share_at_rest, weight=2.0)
+        self.rewards.stance_at_rest = RewTerm(func=stance_at_rest, weight=1.0)
+        self.rewards.share_of_asked_speed = RewTerm(func=share_of_asked_speed, weight=0.5)

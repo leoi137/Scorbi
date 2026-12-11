@@ -125,6 +125,7 @@ parser.add_argument("--ball_mass", type=float, default=0.2, help="kg")
 parser.add_argument("--ball_radius", type=float, default=0.035, help="m")
 parser.add_argument("--detail_at", default="first,last", help="iterations recorded in full detail: a list, first, last, all or none")
 parser.add_argument("--detail_seeds", type=int, default=4, help="clean seeds per cell kept in full detail at the first and last checkpoint; half as many at the others")
+parser.add_argument("--stop_at", type=float, default=None, help="seconds into the try after which every command is zero: a walk that is stopped, to read from the recorded foot contacts how it comes to rest (research 0097). The pass lines of such a batch mean nothing.")
 parser.add_argument("--skip_done", action="store_true", help="skip checkpoints that already have episodes.json")
 parser.add_argument("--task", default=None, help="roll the policy out in another task's world (its ground and physics), such as Scorbi-Velocity-Flat-Remote for a run trained on terrain; needs --batch; only the policy is loaded")
 add_launcher_args(parser)
@@ -434,7 +435,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                         hit_change[k] = torch.maximum(hit_change[k], torch.nan_to_num(d.root_com_vel_w.torch[:, :2] - hit_before[k]).norm(dim=1))
                 hook["t"], hook["k"], hook["action"] = t, 0, actions
                 obs, rew, _, _ = env.step(actions)
-                term.vel_command_b[:] = commands
+                term.vel_command_b[:] = commands if args.stop_at is None or t * 0.02 < args.stop_at else 0.0
                 if detail:
                     detail_buf[2 * t - 1 : 2 * t + 1, :, col("reward_terms")] = u.reward_manager._step_reward
                 snapshot(t)
