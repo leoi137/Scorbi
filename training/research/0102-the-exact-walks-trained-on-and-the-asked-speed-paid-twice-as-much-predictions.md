@@ -113,3 +113,25 @@ W19c fails the flat test in training's own contacts (672 of 736, 64 off course);
 - **Paying 4 a second is worse on every count** (W21): the crawl goes, the flat test breaks, the house ground too.
 - W19's line falls least on the house ground of any walk of the session (553, 542, 506) and misses the left
   sidestep at 0.02 m/s throughout. That is the very hole the website found in C at 0.03.
+
+## Added 12 December 00:05 UTC: the robot lay down while it held the block; fixed on the website, and what training owes
+
+The owner saw it on the live site after the release: holding the block and standing still, the robot went down on
+its belly. The website orb found the cause and shipped the fix at 23:43 UTC (website commit b459ca7).
+
+- **Cause: the idle stand, not today's networks.** After 0.3 s with no key the sit network's stand takes the legs,
+  with an item in the claw too. The stand reads the claw's angle and was trained with the claw shut (-0.38 rad).
+  The block holds the claw open at -0.05 rad; reading that, the stand folds the legs. The pen (-0.31) and the pencil
+  (-0.34) nearly shut it, so they never went down. Fed the pen's claw angle while holding the block, the stand
+  keeps the body up in 21 of 21 tries; the arm's pose and the stoop of the grab do not matter.
+- **It is as old as the idle stand** (website commit 15405f9, the morning of 11 December): with the walk and sit
+  before today's release the block went down 8 of 8 times too, at 43 mm; the tidy sit lays it lower, 37 mm.
+- **Fix:** the idle stand waits while the claw holds something; walk C rests on four feet by itself meanwhile.
+  A new line of the website's test ("still with" each item: 3 s with no key after the grab and after the carry,
+  body at 50 mm or more and within 20° of upright in every try): 0 of 31 before, 31 of 31 after for the block. The
+  rest of the full site test is unchanged.
+- **My guess was wrong in its cause.** I said the arm's pose, out and holding; it was one input, the claw's angle.
+  And it was not new with the tidy sit, as I implied to the owner.
+- **What training owes:** a stand or sit network that is to work while the claw holds something has to see the claw
+  open in training. None of the session's sit networks did. The fourth time this session that a network met an
+  input on the site it had never been given.
