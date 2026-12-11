@@ -32,7 +32,7 @@ from isaaclab.managers import RewardTermCfg as RewTerm
 from isaaclab.utils.noise import UniformNoiseCfg as Unoise
 
 from .env_cfg import ObservationsCfg, TerminationsCfg
-from .ladder import Ladder2SpeedRewardsCfg
+from .ladder import FEET_SENSOR, LEGS, Ladder2SpeedRewardsCfg, _feet_down
 from .ground import foot_forces, foot_grip, ground, ground_scan, height_above_ground, terrain_levels
 from .production import RemoteEnvCfg
 from .terrain import house_terrain
@@ -316,3 +316,59 @@ class RemoteOldJointsEnvCfg(RemoteEnvCfg):
     """Task ``Scorbi-Velocity-Flat-Remote-OldJoints``: the flat task with the same old readings, to test such a policy on a flat floor."""
 
     observations: FlatOldJointsObservationsCfg = FlatOldJointsObservationsCfg()
+
+
+# ── four feet on the floor at rest, and feet that share a walk (research 0092) ──
+def _told_to_stand(env, command_name: str) -> torch.Tensor:
+    return env.command_manager.get_command(command_name).abs().sum(dim=1) < 1e-6
+
+
+def feet_down_at_rest(env, sensor_cfg: SceneEntityCfg = FEET_SENSOR, command_name: str = "base_velocity") -> torch.Tensor:
+    """Told to stand: the share of the four feet that press on the floor.
+
+    The walk was paid for the speed it is told and for nothing at rest: at 4,000 updates it stood on three feet in 32
+    tries of 32, and the owner saw it on the website (research 0091).
+    """
+    return _feet_down(env, sensor_cfg).float().mean(dim=1) * _told_to_stand(env, command_name)
+
+
+def stance_at_rest(env, asset_cfg: SceneEntityCfg = LEGS, command_name: str = "base_velocity", slack: float = 0.5) -> torch.Tensor:
+    """Told to stand: 1 with the 12 leg joints at the stance, less in a straight line with their mean distance [rad], 0 at `slack`."""
+    data = env.scene[asset_cfg.name].data
+    away = (data.joint_pos.torch[:, asset_cfg.joint_ids] - data.default_joint_pos.torch[:, asset_cfg.joint_ids]).abs().mean(dim=1)
+    return (1.0 - away / slack).clamp(min=0.0) * _told_to_stand(env, command_name)
+
+
+def uneven_feet(env, sensor_cfg: SceneEntityCfg = FEET_SENSOR, command_name: str = "base_velocity", seconds: float = 2.0) -> torch.Tensor:
+    """Told to move: how unevenly the four feet have shared the floor over about the last `seconds`.
+
+    Each foot's share of the time on the floor is kept as a running mean; this is the spread (standard deviation) of
+    the four. At 0.18 m/s the kept walk's feet were down 40, 50, 72 and 85% of the time: it limps (research 0091).
+    """
+    down = _feet_down(env, sensor_cfg).float()
+    if not hasattr(env, "_feet_share"):
+        env._feet_share = torch.full_like(down, 0.5)
+    env._feet_share[env.episode_length_buf <= 1] = 0.5
+    env._feet_share += env.step_dt / seconds * (down - env._feet_share)
+    return env._feet_share.std(dim=1) * ~_told_to_stand(env, command_name)
+
+
+@configclass
+class RoughRestEnvCfg(RoughEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Rest``: Rough, told to stand twice as often (20%), and paid there for four feet down (1 a second) and the stance (0.5)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.commands.base_velocity.rel_standing_envs = 0.2
+        self.rewards.feet_down_at_rest = RewTerm(func=feet_down_at_rest, weight=1.0)
+        self.rewards.stance_at_rest = RewTerm(func=stance_at_rest, weight=0.5)
+
+
+@configclass
+class RoughRestEvenEnvCfg(RoughRestEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Rest-Even``: Rough-Rest, and a cost of 2 a second times the spread of the feet's shares of the floor while moving."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.uneven_feet = RewTerm(func=uneven_feet, weight=-2.0)
+
