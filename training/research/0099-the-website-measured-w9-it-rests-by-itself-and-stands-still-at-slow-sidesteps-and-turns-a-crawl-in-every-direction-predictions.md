@@ -103,3 +103,18 @@ walks none of the four at 0.02 m/s and no turn (0, 0, 0 and 10 of 32 robots).
 
 **What would count as wrong.** The flip rate unchanged: the cost is still too small, or the busy legs are not a matter
 of the action's change at all but of the step length, and the lever is the time a foot spends in the air.
+
+## Added 17:50 UTC, before any result: each of the three trained on
+
+All three train at once at 228 and 113 of 1,000 updates and will be done and tested by about 18:45 UTC; the next look
+is at 19:35. So each lane goes on by itself: the same task and seed from the run's own update 1,000, for 1,000 more.
+
+- **W13b `flat_rest2_site_crawl2_a2`**, **W14b `flat_rest2_site_crawl2_b2`**, **W15b `flat_rest2_site_crawl2_calm_a2`**.
+
+The run records of W13, W14 and W15 say research 0098; they belong to this note.
+
+| Prediction | How sure |
+|---|---|
+| Each walks as many of the 16 commands at 2,000 as at 1,000, or more. | 65% |
+| One of the three or more walks 15 of the 16 at 2,000. | 35% |
+| Each passes the whole flat test at its 2,000. | 60% |
