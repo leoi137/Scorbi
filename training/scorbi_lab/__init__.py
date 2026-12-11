@@ -89,6 +89,7 @@ _VARIANTS += [("Scorbi-Sit-Tidy", "sit:SitTidyEnvCfg")]  # the legs folded alike
 _VARIANTS += [("Scorbi-Velocity-Rough-Rest", "rough:RoughRestEnvCfg"), ("Scorbi-Velocity-Rough-Rest-Even", "rough:RoughRestEvenEnvCfg")]  # four feet at rest; and feet that share a walk (research 0092)
 _VARIANTS += [("Scorbi-Sit-Tidy-Close", "sit:SitTidyCloseEnvCfg")]  # the pose fitted to where the belly rests, and paid for being close (research 0093)
 _VARIANTS += [("Scorbi-Velocity-Rough-Rest2", "rough:RoughRest2EnvCfg"), ("Scorbi-Velocity-Rough-Rest2-Rare", "rough:RoughRest2RareEnvCfg")]  # at rest the least loaded foot carries its share (research 0094)
+_VARIANTS += [("Scorbi-Velocity-Rough-Rest2-Rare-Even", "rough:RoughRest2RareEvenEnvCfg")]  # and feet that share a walk (research 0095)
 # Sit and stand up (sit.py): the get-up, told which to do.
 _VARIANTS += [("Scorbi-Sit", "sit:SitEnvCfg")]  # research 0076
 _VARIANTS += [("Scorbi-Sit-Site", "sit:SitSiteEnvCfg"), ("Scorbi-Sit-Site-Stance", "sit:SitSiteStanceEnvCfg")]  # the website's contacts; and a stand that ends in the walk's stance (research 0078)

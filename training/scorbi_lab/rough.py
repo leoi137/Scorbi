@@ -405,3 +405,12 @@ class RoughRest2RareEnvCfg(RoughRest2EnvCfg):
 
     standing_share: float = 0.1
 
+
+@configclass
+class RoughRest2RareEvenEnvCfg(RoughRest2RareEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Rest2-Rare-Even``: Rough-Rest2-Rare and 0092's cost on feet that share the floor unevenly while moving (research 0095)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.uneven_feet = RewTerm(func=uneven_feet, weight=-2.0)
+
