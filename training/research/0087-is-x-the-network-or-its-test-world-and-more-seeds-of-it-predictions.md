@@ -28,7 +28,7 @@ On the lane Y leaves (about 02:35 UTC), in this order:
 **What would count as wrong.** S reaches 87% in X's world: the gain was the test world, training on the stiffer
 contacts adds nothing, and X on the website will sit at S's 161. Seed 2 lands near 78%: X was a lucky seed.
 
-## The website's test of X `carry_match_siteb_a` (about 02:10 UTC 11 December; `grab_site_b` grabbing, 64 tries an item, 8 a key)
+## The website's test of X `carry_match_siteb_a` (about 01:45 UTC 11 December; `grab_site_b` grabbing, 64 tries an item, 8 a key)
 
 | | Block | Pen | Pencil | All | A and D | Other keys | Out of the claw before any key |
 |---|---|---|---|---|---|---|---|
@@ -51,6 +51,7 @@ decides the count; the turn rate is** (0085). What the recipes do change is wher
 of its own grab, a carry stops dropping sticks in the lift and passes the drops, and then loses as many more in the
 turns.
 
-`carry_match_siteb_c` (seed 3) is not run: a third seed of a recipe that ties cannot move the count. Seed 2 was
-45 minutes in and runs on, for the spread. The cross-tests stay.
+`carry_match_siteb_c` (seed 3) is not run, and `carry_match_siteb_b` (seed 2) was stopped 12 minutes in, at about
+update 85: further seeds of a recipe that ties cannot move the count, and with one run fewer on the GPU the two
+carries on `grab_site_fine_a`'s holds (0085, 0086) finish sooner. The seed prediction falls away. The cross-tests stay.
 
