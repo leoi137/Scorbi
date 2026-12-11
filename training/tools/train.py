@@ -101,7 +101,22 @@ def start_from(runner: OnPolicyRunner, path: str) -> dict:
     saved = torch.load(path, map_location=runner.device, weights_only=False)
     actor, actor_state, remembered = runner.alg._raw_actor, dict(saved["actor_state_dict"]), None
     had, has = actor_state["mlp.0.weight"].shape[1], actor.state_dict()["mlp.0.weight"].shape[1]
-    if has != had:
+    if os.environ.get("SCORBI_START_APPEND"):  # a wider policy: its new inputs and its new actions come after the saved ones (carrynet.py)
+        now = actor.state_dict()
+        arm_units = int(os.environ.get("SCORBI_ARM_UNITS", 0))  # research 0079: hidden units of the arm's own, beside the saved walk's
+        last = max(int(k.split(".")[1]) for k in now if k.startswith("mlp.") and k.endswith(".weight"))
+        for key, old in list(actor_state.items()):
+            new = now[key]
+            if new.shape == old.shape:
+                continue
+            assert new.dim() == old.dim() and all(a >= b for a, b in zip(new.shape, old.shape)), f"{key}: saved {tuple(old.shape)} does not fit inside {tuple(new.shape)}"
+            fill = torch.ones_like(new) if key.endswith(("_var", "_std")) else torch.full_like(new, float(old.mean())) if key.endswith("std_param") else torch.zeros_like(new)
+            fill[tuple(slice(0, n) for n in old.shape)] = old
+            if arm_units and key.startswith("mlp.") and int(key.split(".")[1]) != last:
+                fill[old.shape[0]:] = new[old.shape[0]:]  # the arm's hidden units start with fresh weights; the saved units read nothing from them
+            actor_state[key] = fill
+        remembered = {"appended": True, "inputs": [had, has], "actions": [saved["actor_state_dict"]["distribution.std_param"].shape[-1], now["distribution.std_param"].shape[-1]]}
+    elif has != had:
         source, newest = newest_readings(runner.env.unwrapped)
         assert len(source) == has and max(source) + 1 == had, f"the policy has {has} inputs, the saved one {had}, and they are not readings of the same terms"
         live = torch.tensor(newest, device=runner.device)
@@ -119,8 +134,24 @@ def start_from(runner: OnPolicyRunner, path: str) -> dict:
     if noise:
         actor_state["distribution.std_param"] = torch.full_like(actor_state["distribution.std_param"], float(noise))
     actor.load_state_dict(actor_state, strict=True)
+    if remembered and os.environ.get("SCORBI_ARM_UNITS"):
+        # The saved policy stays as it is (research 0079): its rows of every layer get no gradient, so the legs do what the saved walk does.
+        # Only the rows after them learn: the arm's hidden units and the arm's three actions.
+        for name, p in actor.named_parameters():
+            old = saved["actor_state_dict"].get(name)
+            if old is not None and name.startswith(("mlp.", "distribution.std_param")):
+                mask = torch.ones_like(p)
+                mask[: old.shape[0]] = 0.0
+                p.register_hook(lambda g, m=mask: g * m)
+        legs_noise = float(os.environ.get("SCORBI_LEGS_NOISE", 0.05))
+        with torch.no_grad():
+            actor.distribution.std_param[..., : remembered["actions"][0]] = legs_noise
+        if getattr(actor, "obs_normalizer", None) is not None:
+            actor.obs_normalizer.update = lambda *a, **k: None  # the walk's inputs keep the walk's scaling
+        remembered["saved_rows_frozen"] = {"arm_units": int(os.environ["SCORBI_ARM_UNITS"]), "legs_noise": legs_noise, "normaliser_frozen": True}
     critic = runner.alg._raw_critic
     state, widened = critic.state_dict(), {}
+    shared = int(os.environ.get("SCORBI_START_CRITIC_SHARED", 0))  # with SCORBI_START_APPEND: how many of the saved critic's first inputs are this critic's first
     for key, old in saved["critic_state_dict"].items():
         new = state[key]
         if new.shape == old.shape:
@@ -130,11 +161,24 @@ def start_from(runner: OnPolicyRunner, path: str) -> dict:
             fill[..., : old.shape[-1]] = old
             state[key] = fill
             widened[key] = [old.shape[-1], new.shape[-1]]
+        elif shared and new.shape[:-1] == old.shape[:-1]:
+            # The saved critic also had inputs this one has not (the walk's view of the ground, which reads 0 on a flat floor):
+            # its first `shared` inputs are this critic's first, and they keep their weights and normaliser.
+            fill = torch.ones_like(new) if key.endswith(("_var", "_std")) else torch.zeros_like(new)
+            fill[..., :shared] = old[..., :shared]
+            state[key] = fill
+            widened[key] = {"saved": old.shape[-1], "kept_first": shared, "now": new.shape[-1]}
         else:
             raise ValueError(f"{key}: saved {tuple(old.shape)} does not fit {tuple(new.shape)}")
     critic.load_state_dict(state, strict=True)
     return {"file": os.path.abspath(path), "sha256": sha256(path), "saved_iteration": saved.get("iter"), "critic_inputs_widened": widened, "policy_inputs_widened": remembered,
             "action_noise": {"saved": saved_noise, "set_to": float(noise) if noise else None}}
+
+
+def term_joints(term, names: list[str]) -> list[str]:
+    """The joints one action term drives, in the order of its actions."""
+    ids = term._joint_ids
+    return [names[int(i)] for i in (range(len(names))[ids] if isinstance(ids, slice) else ids)]
 
 
 def write_manifest(runner: OnPolicyRunner, out: str, started_from: dict | None = None) -> None:
@@ -175,7 +219,8 @@ def write_manifest(runner: OnPolicyRunner, out: str, started_from: dict | None =
         "policy_observation_dims": [list(d) for d in u.observation_manager.group_obs_term_dim["policy"]],
         "critic_observations": list(u.observation_manager.active_terms["critic"]),
         "observation_joints": names,
-        "action_joints": [names[i] for i in action._joint_ids],
+        "action_joints": [j for t in u.action_manager._terms.values() for j in term_joints(t, names)],  # every action term, in the order of the policy outputs (a carry network: the legs, then the arm)
+        "action_terms": {k: term_joints(t, names) for k, t in u.action_manager._terms.items()},
         "action_scale": plain(u.cfg.actions.joint_pos.scale),
         "default_joint_pos": dict(zip(names, robot.data.default_joint_pos.torch[0].tolist())),
         "command_ranges": plain(command.ranges),

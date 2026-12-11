@@ -116,7 +116,8 @@ class LegActionWithScriptedArm(JointPositionAction):
 
     def apply_actions(self):
         super().apply_actions()
-        self._asset.set_joint_position_target_index(target=self.arm_target, joint_ids=self._arm_joint_ids)
+        if self.cfg.arm_scripted:
+            self._asset.set_joint_position_target_index(target=self.arm_target, joint_ids=self._arm_joint_ids)
 
     def reset(self, env_ids=None) -> None:
         super().reset(env_ids)
@@ -139,6 +140,8 @@ class LegActionWithScriptedArm(JointPositionAction):
 class LegActionWithScriptedArmCfg(JointPositionActionCfg):
     class_type: type = LegActionWithScriptedArm
 
+    arm_scripted: bool = True
+    """False: this term leaves the arm's targets alone, and another action term drives the arm (carrynet.py)."""
     arm_poses: dict[str, tuple[float, float, float]] | None = None
     """Arm poses to start in and move between: name -> (arm_shoulder, arm_elbow, claw) in rad. None holds the standing pose."""
     arm_change_every_s: float = 8.0

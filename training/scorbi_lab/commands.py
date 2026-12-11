@@ -40,3 +40,18 @@ class ScorbiVelocityCommandCfg(UniformVelocityCommandCfg):
 
     slow_scale: float = 0.3
     """How wide the slow robots' ranges are, as a share of `ranges`."""
+
+    rel_crawl_envs: float = 0.0
+    """Share of the robots told to crawl: two in three walk in a direction drawn all the way round at a speed from
+    `crawl_speed`, without turning; one in three turns on the spot at a rate from `crawl_turn`, either way.
+
+    The website asks for these (its bumper sliding the robot along a wall, a light push on the touch joystick), and
+    the walks trained without them stand still there (research 0099). Zero leaves the sampling as it was.
+    """
+
+    crawl_speed: tuple[float, float] = (0.02, 0.07)
+    """[m/s]"""
+
+    crawl_turn: tuple[float, float] = (0.1, 0.3)
+    """[rad/s]"""
+

@@ -125,6 +125,8 @@ parser.add_argument("--ball_mass", type=float, default=0.2, help="kg")
 parser.add_argument("--ball_radius", type=float, default=0.035, help="m")
 parser.add_argument("--detail_at", default="first,last", help="iterations recorded in full detail: a list, first, last, all or none")
 parser.add_argument("--detail_seeds", type=int, default=4, help="clean seeds per cell kept in full detail at the first and last checkpoint; half as many at the others")
+parser.add_argument("--crawl", action="store_true", help="the slow commands the website asks for and no others: 0.02 and 0.04 m/s each way, two diagonals, two of its bumper's slides along a door frame, and turns of 0.15 and 0.25 rad/s (research 0099); needs --batch")
+parser.add_argument("--stop_at", type=float, default=None, help="seconds into the try after which every command is zero: a walk that is stopped, to read from the recorded foot contacts how it comes to rest (research 0097). A try of such a batch passes when it has not fallen and every foot is on the floor 3 s after the stop.")
 parser.add_argument("--skip_done", action="store_true", help="skip checkpoints that already have episodes.json")
 parser.add_argument("--task", default=None, help="roll the policy out in another task's world (its ground and physics), such as Scorbi-Velocity-Flat-Remote for a run trained on terrain; needs --batch; only the policy is loaded")
 add_launcher_args(parser)
@@ -188,6 +190,12 @@ batch = args.batch or ("do_nothing" if args.do_nothing else "training_noise" if 
 cells = [(name, cmd, SHOVE_SPEED if shoved else 0.0, skill) for name, cmd, shoved, skill in CELLS if args.cells is None or name in args.cells.split(",")]
 if args.sweep:  # how well a speed between the tested ones is held: the remote control's question
     cells = [(f"{'forward' if float(v) >= 0 else 'backward'}_sweep_{round(abs(float(v)) * 100):03d}", (float(v), 0.0, 0.0), 0.0, "2 FIRST STEPS" if float(v) >= 0 else "6 MOONWALK") for v in args.sweep.split(",")]
+if args.crawl:
+    CRAWL = [("forward_002", (0.02, 0.0, 0.0)), ("forward_004", (0.04, 0.0, 0.0)), ("backward_002", (-0.02, 0.0, 0.0)), ("backward_004", (-0.04, 0.0, 0.0)),
+             ("left_002", (0.0, 0.02, 0.0)), ("left_004", (0.0, 0.04, 0.0)), ("right_002", (0.0, -0.02, 0.0)), ("right_004", (0.0, -0.04, 0.0)),
+             ("diagonal_left_004", (0.03, 0.03, 0.0)), ("diagonal_right_004", (0.03, -0.03, 0.0)), ("door_slide_left", (0.023, 0.069, 0.0)), ("door_slide_q", (0.040, 0.038, 0.0)),
+             ("turn_left_015", (0.0, 0.0, 0.15)), ("turn_right_015", (0.0, 0.0, -0.15)), ("turn_left_025", (0.0, 0.0, 0.25)), ("turn_right_025", (0.0, 0.0, -0.25))]
+    cells = [("crawl_" + name, cmd, 0.0, "2 FIRST STEPS") for name, cmd in CRAWL]
 if args.shove_speeds:  # the same two shoved commands at harder shoves: forward_shoved_30 is 0.30 m/s
     cells = [(f"{name}_{round(float(v) * 100):02d}", cmd, float(v), skill) for v in args.shove_speeds.split(",") for name, cmd, shoved, skill in CELLS if shoved]
 BALL = bool(args.ball_speeds)
@@ -434,7 +442,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                         hit_change[k] = torch.maximum(hit_change[k], torch.nan_to_num(d.root_com_vel_w.torch[:, :2] - hit_before[k]).norm(dim=1))
                 hook["t"], hook["k"], hook["action"] = t, 0, actions
                 obs, rew, _, _ = env.step(actions)
-                term.vel_command_b[:] = commands
+                term.vel_command_b[:] = commands if args.stop_at is None or t * 0.02 < args.stop_at else 0.0
                 if detail:
                     detail_buf[2 * t - 1 : 2 * t + 1, :, col("reward_terms")] = u.reward_manager._step_reward
                 snapshot(t)
@@ -596,6 +604,13 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
 
         success = [passes(i) for i in range(N)]
         labels = [label(i, success[i]) for i in range(N)]
+        rested = None
+        if args.stop_at is not None:  # a stopped walk is judged by how it comes to rest, not by the walk it has stopped doing (research 0098)
+            at = int(round((args.stop_at + 3.0) / 0.02))
+            rested = feet[at - 10 : at + 10].all(axis=(0, 2))  # every foot on the floor for 0.4 s around 3 s after the stop
+            for i in range(N):
+                if not fell[i]:
+                    success[i], labels[i] = bool(rested[i]), None if rested[i] else "three_feet_after_stop"
         failed = [i for i in range(N) if labels[i] and labels[i] != "glitch"]
         counts = {name: labels.count(name) for name in sorted({x for x in labels if x})}
         progress = np.where(fell, n["fell_step"] / STEPS, np.clip([achieved[i, int(np.argmax(np.abs(cmd_np[i])))] / (cmd_np[i, int(np.argmax(np.abs(cmd_np[i])))] or 1.0) if cmd_np[i].any() else 0.0 for i in range(N)], 0, 1))
@@ -644,6 +659,10 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                 "share_of_time_at_limit_max": float(limit_share[i].max()),
                 "pushes": pushes.get(i, []),
             })
+
+        if rested is not None:
+            for e in episodes:
+                e["stopped_at_seconds"], e["four_feet_3_s_after_stop"] = args.stop_at, bool(rested[e["index"]])
 
         # ── the gait, read from the foot contacts of the forward cells ──────
         gait, gait_stats = None, None

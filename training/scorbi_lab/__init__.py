@@ -66,6 +66,8 @@ _VARIANTS += [("Scorbi-Grab-Stand-Twist", "grab:GrabStandTwistEnvCfg"), ("Scorbi
 _VARIANTS += [("Scorbi-Grab-Stand-Twist-Seat", "grab:GrabStandTwistSeatEnvCfg")]  # a reward for holding the item at the grip point (research 0070)
 _VARIANTS += [("Scorbi-Grab-Stand-Twist-Seat-Stiff", "grab:GrabStandTwistSeatStiffEnvCfg"), ("Scorbi-Grab-Round-Stand-Twist-Seat", "grab:GrabRoundStandTwistSeatEnvCfg")]  # stiffer item contacts; the seat for round items (research 0071)
 _VARIANTS += [("Scorbi-Grab-Stand-Twist-Seat-Level", "grab:GrabStandTwistSeatLevelEnvCfg"), ("Scorbi-Grab-Round-Stand-Twist-Seat-Level", "grab:GrabRoundStandTwistSeatLevelEnvCfg")]  # a reward for holding with the body level (research 0072)
+_VARIANTS += [("Scorbi-Grab-Site", "grab:GrabSiteEnvCfg")]  # the website's block, pen and pencil beside the eight boxes (research 0074)
+_VARIANTS += [("Scorbi-Grab-Site-Fine", "grab:GrabSiteFineEnvCfg")]  # 2 ms steps and the website item contacts (research 0084)
 # Get up (getup.py): dropped turned any way, all 15 joints.
 _VARIANTS += [("Scorbi-GetUp", "getup:GetUpEnvCfg")]
 _VARIANTS += [("Scorbi-GetUp-Lie", "getup:GetUpLieEnvCfg")]  # let go clear of the floor, and the policy only has it once it lies
@@ -74,6 +76,32 @@ _VARIANTS += [("Scorbi-GetUp-Lie-Rated-Self", "getup:GetUpLieRatedSelfEnvCfg")] 
 # Carry (carry.py): the walk's task with an item in the claw. A test's task.
 _VARIANTS += [("Scorbi-Carry", "carry:CarryEnvCfg")]
 _VARIANTS += [("Scorbi-Carry-Items", "carry:CarryItemsEnvCfg"), ("Scorbi-Carry-Round", "carry:CarryRoundEnvCfg")]  # the grab's items, for a carry that starts where a grab ended
+# The carry as one network (carrynet.py): the walk made wider, with the arm and the claw its own.
+_VARIANTS += [("Scorbi-Carry-Net", "carrynet:CarryNetEnvCfg"), ("Scorbi-Carry-Net-Site", "carrynet:CarryNetSiteEnvCfg")]  # the eight boxes; the website's items too (research 0075)
+_VARIANTS += [("Scorbi-Carry-Gate", "carrynet:CarryGateEnvCfg"), ("Scorbi-Carry-Gate-Site", "carrynet:CarryGateSiteEnvCfg")]  # the item pays only while the command is followed (research 0077)
+_VARIANTS += [("Scorbi-Carry-Net-Site-Light", "carrynet:CarryNetSiteLightEnvCfg")]  # the claw squeezes 0.02 rad at the hand-over, not 0.11 (research 0081)
+_VARIANTS += [("Scorbi-Carry-Net-Site-Light-Fine", "carrynet:CarryNetSiteLightFineEnvCfg")]  # 2 ms steps, as the website (research 0082)
+_VARIANTS += [("Scorbi-Carry-Net-Site-Fine", "carrynet:CarryNetSiteFineEnvCfg")]  # squeeze 0.11 in 2 ms steps (research 0083)
+_VARIANTS += [("Scorbi-Carry-Net-Site-Fine-Ease", "carrynet:CarryNetSiteFineEaseEnvCfg"), ("Scorbi-Carry-Net-Site-Match", "carrynet:CarryNetSiteMatchEnvCfg")]  # the lift over 0.6 s; the website item contacts (research 0084)
+_VARIANTS += [("Scorbi-Carry-Net-Site-Match-Firm", "carrynet:CarryNetSiteMatchFirmEnvCfg"), ("Scorbi-Carry-Net-Site-Match-Firmer", "carrynet:CarryNetSiteMatchFirmerEnvCfg")]  # a hold of 0.18 or 0.30 N m is paid for (research 0089)
+_VARIANTS += [("Scorbi-Carry-Net-Site-Match-Still", "carrynet:CarryNetSiteMatchStillEnvCfg")]  # an item that has not crept from its hand-over is paid for (research 0090)
+_VARIANTS += [("Scorbi-Sit-Tidy", "sit:SitTidyEnvCfg")]  # the legs folded alike when sat, as the website's scripted sit (research 0091)
+_VARIANTS += [("Scorbi-Velocity-Rough-Rest", "rough:RoughRestEnvCfg"), ("Scorbi-Velocity-Rough-Rest-Even", "rough:RoughRestEvenEnvCfg")]  # four feet at rest; and feet that share a walk (research 0092)
+_VARIANTS += [("Scorbi-Sit-Tidy-Close", "sit:SitTidyCloseEnvCfg")]  # the pose fitted to where the belly rests, and paid for being close (research 0093)
+_VARIANTS += [("Scorbi-Velocity-Rough-Rest2", "rough:RoughRest2EnvCfg"), ("Scorbi-Velocity-Rough-Rest2-Rare", "rough:RoughRest2RareEnvCfg")]  # at rest the least loaded foot carries its share (research 0094)
+_VARIANTS += [("Scorbi-Velocity-Rough-Rest2-Rare-Even", "rough:RoughRest2RareEvenEnvCfg")]  # and feet that share a walk (research 0095)
+_VARIANTS += [("Scorbi-Velocity-Rough-Rest2-Rare-Even3", "rough:RoughRest2RareEven3EnvCfg")]  # three times the cost on uneven feet (research 0096)
+_VARIANTS += [("Scorbi-Velocity-Flat-Remote-SiteContacts", "rough:RemoteSiteContactsEnvCfg"), ("Scorbi-Velocity-Flat-Remote-Rest2-Site", "rough:RemoteRest2SiteEnvCfg")]  # the website cone; commands down to a crawl (research 0097)
+_VARIANTS += [("Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl", "rough:RemoteRest2SiteCrawlEnvCfg")]  # the share of the asked speed paid four times as much (research 0098)
+_VARIANTS += [("Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2", "rough:RemoteRest2SiteCrawl2EnvCfg")]  # one command in five a crawl in any direction or a slow turn (research 0099)
+_VARIANTS += [("Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm", "rough:RemoteRest2SiteCrawl2CalmEnvCfg")]  # Crawl2 with the action's change costing four times as much (research 0099)
+_VARIANTS += [("Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Paired", "rough:RemoteRest2SiteCrawl2PairedEnvCfg"), ("Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm-Paired", "rough:RemoteRest2SiteCrawl2CalmPairedEnvCfg")]  # swings that last, after a stance as long (research 0100)
+_VARIANTS += [("Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm-Exact", "rough:RemoteRest2SiteCrawl2CalmExactEnvCfg")]  # paid for the asked speed and turn rate and no more (research 0101)
+_VARIANTS += [("Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm-Exact4", "rough:RemoteRest2SiteCrawl2CalmExact4EnvCfg")]  # the two near-the-asked terms paid 4 a second (research 0102)
+# Sit and stand up (sit.py): the get-up, told which to do.
+_VARIANTS += [("Scorbi-Sit", "sit:SitEnvCfg")]  # research 0076
+_VARIANTS += [("Scorbi-Sit-Site", "sit:SitSiteEnvCfg"), ("Scorbi-Sit-Site-Stance", "sit:SitSiteStanceEnvCfg")]  # the website's contacts; and a stand that ends in the walk's stance (research 0078)
+_VARIANTS += [("Scorbi-Sit-Site-Soon", "sit:SitSiteSoonEnvCfg")]  # the stance pays most in the first second after being told to stand (research 0080)
 for _id, _cfg in _VARIANTS:
     gym.register(
         id=_id,

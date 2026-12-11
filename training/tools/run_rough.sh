@@ -23,7 +23,8 @@ mkdir -p "$D/scorbi/terrain"
 # One robot per tile is kept with the ground under it (terrain/walks_<iteration>/), so render.py can draw any piece and level later.
 H=0
 for it in ${TEST_AT//,/ }; do
-  uv run python $T/check_terrain.py --task "${HOUSE_TASK:-Scorbi-Velocity-Flat-Remote}" --kind house --contacts newton --tile 2.1 --cols 20 --num_envs 4096 --driver policy --run "$D" --iteration "$it" --out "$D/scorbi/terrain/house_$it.json" --record_dir "$D/scorbi/terrain/walks_$it" > $L/$NAME.house_$it.log 2>&1 || H=1
+  # One house test at a time on the GPU: two at once stopped with Warp CUDA error 700, twice (research 0099).
+  flock $L/house.lock uv run python $T/check_terrain.py --task "${HOUSE_TASK:-Scorbi-Velocity-Flat-Remote}" --kind house --contacts newton --tile 2.1 --cols 20 --num_envs 4096 --driver policy --run "$D" --iteration "$it" --out "$D/scorbi/terrain/house_$it.json" --record_dir "$D/scorbi/terrain/walks_$it" > $L/$NAME.house_$it.log 2>&1 || H=1
 done
 # The flat floor of every run before December 2026, all commands: a walk trained on rough ground must not be worse here.
 uv run python $T/evaluate.py --run "$D" --task "${FLAT_TASK:-Scorbi-Velocity-Flat-Remote}" --batch flat --iterations "${FLAT_AT:-last}" --detail_at last > $L/$NAME.flat.log 2>&1; F=$?

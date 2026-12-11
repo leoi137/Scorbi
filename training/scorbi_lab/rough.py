@@ -32,7 +32,7 @@ from isaaclab.managers import RewardTermCfg as RewTerm
 from isaaclab.utils.noise import UniformNoiseCfg as Unoise
 
 from .env_cfg import ObservationsCfg, TerminationsCfg
-from .ladder import Ladder2SpeedRewardsCfg
+from .ladder import FEET_SENSOR, LEGS, Ladder2SpeedRewardsCfg, _feet_down
 from .ground import foot_forces, foot_grip, ground, ground_scan, height_above_ground, terrain_levels
 from .production import RemoteEnvCfg
 from .terrain import house_terrain
@@ -316,3 +316,272 @@ class RemoteOldJointsEnvCfg(RemoteEnvCfg):
     """Task ``Scorbi-Velocity-Flat-Remote-OldJoints``: the flat task with the same old readings, to test such a policy on a flat floor."""
 
     observations: FlatOldJointsObservationsCfg = FlatOldJointsObservationsCfg()
+
+
+# ── four feet on the floor at rest, and feet that share a walk (research 0092) ──
+def _told_to_stand(env, command_name: str) -> torch.Tensor:
+    return env.command_manager.get_command(command_name).abs().sum(dim=1) < 1e-6
+
+
+def feet_down_at_rest(env, sensor_cfg: SceneEntityCfg = FEET_SENSOR, command_name: str = "base_velocity") -> torch.Tensor:
+    """Told to stand: the share of the four feet that press on the floor.
+
+    The walk was paid for the speed it is told and for nothing at rest: at 4,000 updates it stood on three feet in 32
+    tries of 32, and the owner saw it on the website (research 0091).
+    """
+    return _feet_down(env, sensor_cfg).float().mean(dim=1) * _told_to_stand(env, command_name)
+
+
+def stance_at_rest(env, asset_cfg: SceneEntityCfg = LEGS, command_name: str = "base_velocity", slack: float = 0.5) -> torch.Tensor:
+    """Told to stand: 1 with the 12 leg joints at the stance, less in a straight line with their mean distance [rad], 0 at `slack`."""
+    data = env.scene[asset_cfg.name].data
+    away = (data.joint_pos.torch[:, asset_cfg.joint_ids] - data.default_joint_pos.torch[:, asset_cfg.joint_ids]).abs().mean(dim=1)
+    return (1.0 - away / slack).clamp(min=0.0) * _told_to_stand(env, command_name)
+
+
+def uneven_feet(env, sensor_cfg: SceneEntityCfg = FEET_SENSOR, command_name: str = "base_velocity", seconds: float = 2.0) -> torch.Tensor:
+    """Told to move: how unevenly the four feet have shared the floor over about the last `seconds`.
+
+    Each foot's share of the time on the floor is kept as a running mean; this is the spread (standard deviation) of
+    the four. At 0.18 m/s the kept walk's feet were down 40, 50, 72 and 85% of the time: it limps (research 0091).
+    """
+    down = _feet_down(env, sensor_cfg).float()
+    if not hasattr(env, "_feet_share"):
+        env._feet_share = torch.full_like(down, 0.5)
+    env._feet_share[env.episode_length_buf <= 1] = 0.5
+    env._feet_share += env.step_dt / seconds * (down - env._feet_share)
+    return env._feet_share.std(dim=1) * ~_told_to_stand(env, command_name)
+
+
+@configclass
+class RoughRestEnvCfg(RoughEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Rest``: Rough, told to stand twice as often (20%), and paid there for four feet down (1 a second) and the stance (0.5)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.commands.base_velocity.rel_standing_envs = 0.2
+        self.rewards.feet_down_at_rest = RewTerm(func=feet_down_at_rest, weight=1.0)
+        self.rewards.stance_at_rest = RewTerm(func=stance_at_rest, weight=0.5)
+
+
+@configclass
+class RoughRestEvenEnvCfg(RoughRestEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Rest-Even``: Rough-Rest, and a cost of 2 a second times the spread of the feet's shares of the floor while moving."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.uneven_feet = RewTerm(func=uneven_feet, weight=-2.0)
+
+
+# ── at rest, the least loaded foot carries its share (research 0094) ──────
+def feet_share_at_rest(env, sensor_cfg: SceneEntityCfg = FEET_SENSOR, command_name: str = "base_velocity") -> torch.Tensor:
+    """Told to stand: the least loaded foot's force as a share of a quarter of what the four carry together, up to 1.
+
+    `feet_down_at_rest` counted a foot that presses with 0.3 N as down: both walks trained with it still stood on
+    three feet in the test, the fourth foot touching or hovering (research 0092). A foot that carries nothing pays
+    nothing here.
+    """
+    force = env.scene.sensors[sensor_cfg.name].data.net_forces_w_history.torch[:, 0, sensor_cfg.body_ids].norm(dim=-1)
+    quarter = force.sum(dim=1).clamp(min=1e-3) / 4.0
+    return (force.amin(dim=1) / quarter).clamp(max=1.0) * _told_to_stand(env, command_name)
+
+
+@configclass
+class RoughRest2EnvCfg(RoughEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Rest2``: Rough, told to stand 20% of the time, and paid there 2 a second for a least loaded foot that carries its share and 1 for the stance."""
+
+    standing_share: float = 0.2
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.commands.base_velocity.rel_standing_envs = self.standing_share
+        self.rewards.feet_share_at_rest = RewTerm(func=feet_share_at_rest, weight=2.0)
+        self.rewards.stance_at_rest = RewTerm(func=stance_at_rest, weight=1.0)
+
+
+@configclass
+class RoughRest2RareEnvCfg(RoughRest2EnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Rest2-Rare``: Rough-Rest2 told to stand 10% of the time, as the kept walk was."""
+
+    standing_share: float = 0.1
+
+
+@configclass
+class RoughRest2RareEvenEnvCfg(RoughRest2RareEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Rest2-Rare-Even``: Rough-Rest2-Rare and 0092's cost on feet that share the floor unevenly while moving (research 0095)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.uneven_feet = RewTerm(func=uneven_feet, weight=-2.0)
+
+
+@configclass
+class RoughRest2RareEven3EnvCfg(RoughRest2RareEvenEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Rest2-Rare-Even3``: Rest2-Rare-Even with three times the cost on uneven feet, 6 a second (research 0096)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.uneven_feet.weight = -6.0
+
+
+# ── the website's friction cone, and commands down to a crawl (research 0097) ──
+def site_cone(cfg) -> None:
+    """The website's friction cone: elliptic, impratio 100. It holds a loaded foot where the pyramidal cone at impratio 1 lets it creep."""
+    cfg.sim.physics.solver_cfg.cone = "elliptic"
+    cfg.sim.physics.solver_cfg.impratio = 100.0
+
+
+def share_of_asked_speed(env, command_name: str = "base_velocity", asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
+    """Told to walk: the body's speed along the asked direction as a share of the asked speed, 0 to 1.
+
+    The tracking reward is as wide as 0.075 m/s: standing still earns 93% of it at a command of 0.02 m/s, and the walk
+    that was also paid at rest stood still under 0.045 m/s on the website (research 0097). This pays the same for half
+    of 0.02 m/s as for half of 0.4.
+    """
+    command = env.command_manager.get_command(command_name)[:, :2]
+    asked = command.norm(dim=1)
+    along = (env.scene[asset_cfg.name].data.root_lin_vel_b.torch[:, :2] * command).sum(dim=1) / asked.clamp(min=1e-6).square()
+    return along.clamp(0.0, 1.0) * (asked > 1e-6)
+
+
+@configclass
+class RemoteSiteContactsEnvCfg(RemoteEnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-SiteContacts``: the flat remote task with the website's friction cone, to test a walk in."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        site_cone(self)
+
+
+@configclass
+class RemoteRest2SiteEnvCfg(RemoteEnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-Rest2-Site``: the flat remote task in the website's friction cone, with Rest2-Rare's rewards at rest,
+    commands down to 0.02 m/s, and 0.5 a second for the share of the asked speed it walks at.
+
+    The rough task does not run in this cone: `RoughEnvCfg` with `site_cone` stops at its first step with a CUDA illegal
+    memory access (research 0097). The critic is the rough task's, so a rough walk's critic carries over whole.
+    """
+
+    observations: RoughObservationsCfg = RoughObservationsCfg()
+
+    def __post_init__(self):
+        super().__post_init__()
+        site_cone(self)
+        self.commands.base_velocity.min_speed = 0.02
+        self.rewards.feet_share_at_rest = RewTerm(func=feet_share_at_rest, weight=2.0)
+        self.rewards.stance_at_rest = RewTerm(func=stance_at_rest, weight=1.0)
+        self.rewards.share_of_asked_speed = RewTerm(func=share_of_asked_speed, weight=0.5)
+
+
+@configclass
+class RemoteRest2SiteCrawlEnvCfg(RemoteRest2SiteEnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl``: Rest2-Site with the share of the asked speed paid 2 a second, not 0.5 (research 0098)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.share_of_asked_speed.weight = 2.0
+
+
+# ── a crawl in every direction, and a slow turn (research 0099) ───────────
+def share_of_asked_turn(env, command_name: str = "base_velocity", asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
+    """Told to turn: the body's turn rate the asked way as a share of the asked rate, 0 to 1. `share_of_asked_speed` for the turn."""
+    asked = env.command_manager.get_command(command_name)[:, 2]
+    turned = env.scene[asset_cfg.name].data.root_ang_vel_b.torch[:, 2] * torch.sign(asked) / asked.abs().clamp(min=1e-6)
+    return turned.clamp(0.0, 1.0) * (asked.abs() > 1e-6)
+
+
+@configclass
+class RemoteRest2SiteCrawl2EnvCfg(RemoteRest2SiteCrawlEnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2``: Rest2-Site-Crawl with one command in five a crawl (0.02 to 0.07 m/s in any
+    direction, or a turn of 0.1 to 0.3 rad/s), and the share of the asked turn rate paid 2 a second as the share of the asked speed is."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.commands.base_velocity.rel_crawl_envs = 0.2
+        self.rewards.share_of_asked_turn = RewTerm(func=share_of_asked_turn, weight=2.0)
+
+
+@configclass
+class RemoteRest2SiteCrawl2CalmEnvCfg(RemoteRest2SiteCrawl2EnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm``: Rest2-Site-Crawl2 with the change of the action from one step to the
+    next costing four times as much (0.2, not 0.05). On the website W9's legs stepped more often and accelerated 21 to 42% harder
+    than the live walk's (research 0099)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.action_rate.weight = -0.2
+
+
+# ── steps that last (research 0100) ───────────────────────────────────────
+def _paired(cfg) -> None:
+    from .ladder import paired_steps
+
+    cfg.rewards.paired_steps = RewTerm(func=paired_steps, weight=15.0, params={"sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_foot")})
+
+
+@configclass
+class RemoteRest2SiteCrawl2PairedEnvCfg(RemoteRest2SiteCrawl2EnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Paired``: Rest2-Site-Crawl2 with `ladder.paired_steps` paid at 15: each
+    touchdown pays for a swing longer than 0.1 s (up to 0.2 s) that followed a stance at least as long, and costs for a shorter one.
+    Every walk of December swings its feet for under 0.1 s on average (research 0100)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        _paired(self)
+
+
+@configclass
+class RemoteRest2SiteCrawl2CalmPairedEnvCfg(RemoteRest2SiteCrawl2CalmEnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm-Paired``: Rest2-Site-Crawl2-Calm with `paired_steps` at 15 (research 0100)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        _paired(self)
+
+
+# ── the asked speed and no more (research 0101) ───────────────────────────
+def near_asked_speed(env, command_name: str = "base_velocity", asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
+    """Told to walk: 1 at the asked speed along the asked direction, falling in a straight line to 0 at standing still and at three times the asked speed.
+
+    `share_of_asked_speed` pays the same at twice the asked speed as at the asked speed, and the walks trained on it
+    crawl at 1.5 to 2.3 times what the website asks (research 0101). Zero only at three times, not twice: a walk at 2.3 times
+    the asked has to be paid more for slowing down, or standing still is as good.
+    """
+    command = env.command_manager.get_command(command_name)[:, :2]
+    asked = command.norm(dim=1)
+    along = (env.scene[asset_cfg.name].data.root_lin_vel_b.torch[:, :2] * command).sum(dim=1) / asked.clamp(min=1e-6).square()
+    return torch.where(along < 1.0, along, 1.0 - (along - 1.0) / 2.0).clamp(0.0, 1.0) * (asked > 1e-6)
+
+
+def near_asked_turn(env, command_name: str = "base_velocity", asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
+    """Told to turn: 1 at the asked turn rate, falling to 0 at no turn and at three times the asked rate. `near_asked_speed` for the turn."""
+    asked = env.command_manager.get_command(command_name)[:, 2]
+    turned = env.scene[asset_cfg.name].data.root_ang_vel_b.torch[:, 2] * torch.sign(asked) / asked.abs().clamp(min=1e-6)
+    return torch.where(turned < 1.0, turned, 1.0 - (turned - 1.0) / 2.0).clamp(0.0, 1.0) * (asked.abs() > 1e-6)
+
+
+@configclass
+class RemoteRest2SiteCrawl2CalmExactEnvCfg(RemoteRest2SiteCrawl2CalmEnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm-Exact``: Rest2-Site-Crawl2-Calm with the two shares of the asked
+    replaced by `near_asked_speed` and `near_asked_turn` at the same 2 a second, and the crawl's turns drawn from 0.07 rad/s, not 0.1
+    (the website asks for 0.1, which was the edge of the range)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.share_of_asked_speed = None
+        self.rewards.share_of_asked_turn = None
+        self.rewards.near_asked_speed = RewTerm(func=near_asked_speed, weight=2.0)
+        self.rewards.near_asked_turn = RewTerm(func=near_asked_turn, weight=2.0)
+        self.commands.base_velocity.crawl_turn = (0.07, 0.3)
+
+
+@configclass
+class RemoteRest2SiteCrawl2CalmExact4EnvCfg(RemoteRest2SiteCrawl2CalmExactEnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm-Exact4``: -Calm-Exact with `near_asked_speed` and `near_asked_turn`
+    paid 4 a second, not 2. At 2 the crawls came down from 1.5 to 2.6 times the asked to 1.1 to 1.6 (research 0102)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.near_asked_speed.weight = 4.0
+        self.rewards.near_asked_turn.weight = 4.0
+
