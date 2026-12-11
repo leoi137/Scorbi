@@ -481,3 +481,22 @@ class RemoteRest2SiteCrawlEnvCfg(RemoteRest2SiteEnvCfg):
         super().__post_init__()
         self.rewards.share_of_asked_speed.weight = 2.0
 
+
+# ── a crawl in every direction, and a slow turn (research 0099) ───────────
+def share_of_asked_turn(env, command_name: str = "base_velocity", asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
+    """Told to turn: the body's turn rate the asked way as a share of the asked rate, 0 to 1. `share_of_asked_speed` for the turn."""
+    asked = env.command_manager.get_command(command_name)[:, 2]
+    turned = env.scene[asset_cfg.name].data.root_ang_vel_b.torch[:, 2] * torch.sign(asked) / asked.abs().clamp(min=1e-6)
+    return turned.clamp(0.0, 1.0) * (asked.abs() > 1e-6)
+
+
+@configclass
+class RemoteRest2SiteCrawl2EnvCfg(RemoteRest2SiteCrawlEnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2``: Rest2-Site-Crawl with one command in five a crawl (0.02 to 0.07 m/s in any
+    direction, or a turn of 0.1 to 0.3 rad/s), and the share of the asked turn rate paid 2 a second as the share of the asked speed is."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.commands.base_velocity.rel_crawl_envs = 0.2
+        self.rewards.share_of_asked_turn = RewTerm(func=share_of_asked_turn, weight=2.0)
+

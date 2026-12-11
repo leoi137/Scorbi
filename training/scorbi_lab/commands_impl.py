@@ -70,5 +70,16 @@ class ScorbiVelocityCommand(UniformVelocityCommand):
         size = self.cfg.min_turn + torch.rand(n, device=self.device) * (top.abs() * scale - self.cfg.min_turn)
         linear = torch.where(spin[:, None], torch.zeros_like(linear), linear)
         turn = torch.where(spin, torch.sign(top) * size, turn)
+        if self.cfg.rel_crawl_envs:  # no draw when it is off: the older tasks keep their random numbers
+            crawl = torch.rand(n, device=self.device) < self.cfg.rel_crawl_envs
+            turning = torch.rand(n, device=self.device) < 1.0 / 3.0
+            angle = torch.rand(n, device=self.device) * 2.0 * torch.pi
+            lo, hi = self.cfg.crawl_speed
+            pace = lo + torch.rand(n, device=self.device) * (hi - lo)
+            slow_lin = torch.stack((torch.cos(angle), torch.sin(angle)), dim=1) * (pace * ~turning)[:, None]
+            lo, hi = self.cfg.crawl_turn
+            slow_turn = torch.where(torch.rand(n, device=self.device) < 0.5, -1.0, 1.0) * (lo + torch.rand(n, device=self.device) * (hi - lo)) * turning
+            linear = torch.where(crawl[:, None], slow_lin, linear)
+            turn = torch.where(crawl, slow_turn, turn)
         self.vel_command_b[env_ids, :2] = linear
         self.vel_command_b[env_ids, 2] = turn

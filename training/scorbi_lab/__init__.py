@@ -93,6 +93,7 @@ _VARIANTS += [("Scorbi-Velocity-Rough-Rest2-Rare-Even", "rough:RoughRest2RareEve
 _VARIANTS += [("Scorbi-Velocity-Rough-Rest2-Rare-Even3", "rough:RoughRest2RareEven3EnvCfg")]  # three times the cost on uneven feet (research 0096)
 _VARIANTS += [("Scorbi-Velocity-Flat-Remote-SiteContacts", "rough:RemoteSiteContactsEnvCfg"), ("Scorbi-Velocity-Flat-Remote-Rest2-Site", "rough:RemoteRest2SiteEnvCfg")]  # the website cone; commands down to a crawl (research 0097)
 _VARIANTS += [("Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl", "rough:RemoteRest2SiteCrawlEnvCfg")]  # the share of the asked speed paid four times as much (research 0098)
+_VARIANTS += [("Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2", "rough:RemoteRest2SiteCrawl2EnvCfg")]  # one command in five a crawl in any direction or a slow turn (research 0099)
 # Sit and stand up (sit.py): the get-up, told which to do.
 _VARIANTS += [("Scorbi-Sit", "sit:SitEnvCfg")]  # research 0076
 _VARIANTS += [("Scorbi-Sit-Site", "sit:SitSiteEnvCfg"), ("Scorbi-Sit-Site-Stance", "sit:SitSiteStanceEnvCfg")]  # the website's contacts; and a stand that ends in the walk's stance (research 0078)
