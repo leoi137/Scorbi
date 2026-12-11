@@ -101,3 +101,33 @@ back. All 12 walk keys, 16 tries each, held 1 to 3 s, on oak, rug and threshold,
 
 So the website's way mends the leg in the air on a flat floor without training. It does not mend the walk: today
 two feet are up in a quarter of stops, and the walk's own stand is 11 mm lower than the stance. Put to the owner.
+
+## Results of T1 and T2, 11 December 07:45 UTC
+
+Both passed every line the sit's test has, on both cones. Read while sat (mean of 1,024; hip turn, hip lift, knee):
+
+| | fl | fr | rl | rr | Furthest joint from the pose | Body |
+|---|---|---|---|---|---|---|
+| The pose | 0 1.21 2.13 | | | | | 37 mm |
+| `sit_a` | 0.68 1.64 2.70 | 1.05 1.62 2.26 | -1.05 -0.11 2.70 | -1.05 1.62 1.31 | 1.32 rad | 38.9 mm |
+| T1 `sit_tidy_a` | 0.02 1.05 2.15 | 0.28 1.50 1.97 | -0.15 0.67 2.70 | -0.04 1.21 2.04 | 0.57 rad | 42.3 mm |
+| T2 `sit_tidy_from_a` | 0.01 1.29 2.71 | 1.05 1.55 2.10 | -1.05 0.34 2.71 | -1.05 1.42 1.31 | 1.05 rad | 42.8 mm |
+
+| Prediction | How sure | Result |
+|---|---|---|
+| T1 sits with every leg joint's mean within 0.2 rad of the pose. | 60% | **Wrong.** Seven of twelve are; the rear left leg is 0.54 and 0.57 off, the front right 0.28 and 0.29. No robot of 1,024 has every joint within 0.3. |
+| T1 holds every sit and stand at 95% or more, and 95% of stand-ups are within 0.1 rad at 0.3 s. | 65% | **Right.** 99.7 to 100%; 99.1% and 100% (elliptic 98.0% and 100%). |
+| T2 does both. | 40% | **Wrong** on the pose (three hips still turned to their limit), right on the test. |
+| T1 stands up no faster than `sit_a` (9.4 rad/s). | 60% | **Right.** 7.0 rad/s; it sits down at 8.5. T2 stands up at 10.0. |
+
+- **T1 is half a tidy sit**: no hip is turned out any more and no leg is in the air, but the four legs are folded to
+  four depths. `sat_tidy` read 1.18 of 1.5 at the end of training: on average 0.19 rad from the pose, and it stayed
+  there. The second "wrong": the straight line pays too little for the last tenths of a radian.
+- **The pose was fitted to the wrong height.** Both rest with the body at 42 to 43 mm, not 37.
+- **T2, from `sit_a`, kept `sit_a`'s sit.** A sit that is already learned is not unlearned by this reward in 1,000
+  updates; T1's start from the get-up was the better one.
+- The website's stand at rest went live at 07:38 UTC (its commit 15405f9). Its 7 stops on three feet were all within
+  0.17 m of a wall or furniture, where the bumper's push keeps the command just over "still"; a walk that rests on
+  four feet (0092) would cover those.
+
+Next: 0093.

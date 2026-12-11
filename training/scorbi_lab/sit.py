@@ -202,14 +202,14 @@ class SitSiteSoonEnvCfg(SitSiteEnvCfg):
 SIT_POSE = {"hip_turn": 0.0, "hip_lift": 1.21, "knee": 2.13}  # rad, the same for every leg
 
 
-def sat_tidy(env, asset_cfg: SceneEntityCfg, slack: float = 1.0) -> torch.Tensor:
+def sat_tidy(env, asset_cfg: SceneEntityCfg, slack: float = 1.0, pose: dict | None = None) -> torch.Tensor:
     """Told to sit: 1 with every leg joint at `SIT_POSE`, less in a straight line with the mean distance [rad], 0 at `slack`; counted by how upright the body is.
 
     `Scorbi-Sit` pays for a low, upright body and motors at rest, and for nothing about the legs: `sit_a` sits with
     one leg in the air and no two legs alike. A straight line, not a bell: it must pull from 0.7 rad away.
     """
     q = torch.nan_to_num(env.scene[asset_cfg.name].data.joint_pos.torch[:, asset_cfg.joint_ids], nan=0.0)
-    want = torch.tensor([SIT_POSE[j.split("_", 1)[1]] for j in LEG_JOINTS], device=q.device)
+    want = torch.tensor([(pose or SIT_POSE)[j.split("_", 1)[1]] for j in LEG_JOINTS], device=q.device)
     return (1.0 - (q - want).abs().mean(dim=1) / slack).clamp(min=0.0) * upness(env).square() * sit(env)
 
 
@@ -220,4 +220,29 @@ class SitTidyEnvCfg(SitEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         self.rewards.sat_tidy = RewTerm(func=sat_tidy, weight=3.0, params={"asset_cfg": LEGS})
+
+
+# ── the tidy sit, fitted to where the belly rests, and paid for being close (research 0093) ──
+SIT_POSE_RESTING = {"hip_turn": 0.0, "hip_lift": 1.12, "knee": 2.10}  # rad: `SIT_POSE` with the body at 42 mm, where `sit_tidy_a` rests
+
+
+def sat_close(env, asset_cfg: SceneEntityCfg, pose: dict, width: float = 0.05) -> torch.Tensor:
+    """Told to sit: exp(-(mean square distance of the leg joints from `pose`) / `width`) [rad^2], counted by how upright the body is.
+
+    `sat_tidy`'s straight line brought `sit_tidy_a` to 0.19 rad from its pose on average and left it there, one leg
+    0.57 rad off: the last tenths of a radian paid too little. This pays 0.24 there, 0.82 at 0.1 rad and 0.95 at 0.05.
+    """
+    q = torch.nan_to_num(env.scene[asset_cfg.name].data.joint_pos.torch[:, asset_cfg.joint_ids], nan=0.0)
+    want = torch.tensor([pose[j.split("_", 1)[1]] for j in LEG_JOINTS], device=q.device)
+    return torch.exp(-(q - want).square().mean(dim=1) / width) * upness(env).square() * sit(env)
+
+
+@configclass
+class SitTidyCloseEnvCfg(SitTidyEnvCfg):
+    """Task ``Scorbi-Sit-Tidy-Close``: Sit-Tidy with the pose fitted to a body at 42 mm, and 3 a second more for being close to it."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.sat_tidy.params["pose"] = SIT_POSE_RESTING
+        self.rewards.sat_close = RewTerm(func=sat_close, weight=3.0, params={"asset_cfg": LEGS, "pose": SIT_POSE_RESTING})
 

@@ -87,6 +87,7 @@ _VARIANTS += [("Scorbi-Carry-Net-Site-Match-Firm", "carrynet:CarryNetSiteMatchFi
 _VARIANTS += [("Scorbi-Carry-Net-Site-Match-Still", "carrynet:CarryNetSiteMatchStillEnvCfg")]  # an item that has not crept from its hand-over is paid for (research 0090)
 _VARIANTS += [("Scorbi-Sit-Tidy", "sit:SitTidyEnvCfg")]  # the legs folded alike when sat, as the website's scripted sit (research 0091)
 _VARIANTS += [("Scorbi-Velocity-Rough-Rest", "rough:RoughRestEnvCfg"), ("Scorbi-Velocity-Rough-Rest-Even", "rough:RoughRestEvenEnvCfg")]  # four feet at rest; and feet that share a walk (research 0092)
+_VARIANTS += [("Scorbi-Sit-Tidy-Close", "sit:SitTidyCloseEnvCfg")]  # the pose fitted to where the belly rests, and paid for being close (research 0093)
 # Sit and stand up (sit.py): the get-up, told which to do.
 _VARIANTS += [("Scorbi-Sit", "sit:SitEnvCfg")]  # research 0076
 _VARIANTS += [("Scorbi-Sit-Site", "sit:SitSiteEnvCfg"), ("Scorbi-Sit-Site-Stance", "sit:SitSiteStanceEnvCfg")]  # the website's contacts; and a stand that ends in the walk's stance (research 0078)
