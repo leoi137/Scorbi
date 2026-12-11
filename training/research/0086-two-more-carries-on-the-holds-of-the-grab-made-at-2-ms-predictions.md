@@ -62,3 +62,16 @@ No falls; 88 to 103% of the speed told.
 0085's on Y, "kept above S (78.3%)": right in number (79.4%), and empty: S in the same world keeps 84.8% (0087).
 The pair made at 2 ms holds no better here than `grab_site_b`'s, and worse in a left turn.
 
+## The website's test of the pair `grab_site_fine_a` with Z1 `carry_match_sitef_b` (about 03:50 UTC)
+
+Kept 150 of 191 (block 52 of 64, pen 46 of 64, pencil 52 of 63); A and D 17 of 48, the other keys 133 of 143. Out of
+the claw before any key: 8 (no block, 4 pens, 4 pencils), where the same grab with `carry_arm_site_b` lost 46. The
+pen's drop fails (43 of 46). A and D at 0.5 rad/s: 157 of the 179 in the claw at the key.
+
+| Prediction | Result |
+|---|---|
+| 12 or fewer of 191 out of the claw before any key (60%). | Right: 8. |
+| That pair at 1.0 rad/s: more than 167 of 191 (40%). | Wrong: 150. The turns are worse. |
+
+`grab_site_b` with `carry_arm_site_b` stays the website's pair.
+

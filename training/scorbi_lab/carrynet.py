@@ -33,7 +33,7 @@ from .carry import CarryItemsEnvCfg
 from .grab import (CLAW, FOREARM, SteadyJointPositionAction, SteadyJointPositionActionCfg, claw_effort, claw_over, grip_to_item, held_seated,
                    item_half, item_index, item_rise, item_rise_obs, item_vel, items_spawn, stiff_contacts, target_rate, twist_contacts, SITE_ITEMS, SITE_STIFF)
 from .rewards import track_twist_exp
-from .robot import ARM_JOINTS
+from .robot import ARM_JOINTS, MOTOR
 
 LIFT_ARM = 0.4  # rad: the upper arm's target is this far above where it was when the try started. The walk stands 15 mm lower than the grab, and an arm left where it was hangs the item 5 to 15 mm over the floor (the website's test, 10 December)
 SQUEEZE = 0.11  # rad: the claw's target is this far past where the claw was when the try started, as in the hand-over test
@@ -302,4 +302,33 @@ class CarryNetSiteMatchEnvCfg(CarryNetSiteFineEnvCfg):
         self.scene.item.spawn = items_spawn(SITE_ITEMS)
         twist_contacts(self.scene.item.spawn)
         stiff_contacts(self.scene.item.spawn, SITE_STIFF)
+
+
+# ── a hold that is paid for (research 0089) ───────────────────────────────
+def claw_firm(env, asset_cfg: SceneEntityCfg, claw_cfg: SceneEntityCfg, torque: float) -> torch.Tensor:
+    """While the item is kept: the claw motor's closing torque as a share of `torque` [N m], up to 1.
+
+    `claw_over` costs a squeeze over the rated 0.36 N m and nothing paid for a squeeze under it: the carries let go
+    until the claw only touched (0.004 N m on a pencil, on the website), and a turn then works a stick out lengthwise.
+    """
+    closing = (-claw_effort(env, claw_cfg).reshape(-1) * MOTOR["effort"]).clamp(min=0.0, max=torque) / torque
+    return item_kept(env, asset_cfg) * closing
+
+
+@configclass
+class CarryNetSiteMatchFirmEnvCfg(CarryNetSiteMatchEnvCfg):
+    """Task ``Scorbi-Carry-Net-Site-Match-Firm``: Carry-Net-Site-Match, and 1.5 a second for holding with 0.18 N m, half the servo's rated torque."""
+
+    hold_torque: float = 0.18
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.claw_firm = RewTerm(func=claw_firm, weight=1.5, params={"asset_cfg": FOREARM, "claw_cfg": CLAW, "torque": self.hold_torque})
+
+
+@configclass
+class CarryNetSiteMatchFirmerEnvCfg(CarryNetSiteMatchFirmEnvCfg):
+    """Task ``Scorbi-Carry-Net-Site-Match-Firmer``: the same for 0.30 N m, still under the rated 0.36."""
+
+    hold_torque: float = 0.30
 
