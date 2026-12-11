@@ -84,6 +84,7 @@ _VARIANTS += [("Scorbi-Carry-Net-Site-Light-Fine", "carrynet:CarryNetSiteLightFi
 _VARIANTS += [("Scorbi-Carry-Net-Site-Fine", "carrynet:CarryNetSiteFineEnvCfg")]  # squeeze 0.11 in 2 ms steps (research 0083)
 _VARIANTS += [("Scorbi-Carry-Net-Site-Fine-Ease", "carrynet:CarryNetSiteFineEaseEnvCfg"), ("Scorbi-Carry-Net-Site-Match", "carrynet:CarryNetSiteMatchEnvCfg")]  # the lift over 0.6 s; the website item contacts (research 0084)
 _VARIANTS += [("Scorbi-Carry-Net-Site-Match-Firm", "carrynet:CarryNetSiteMatchFirmEnvCfg"), ("Scorbi-Carry-Net-Site-Match-Firmer", "carrynet:CarryNetSiteMatchFirmerEnvCfg")]  # a hold of 0.18 or 0.30 N m is paid for (research 0089)
+_VARIANTS += [("Scorbi-Carry-Net-Site-Match-Still", "carrynet:CarryNetSiteMatchStillEnvCfg")]  # an item that has not crept from its hand-over is paid for (research 0090)
 # Sit and stand up (sit.py): the get-up, told which to do.
 _VARIANTS += [("Scorbi-Sit", "sit:SitEnvCfg")]  # research 0076
 _VARIANTS += [("Scorbi-Sit-Site", "sit:SitSiteEnvCfg"), ("Scorbi-Sit-Site-Stance", "sit:SitSiteStanceEnvCfg")]  # the website's contacts; and a stand that ends in the walk's stance (research 0078)

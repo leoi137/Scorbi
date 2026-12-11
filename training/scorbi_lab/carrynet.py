@@ -332,3 +332,27 @@ class CarryNetSiteMatchFirmerEnvCfg(CarryNetSiteMatchFirmEnvCfg):
 
     hold_torque: float = 0.30
 
+
+# ── an item that stays where it was handed over is paid for (research 0090) ──
+def item_still(env, asset_cfg: SceneEntityCfg, scale: float = 0.005) -> torch.Tensor:
+    """While the item is kept: 1 where its middle is as near the grip point as at the hand-over, less by e for each `scale` m further.
+
+    In a turn a stick creeps out lengthwise about 1 mm for each radian turned until it drops (research 0089). `item_kept`
+    only sees the drop, 10 s or more later; this sees the creep from its first millimetre.
+    """
+    far = grip_to_item(env, asset_cfg).norm(dim=1)
+    if not hasattr(env, "_item_far_at_start"):
+        env._item_far_at_start = far.clone()
+    first = env.episode_length_buf <= 1
+    env._item_far_at_start[first] = far[first]
+    return item_kept(env, asset_cfg) * torch.exp(-(far - env._item_far_at_start).clamp(min=0.0) / scale)
+
+
+@configclass
+class CarryNetSiteMatchStillEnvCfg(CarryNetSiteMatchEnvCfg):
+    """Task ``Scorbi-Carry-Net-Site-Match-Still``: Carry-Net-Site-Match, and 1.5 a second for an item that has not crept from where it was handed over."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.item_still = RewTerm(func=item_still, weight=1.5, params={"asset_cfg": FOREARM})
+

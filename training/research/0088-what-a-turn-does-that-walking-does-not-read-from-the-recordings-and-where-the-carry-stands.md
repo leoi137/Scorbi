@@ -52,3 +52,29 @@ hand-over reading of 0080.
 |---|---|
 | `sit_b`: every sit and stand at 95% or more on both cones, and 95% or more of stand-ups within 0.1 rad of the walk's stance once stood 0.3 s. | 70% |
 | `sit_b` sits in a different pose from `sit_a` (some leg joint 0.3 rad or more apart). | 60% |
+
+## Added 11 December, 05:45 UTC: `sit_b`, and `sit_a` through the same test
+
+`2026-12-11_03-39-28_sit_b`, 1,500 updates, 1,024 robots a test. `sit_a` again with the test that reads the fastest joint
+of each phase (`sit/test_as_sit_b.json`), since its own test files were older.
+
+| | `sit_a` | `sit_b` | `sit_b`, elliptic cone |
+|---|---|---|---|
+| Each sit and stand held at 2 s | 99.9 to 100% | 99.6 to 99.9% | 99.5 to 99.9% |
+| First stand within 0.1 rad of the walk's stance once stood 0.3 s | 99.6% | 97.8% | 92.5% |
+| Later stand-ups within 0.1 rad | 100% | 100% | 100% |
+| Stand-up: fastest joint, mean over robots | 9.4 rad/s | 7.7 rad/s | 8.3 rad/s |
+| Sit-down: fastest joint | 8.4 rad/s | 7.1 rad/s | 7.1 rad/s |
+| Body height sat | 38.9 mm | 30.7 mm | 31.0 mm |
+| Stood from its back or side at 2 s | 99.6% | 98.5% | 98.2% |
+
+| Prediction | How sure | Result |
+|---|---|---|
+| Every sit and stand 95% or more on both cones, and 95% or more of stand-ups within 0.1 rad at 0.3 s. | 70% | **Half.** Held: yes. Stand-ups from a sit: 100%. The first stand, from where a robot is let go, on the elliptic cone: 92.5%. |
+| `sit_b` sits in a different pose from `sit_a`. | 60% | **Right.** Three leg joints differ by 1 rad or more, and it sits 8 mm lower. |
+
+- The recipe of 0076 gives a sit that passes with either seed. `sit_a` stays the website's (live since 05:35 UTC):
+  it is the one the website tested 32 of 32, and it is a little better on the first stand.
+- `sit_b` stands up and sits down about a fifth slower at its fastest joint. Both are under the servo's 9.6 rad/s as a
+  mean over robots; single robots are over it (the website read about 12 rad/s on `sit_a`). The gentler stand-up for
+  the built robot stays parked, and `sit_b` is where it would start from.

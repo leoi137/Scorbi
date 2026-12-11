@@ -64,3 +64,41 @@ The website will run the 20 s A and D lines and this trace on the same tries for
 
 Both new tasks trained for 5 updates before the runs (`claw_firm` read 0.07 and 0.04). FA and FB started 03:59 UTC.
 
+
+## Results, 11 December 05:45 UTC
+
+FA finished. **FB did not train**: with five processes on the GPU at 03:59 UTC it ran out of GPU memory at its first
+update, and the queue then tested its `model_0.pt`, the walk with an untrained arm. That folder and its logs are
+renamed `..._carry_firm30_siteb_a_oom`; its two test files say nothing about the recipe. FB was started again alone
+at 05:39 UTC (`q_firm17.sh`, which tests only a run that has its last checkpoint). The GPU sat idle from 04:53 to
+05:39 UTC.
+
+Site-Match world, held states of `grab_site_b`, 1,024 tries a test, kept in % of tries:
+
+| Carry | Test | Kept | Claw N m | Turn left / right | Forward and turn | Other five commands | Blocks | 140 mm sticks | 120 mm sticks |
+|---|---|---|---|---|---|---|---|---|---|
+| `carry_arm_site_b` | 10 s | 88.9 | 0.069 | 80 / 86 | 80 | 92.9 | 87.8 | 99.5 | 82.3 |
+| | 20 s | 74.2 | 0.064 | 41 / 53 | 59 | 88.4 | 70.9 | 95.7 | 63.7 |
+| X `carry_match_siteb_a` | 10 s | 87.1 | 0.089 | 77 / 69 | 84 | 93.1 | 86.8 | 96.4 | 78.6 |
+| | 20 s | 70.4 | 0.082 | 36 / 25 | 61 | 88.6 | 69.0 | 82.7 | 63.0 |
+| FA `carry_firm18_siteb_a` | 10 s | 89.5 | 0.111 | 78 / 82 | 80 | 95.2 | 89.6 | 98.3 | 80.3 |
+| | 20 s | 72.6 | 0.102 | 32 / 45 | 55 | 90.0 | 70.7 | 92.3 | 59.3 |
+
+| Prediction | How sure | Result |
+|---|---|---|
+| FA's claw torque 0.12 N m or more. | 70% | **Missed, narrowly.** 0.111 at 10 s, 0.102 at 20 s: a quarter over X, 60% over `carry_arm_site_b`, and well short of the 0.18 paid for. |
+| X and `carry_arm_site_b` at 20 s: both turns under 70%. | 60% | **Right.** 36 / 25 and 41 / 53. |
+| FA at 20 s: both turns 15 points or more above X's. | 45% | **Wrong.** Left 4 under, right 20 over; against `carry_arm_site_b` both are 8 to 9 under. |
+| FA at 10 s: 90% or more. | 40% | **Missed, narrowly.** 89.5%. |
+| FB keeps the pencil worse than FA. | 45% | Not known yet: FB runs again. |
+| The better of the two on the website: 38 of 48 turns, more than 167 of 191. | 40% | Not sent: FA does not beat `carry_arm_site_b` here. |
+
+- **Paying for 0.18 N m buys a little torque and no turns.** FA ties `carry_arm_site_b` and X at 10 s and at 20 s.
+- **Twenty seconds of turning loses blocks as often as sticks.** From 10 s to 20 s the blocks fall from 87 to 90% kept
+  to 69 to 71%, the 120 mm sticks from 79 to 82% to 59 to 64%; the 140 mm sticks hold best. The website's trace was
+  of a pencil; whatever works an item out in a turn works on a block too.
+- The other five commands lose little more in 20 s than in 10 s (88 to 90% against 93 to 95%). The turn is the gap.
+- Seen in passing, in the test of FB's untrained start (the arm is noise, so it is no measure of a squeeze): the claw
+  stayed at the hand-over's 0.2 N m, blocks were kept 85% at 10 s, sticks 0 to 9%.
+
+FB decides between this note's two "wrong"s. Next to it runs a carry that is paid for the item not creeping (0090).
