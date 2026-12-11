@@ -102,3 +102,24 @@ Site-Match world, held states of `grab_site_b`, 1,024 tries a test, kept in % of
   stayed at the hand-over's 0.2 N m, blocks were kept 85% at 10 s, sticks 0 to 9%.
 
 FB decides between this note's two "wrong"s. Next to it runs a carry that is paid for the item not creeping (0090).
+
+## FB's result, 11 December 07:40 UTC
+
+`2026-12-11_05-39-22_carry_firm30_siteb_a` (the second start; 1,000 updates), same tests:
+
+| Carry | Test | Kept | Claw N m | Turn left / right | Forward and turn | Other five commands | Blocks | 140 mm sticks | 120 mm sticks |
+|---|---|---|---|---|---|---|---|---|---|
+| FB `carry_firm30_siteb_a` | 10 s | 90.2 | 0.125 | 72 / 88 | 87 | 95.0 | 90.1 | 97.4 | 83.3 |
+| | 20 s | 73.8 | 0.116 | 31 / 50 | 64 | 89.0 | 70.5 | 91.7 | 66.7 |
+
+| Prediction | How sure | Result |
+|---|---|---|
+| FB keeps the pencil worse than FA. | 45% | **Wrong.** Its sticks are kept as well or better (120 mm: 83.3 and 66.7% against FA's 80.3 and 59.3%). |
+| The better of the two on the website: 38 of 48 turns, more than 167 of 191. | 40% | **Not sent.** Neither beats `carry_arm_site_b` in this world, so there is nothing for the website to find. |
+
+- **Paid for 0.30 N m the arm holds with 0.12**, as it does paid for 0.18 (0.10 to 0.11). It will not squeeze harder
+  than that for 1.5 a second; a harder squeeze must lose items often enough to cost more.
+- **At 20 s the four carries keep 72.6 to 74.2% and lose the turns alike** (left 31 to 41%, right 25 to 53%). This is
+  the first of the two "wrong"s, and near enough the second: the torque barely rose, and what rose bought nothing.
+- At 10 s FB reaches 90.2% over all items, the first carry over 90 in this world, by 1.3 points on a test whose
+  seeds differ by more. Not a result.
