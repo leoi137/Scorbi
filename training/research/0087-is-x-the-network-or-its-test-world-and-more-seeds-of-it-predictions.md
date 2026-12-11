@@ -55,3 +55,23 @@ turns.
 update 85: further seeds of a recipe that ties cannot move the count, and with one run fewer on the GPU the two
 carries on `grab_site_fine_a`'s holds (0085, 0086) finish sooner. The seed prediction falls away. The cross-tests stay.
 
+## The cross-tests (03:40 UTC): three carries in one world (`Scorbi-Carry-Net-Site-Match`, 2 ms, `grab_site_b`'s held states, 1,021 tries)
+
+| | Kept | Turn left / right | Pencil | On the website |
+|---|---|---|---|---|
+| `carry_arm_site_b` | **88.9%** | 80 / 86% | 77 to 88% | 167 of 191 |
+| X `carry_match_siteb_a` | 87.1% | 77 / 69% | 77 to 81% | 162 |
+| S `carry_firm_fine_siteb_a` | 84.8% | 65 / 72% | 72 to 73% | 161 |
+
+X with the turns at 0.5 rad/s: 94.0%; left 96%, right 98%; pen 100%, pencil 84 to 92%.
+
+| Prediction | Result |
+|---|---|
+| S in X's world: under 83% (50%). | Wrong: 84.8%. Of the 9 points between S and X, 6.5 were the world. |
+| `carry_arm_site_b` in X's world, from holds it did not train on: under 80% (60%). | **Wrong: 88.9%, the best of the three**, as on the website. |
+| X with the turns at 0.5 rad/s: 94% or more; the pencil 90% or more (55%). | Half: 94.0%; the pencil 84 to 92%. |
+
+**Worth keeping: this world now ranks the three carries as the website does.** A carry is to be tested here in
+`Scorbi-Carry-Net-Site-Match` at 2 ms on the held states of the grab the website uses, whatever it trained in. It
+still shows less of the turns' loss than the website does (here 80 to 86% for `carry_arm_site_b`, there 32 of 48).
+
