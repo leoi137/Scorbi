@@ -157,6 +157,15 @@ def house_terrain(cell: float = 0.015, tile: float = 2.1, rows: int = 10, cols: 
     return _generator(chosen, cell, tile, rows, cols, True, curriculum, border)
 
 
+def pit_terrain(cell: float = 0.015, tile: float = 2.1, rows: int = 10, cols: int = 20, border: float = 2.0) -> TerrainGeneratorCfg:
+    """Steps only, for a walk that has to climb out of a pit (research 0104): four columns in five are the house ground's pits
+    (`steps_inv`, a robot starts at the bottom), one in five its pyramids. The same ten levels, 5 to 40 mm a step."""
+    pieces = _house_pieces(cell)
+    chosen = {"steps_inv": pieces["steps_inv"], "steps": pieces["steps"]}
+    chosen["steps_inv"].proportion, chosen["steps"].proportion = 0.8, 0.2
+    return _generator(chosen, cell, tile, rows, cols, True, True, border)
+
+
 def check_terrain(kind: str, cell: float, tile: float, rows: int, cols: int, heightfield: bool = True) -> TerrainGeneratorCfg:
     """One kind of ground on `rows` x `cols` tiles of `tile` m, on a grid of `cell` m: every level at random, the house ground in rows of rising level.
 

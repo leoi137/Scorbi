@@ -35,7 +35,7 @@ from .env_cfg import ObservationsCfg, TerminationsCfg
 from .ladder import FEET_SENSOR, LEGS, Ladder2SpeedRewardsCfg, _feet_down
 from .ground import foot_forces, foot_grip, ground, ground_scan, height_above_ground, terrain_levels
 from .production import RemoteEnvCfg
-from .terrain import house_terrain
+from .terrain import house_terrain, pit_terrain
 
 
 def newton_contacts(env_cfg) -> None:
@@ -594,4 +594,39 @@ class RemoteRest2SiteCrawl2CalmExactLowEnvCfg(RemoteRest2SiteCrawl2CalmExactEnvC
     def __post_init__(self):
         super().__post_init__()
         self.commands.base_velocity.rel_crawl_envs = 0.35
+
+
+# ── out of a pit (research 0104; request 21 of the video orbs) ────────────
+def _pit(cfg) -> None:
+    """Steps only, started as high as level 6, and told little but to walk forward: the house test walks forward at 0.18 m/s."""
+    cfg.scene.terrain.terrain_generator = pit_terrain()
+    cfg.scene.terrain.max_init_terrain_level = 6
+    command = cfg.commands.base_velocity
+    # the sampler wants ranges that reach below zero and a floor inside them (commands_impl.py)
+    command.ranges.lin_vel_x = (-0.05, 0.25)
+    command.ranges.lin_vel_y = (-0.05, 0.05)
+    command.ranges.ang_vel_z = (-0.4, 0.4)
+    command.min_speed = 0.045
+    command.rel_standing_envs = 0.02
+    command.rel_spin_envs = 0.0
+    command.rel_slow_envs = 0.0
+
+
+@configclass
+class RoughPitEnvCfg(RoughUnder1EnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Pit``: Rough-Under1 on steps only (`terrain.pit_terrain`), forward commands. A specialist for one
+    piece of the house ground, not a walk for the remote control: it is not asked to go backward, sideways fast, or to spin."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        _pit(self)
+
+
+@configclass
+class RoughPitUnder2EnvCfg(RoughUnder2EnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Pit-Under2``: Rough-Pit with the cost on feet that are not over what is in front of them doubled."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        _pit(self)
 
