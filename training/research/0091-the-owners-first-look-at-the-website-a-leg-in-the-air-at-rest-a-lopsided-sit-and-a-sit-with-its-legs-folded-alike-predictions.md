@@ -1,0 +1,77 @@
+# 0091 · The owner's first look at the website: a leg in the air at rest, a lopsided sit; and a sit with its legs folded alike; predictions
+
+11 December 2026, 06:50 UTC. Instance 64350780. GPU hours of session 2026-12-b: 20.8 of 42.
+
+## What the owner saw (website live since 05:35 UTC; three screenshots, 06:36 UTC)
+
+1. With no key pressed the robot stands with one leg in the air.
+2. Sat, it does not sit "normally": one leg points up, no two legs are folded alike.
+3. Minor: the walk looks fine and not fluid.
+
+## 1. The leg in the air is the walk's own, and it was in my test files since 7 December
+
+`rough_keep_plain_a` at 4,000, its own `eval/4000_flat` (32 tries a command, the last 10 s of 20):
+
+| Command | Each foot on the floor, share of the time (fl, fr, rl, rr) | All four down |
+|---|---|---|
+| Stand | 1.00, 1.00, 1.00, **0.00** | 0% |
+| Forward 0.18 m/s | 0.50, 0.72, 0.85, 0.40 | 8% |
+| Forward 0.7 mph | 0.45, 0.51, 0.47, 0.52 | 2% |
+| Turn left | 0.49, 0.64, 0.66, 0.45 | 7% |
+| Sideways left | 0.48, 0.76, 0.68, 0.40 | 1% |
+
+- **In 32 of 32 tries it stands on three feet, the rear right off the floor all the time**, in one pose (leg joints
+  -0.01 1.39 2.70 / 0.10 0.94 2.71 / -0.34 0.62 2.71 / 0.25 1.32 2.50, no spread over seeds). The stance is
+  0 0.71 2.38 on every leg.
+- Why: the walk is paid for the speed it is told, and charged for torque, action rate and a fall. Nothing is paid for
+  feet on the floor or for a pose at rest. Three feet hold a 1.25 kg body as cheaply as four. The test called it a
+  pass (stood 20 s, did not drift) and its `fidget_at_rest` and foot readings were recorded and never made a line.
+  **A test that passes a three-legged stand is the miss here; the reading existed.**
+- 3. goes with it: at a slow walk the four feet do not share the work (0.40 to 0.85); at 0.7 mph they do (0.45 to
+  0.52). The slow gait limps. The style terms of November (0009 to 0015: paired steps, fidget, drag, bounce) were
+  tried on v0.5 and lost on the website's score, which did not look at any of this.
+
+Two ways to four feet at rest, not started here:
+- **The website's:** with no command for a moment, give the legs to the sit network's "stand" (`sit_a` ends within
+  0.1 rad of the stance on every leg joint, which is four feet down), and back to the walk at a key. No training. To
+  be measured by the website before anything ships: the hand-over from a walk stopped at any point of its step.
+- **The walk's:** more updates from 4,000 with a reward at a zero command for the stance and four feet down, and for
+  feet that share a slow walk. It mends 3 as well, changes the network every carry has frozen inside it, and needs
+  the website's full test again. Next on the GPU when a lane is free, with its own note.
+
+## 2. The sit is lopsided because nothing was asked of the legs
+
+`Scorbi-Sit` pays, told to sit: upright 2, low 3, motors at rest 3. `sit_a` sat (mean of 1,024): fl 0.68 1.64 2.70,
+fr 1.05 1.62 2.26, rl -1.05 -0.11 2.70, rr -1.05 1.62 1.31. `sit_b` found another such pose (0088), which I wrote down
+as "a different pose" and did not look at. Both pass every line of the test; the test has no line for what a sit
+looks like.
+
+**What "normally" is taken to mean:** the website's scripted sit, the one the owner made: body straight down onto
+its belly, each foot 45 mm further out, all legs alike. With the body at 37 mm that is hip turn 0, hip lift 1.21,
+knee 2.13 on every leg (`sit_pose.py`, forward kinematics of `scorpion.xml`; straight down without stepping out is
+7 to 13 mm short at the knee's and hip's limits).
+
+## What is new
+
+- `sat_tidy`: told to sit, 3 a second with every leg joint at that pose, less in a straight line with the mean
+  distance, 0 at 1 rad. (In the stance it already pays 0.75; the last quarter is only to be had sat.)
+- Task `Scorbi-Sit-Tidy`. Nothing else differs from `Scorbi-Sit`. 5 updates trained (`sat_tidy` read 0.17).
+
+## Runs, seed 1, tested as `sit_b` was (both cones)
+
+- **T1. `sit_tidy_a`**: 0076's recipe, from `getup_self_a` at 1,500, 1,500 updates.
+- **T2. `sit_tidy_from_a`**: from `sit_a` at 1,500, 1,000 updates (starts when the lane of FB is free).
+
+Read from the recordings while sat: each leg joint's mean, and the furthest any is from the pose.
+
+| Prediction | How sure |
+|---|---|
+| T1 sits with every leg joint's mean within 0.2 rad of the pose. | 60% |
+| T1 holds every sit and stand at 95% or more and 95% or more of stand-ups are within 0.1 rad of the stance at 0.3 s. | 65% |
+| T2 does both of these too. | 40% |
+| T1 stands up no faster at its fastest joint than `sit_a` (9.4 rad/s). | 60% |
+
+**What would count as wrong.** A tidy pose and a worse stand-up: the legs spread out have further to come back, and
+the pose is to be moved toward the stance. A pose still lopsided: the straight line pulls too weakly against
+"motors at rest" (a foot pressed on the floor costs torque), and the pose's height is to be fitted to where the belly
+rests.

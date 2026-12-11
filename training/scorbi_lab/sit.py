@@ -193,3 +193,31 @@ class SitSiteSoonEnvCfg(SitSiteEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         self.rewards.stance_soon = RewTerm(func=stance_soon, weight=3.0, params={"asset_cfg": LEGS})
+
+
+# ── a sit with all four legs folded alike, feet on the floor (research 0091) ──
+# The website's scripted sit, which the owner knows: the body straight down onto its belly and each foot 45 mm further
+# out than in the stance. With the body at 37 mm that is this pose (`sit_pose.py` in research 0091); straight down
+# without stepping out is past the knee's and the hip's limits.
+SIT_POSE = {"hip_turn": 0.0, "hip_lift": 1.21, "knee": 2.13}  # rad, the same for every leg
+
+
+def sat_tidy(env, asset_cfg: SceneEntityCfg, slack: float = 1.0) -> torch.Tensor:
+    """Told to sit: 1 with every leg joint at `SIT_POSE`, less in a straight line with the mean distance [rad], 0 at `slack`; counted by how upright the body is.
+
+    `Scorbi-Sit` pays for a low, upright body and motors at rest, and for nothing about the legs: `sit_a` sits with
+    one leg in the air and no two legs alike. A straight line, not a bell: it must pull from 0.7 rad away.
+    """
+    q = torch.nan_to_num(env.scene[asset_cfg.name].data.joint_pos.torch[:, asset_cfg.joint_ids], nan=0.0)
+    want = torch.tensor([SIT_POSE[j.split("_", 1)[1]] for j in LEG_JOINTS], device=q.device)
+    return (1.0 - (q - want).abs().mean(dim=1) / slack).clamp(min=0.0) * upness(env).square() * sit(env)
+
+
+@configclass
+class SitTidyEnvCfg(SitEnvCfg):
+    """Task ``Scorbi-Sit-Tidy``: Sit, and told to sit 3 a second more for the legs folded as the website's scripted sit folds them."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.sat_tidy = RewTerm(func=sat_tidy, weight=3.0, params={"asset_cfg": LEGS})
+
