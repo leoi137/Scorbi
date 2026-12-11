@@ -58,3 +58,22 @@ the site it stands at 0.030 from standing, 8 of 8. Mine does not see that hole, 
 only be sorted by it, not passed. A version is sent on only if it beats C on mine (more of the 16 walked or nearer
 the asked, with the stop, the flat test and the house ground kept); whether it closes the two holes is the
 website's to say.
+
+## Added 22:50 UTC: walk C and the tidy sit are live on the website
+
+The owner approved at about 22:10 UTC ("Ship it all"). The website orb shipped at 22:44 UTC, website commit 9fe2f71:
+walk C (`flat_rest2_site_crawl2_calm_exact_b` at 1,000) and the tidy sit (`sit_tidy_a2` at 1,000), **with the idle
+stand on** and no upright gate.
+
+- **Why the stand stays on.** With it off the full site test failed one line: D (turn right) 31 of 32. One try on
+  the rug turned at 35% of the asked 1.0 rad/s, no fall; with the stand on the same try reaches 54% and passes. The
+  walk before had 90% as its worst D try. C turns right badly out of its own rest stance at that spot on the rug.
+  Everything else passed with the stand off, and the stop test was better there (183 of 192, median 0.54 s).
+- **As shipped, full site test passes:** every walk key 32 of 32, no falls; share of the asked speed W 95%, S 105%,
+  A 106%, D 107% (worst try 54%), Q 105%, E 114%, with Shift 97 to 105%. Sit 32 of 32 at 29 mm (before: 38 mm),
+  fastest leg joint 6.4 rad/s (before: 10.1); sit then W 32 of 32. Get-up 32, 32 and 31 of 32 from the back, the
+  left and the right, without the gate (the tidy sit's right-side get-up was 26 of 32 on the old walk). 192 stops:
+  177 on four feet at 3 s (before: 175), median 0.88 s, no falls.
+- **What to fix to take the stand off:** a right turn at 1.0 rad/s started from the walk's own rest stance on the rug.
+  With the two holes at the bottom (left sidestep at 0.03 m/s, right turn of 0.10 rad/s from standing) that makes
+  three, and two of the three are right turns from rest.
