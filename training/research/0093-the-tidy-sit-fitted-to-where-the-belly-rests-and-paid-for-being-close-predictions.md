@@ -76,3 +76,21 @@ To the website for its full test and its stop test. One seed, two steps (T1 then
 | T4 sits with every leg joint's mean within 0.2 rad of the fitted pose, and passes the test as T3 does. | 50% |
 
 Wrong would say that T3 needed T1's rough sit first, and the recipe is two steps.
+
+## Added 11 December, 09:10 UTC: the website's tests of T3 (not shipped; the website still runs `sit_a`)
+
+- **Swapped in alone it fails the website's get-up from the side**: right 26 of 32, left 30 of 32 (`sit_a` 32 of 32;
+  the bar is 95%). Not the sit and not the get-up network: a robot let fall has no key pressed, so the stand at rest
+  (0091) takes the legs 15 control steps in, while it still falls, and the get-up only starts at step 25. In those
+  10 steps T3's stand rolls the robot toward its back, and the get-up then stays stuck about 120 degrees from upright
+  with the legs folded for the whole 10 s. `sit_a` gets the same 10 steps and its legs happen to do no harm.
+- **With the stand at rest allowed only within 15 degrees of upright** (the website's own line for "standing";
+  uncommitted there, the owner is asked), T3 passes every line and is a little better than `sit_a` as live: sit
+  32 of 32 at 29 mm and 7.7 rad/s (38 mm, 10.1 rad/s); sit then W 32 of 32 (31); stops on four feet 178 of 192 (175);
+  a key pressed again reaches half the asked speed in 570 of 576 (566); no falls. Four feet are down a median 0.90 s
+  after the release (0.84 s).
+- **For training:** in 8 tries of 8 the kept get-up (`getup_self_a`) could not stand from that half-rolled pose. It
+  was trained from robots let go in any orientation with the legs where they fell, not from a pose a network had
+  folded the legs into. A get-up trained from such poses would be sturdier. Not started.
+- My tests could not have seen this: they test the sit alone, and the fault is in two networks handing the legs over
+  during a fall, which only the website's test has.
