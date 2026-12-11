@@ -75,3 +75,29 @@ Read from the recordings while sat: each leg joint's mean, and the furthest any 
 the pose is to be moved toward the stance. A pose still lopsided: the straight line pulls too weakly against
 "motors at rest" (a foot pressed on the floor costs torque), and the pose's height is to be fitted to where the belly
 rests.
+
+## Added 11 December, 07:00 UTC: the website measured the stand at rest (its working copy, not committed, not live)
+
+Once the walk's command has been still for 0.3 s, `sit_a` told to stand takes the legs; the next move key gives them
+back. All 12 walk keys, 16 tries each, held 1 to 3 s, on oak, rug and threshold, read 3 s after the release:
+
+| | Today | With the stand |
+|---|---|---|
+| Four feet down at 3 s | 5 of 192 | 170 of 192 |
+| Three / two feet down | 135 / 51 | 19 / 2 |
+| Leg joint furthest from the stance | 0.67 rad | 0.06 rad |
+| Body height at rest | 62 mm | 73 mm |
+| Falls | 0 | 0 |
+
+- By floor, with the stand: oak 72 of 72, rug 55 of 60, threshold 43 of 60. All four down a median 0.84 s after the
+  release, worst 1.08 s.
+- The 22 without: 15 on the 8 mm threshold, where the stand holds its flat-ground pose and one foot hovers 0.2 to
+  5.9 mm; 7 end in the walk's three-legged stand (in 2 the stand never took over, in 5 the walk had the legs again
+  by 3 s; not traced).
+- A key pressed again 0.1 to 2.5 s after: no falls; 190 of 192 reach half the asked speed (today 192). One D pressed
+  just as the stand took over turned at 0.27 rad/s for 2 s.
+- The website's full test passes with it; sit-then-W 31 of 32 (one try on the threshold sat to 53 mm).
+- What shows: the body rises 11 mm when it comes to rest and drops again when it walks off.
+
+So the website's way mends the leg in the air on a flat floor without training. It does not mend the walk: today
+two feet are up in a quarter of stops, and the walk's own stand is 11 mm lower than the stance. Put to the owner.
