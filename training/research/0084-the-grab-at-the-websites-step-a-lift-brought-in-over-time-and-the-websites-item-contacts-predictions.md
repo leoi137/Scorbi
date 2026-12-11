@@ -83,3 +83,30 @@ is on the floor. Kept and lost pencils hand over in the same pose. It is the car
 0083 showed the other way round (trained on `grab_site_b`'s holds: 1 stick dropped in the lift, not 5 or 7).
 **A grab and its carry are a pair.** `grab_site_b` with `carry_arm_site_b` stays the website's pair. 0086.
 
+## V and X, tested about 00:50 UTC 11 December (each at 2 ms in its own world, 1,021 tries from the held states of `grab_site_b`, update 1,000)
+
+| | S `carry_firm_fine_siteb_a` (0083) | V `carry_ease_siteb_a` (lift over 0.6 s) | X `carry_match_siteb_a` (item contacts 0.006 s) |
+|---|---|---|---|
+| Kept for the 10 s, all | 78.3% | 72.1% | **87.1%** |
+| Kept through the hand-over | 97.7% | 96.0% | 98.1% |
+| Block | 91, 81% | 83, 77% | 94, 89% |
+| Pen | 91 to 94% | 72 to 78% | 94 to 98% |
+| Pencil | 50 to 59% | 50 to 56% | **77 to 81%** |
+| Turn left / right | 51 / 62% | 34 / 42% | 77 / 69% |
+| The five commands without a turn | 78 to 98% | 78 to 96% | 87 to 97% |
+| Claw torque | 0.064 N m | 0.043 | 0.089 |
+
+No falls; 88 to 103% of the speed told.
+
+| Prediction | Result |
+|---|---|
+| V: kept through the hand-over in 98% or more (50%). | **Wrong: 96.0%**, under S. |
+| V: kept over all items 2 points or more above S (45%). | **Wrong: 6 points under.** |
+| X: kept over all items above S; the pencil above S (50%). | **Right: 87.1% against 78.3%; the pencil 77 to 81% against 50 to 59%.** |
+| V and X: 80% or more of the speed told (90%). | Right. |
+
+**What this says.** The lift brought in over time does not help and is dropped (one seed; but it is worse on every
+line, the website would have to build it, and S already drops only 1 stick in the lift there). X is the best carry
+tested here. Its test world differs from S's (the items' contacts), so how much is the network and how much the
+world is not yet known: 0087 tests S in X's world. X goes to the website with `grab_site_b`, whose holds it trained on.
+

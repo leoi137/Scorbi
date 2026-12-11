@@ -31,3 +31,10 @@ Each is tested at 2 ms on those states, and again with the turns at 0.5 rad/s.
 **What would count as wrong.** A carry trained on these holds still drops the pencil in the lift: with the elbow at
 -1.43 rad the lift has 0.09 rad of elbow left before the limit at -1.92 less what the arm adds, and the forearm cannot
 stay level through it; then the lift has to be smaller for this grab, or the grab has to end with the elbow higher.
+
+## Changed 01:40 UTC 11 December
+
+Z2 `carry_ease_sitef_a` was stopped at about update 470 of 1,000, untested: V (0084) shows the eased lift worse than
+the plain one on every line, and the lane is worth more to a second seed of X (0087). Its two predictions fall away.
+Y and Z1 run on.
+
