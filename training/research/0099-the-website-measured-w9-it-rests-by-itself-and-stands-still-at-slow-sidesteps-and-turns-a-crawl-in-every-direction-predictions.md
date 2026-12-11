@@ -78,3 +78,28 @@ scorer: four feet 3 s after). W13's lane trains 5 updates with 512 robots first 
 each other in this network, and the site keeps its idle stand with whichever walk crawls. W13 no better than W9 on
 the turns: then the pay is not what is missing, and the turn needs its own look (the tracking reward's width for the
 turn rate).
+
+## Added 17:40 UTC, before any result of W13 or W14
+
+**W13 and W14 started at 17:36 UTC, not 16:50.** The queue script's 5-update trial failed on a quoting mistake of mine
+(the script was written through ssh inside single quotes, which ate its own), so both lanes stood idle for 48 and 29
+minutes. Fixed; the trial then ran its 5 updates with both new reward terms in the log.
+
+**W10 on the 16 commands: 8 walked, 269 of 512 robots** (W9: 4 and 189; W11, W9's recipe with seed 2: 7 and 248).
+Prediction (8 or fewer, 65%): held. Paying 2 a second gave W10 every sidestep and backward walk at 0.04 m/s; it
+walks none of the four at 0.02 m/s and no turn (0, 0, 0 and 10 of 32 robots).
+
+- **W15. `flat_rest2_site_crawl2_calm_a`**: W13 with one change, task
+  `Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm`: the change of the action from one step to the next costs 0.2,
+  not 0.05. From W9 at 1,500, 1,000 updates, seed 1. Why: the owner finds the walk not fluid, and on the website W9's
+  legs step more often and accelerate harder than the live walk's. Today the term costs about 0.3 in an episode that
+  earns 27, so it steers nothing. In the third lane, after 5 updates with 512 robots.
+
+| Prediction | How sure |
+|---|---|
+| W15 changes its action less than W13: the flip rate of the action at 0.14 m/s (`forward_top`, website cone) lower by a fifth or more. | 60% |
+| W15 passes the whole flat test at 1,000. | 60% |
+| W15 walks 2 or more commands fewer than W13 of the 16: a walk that pays for every change of its action stands still sooner. | 45% |
+
+**What would count as wrong.** The flip rate unchanged: the cost is still too small, or the busy legs are not a matter
+of the action's change at all but of the step length, and the lever is the time a foot spends in the air.

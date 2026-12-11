@@ -500,3 +500,14 @@ class RemoteRest2SiteCrawl2EnvCfg(RemoteRest2SiteCrawlEnvCfg):
         self.commands.base_velocity.rel_crawl_envs = 0.2
         self.rewards.share_of_asked_turn = RewTerm(func=share_of_asked_turn, weight=2.0)
 
+
+@configclass
+class RemoteRest2SiteCrawl2CalmEnvCfg(RemoteRest2SiteCrawl2EnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm``: Rest2-Site-Crawl2 with the change of the action from one step to the
+    next costing four times as much (0.2, not 0.05). On the website W9's legs stepped more often and accelerated 21 to 42% harder
+    than the live walk's (research 0099)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.action_rate.weight = -0.2
+
