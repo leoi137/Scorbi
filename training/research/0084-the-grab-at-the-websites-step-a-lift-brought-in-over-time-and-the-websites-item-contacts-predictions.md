@@ -47,3 +47,18 @@ seed of 0083's S or T.
 **What would count as wrong.** V loses as many in the hand-over as S: it is not the lift that drops them but the
 legs coming down 20 mm, or the squeeze arriving at once. U holds fewer than `grab_site_b` did at 5 ms: a grab learnt
 on soft contacts does not carry over to stiff ones in 1,000 updates, and the grab needs a full run at 2 ms.
+
+## U `grab_site_fine_a`, tested 00:00 UTC 11 December (1,024 tries in its own world: 2 ms steps, item contacts 0.006 s; update 1,000)
+
+Picked up 100%, held 2 s 100%, held to the end 99.8%, dropped at some time 1.8%, no falls (`grab_site_b` in its 5 ms
+world: 100%, 100%, 99.7%, 1.9%). Block, pen and pencil: held 2 s in 100%, dropped in 0 to 1.6%.
+**It holds about twice as hard:** claw torque on the pencil 0.031 N m (`grab_site_b`: 0.014), the pen 0.05 (0.028), the
+block 0.11 (0.068), the 50 g box 0.39 (0.32).
+
+| Prediction | Result |
+|---|---|
+| U: held at the end in 95% or more for the block, the pen and the pencil (65%). | Right: 99.8% over all items; those three dropped in 0 to 1.6% of tries. |
+| U on the website: 2 or fewer blocks of 63 out of the claw before any key (40%). | Asked of the website. |
+
+Its held states are written (`grab_site_fine_a.state.npz`) and Y (0085) trains on them. V and X: not tested yet.
+
