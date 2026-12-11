@@ -62,3 +62,24 @@ block 0.11 (0.068), the 50 g box 0.39 (0.32).
 
 Its held states are written (`grab_site_fine_a.state.npz`) and Y (0085) trains on them. V and X: not tested yet.
 
+## The website's test of U `grab_site_fine_a` with `carry_arm_site_b` as the carry (about 00:25 UTC 11 December)
+
+64 tries an item, 8 a key, the seeds of `grab_site_b`'s runs.
+
+- **Grabs:** block 64 of 64, pen 64, pencil 63; no falls; 4.5 s to a hold (`grab_site_b`: 63, 64, 64).
+- **Out of the claw before any key: block 2, pen 4, pencil 40** (`grab_site_b`: 4, 2, 5).
+- Kept, all keys, at 1.0 rad/s: 125 of 191 (`grab_site_b`: 167). At 0.5 rad/s: 140; every pencil still in the claw at
+  the key was kept.
+
+| Prediction | Result |
+|---|---|
+| U on the website: 2 or fewer blocks of 63 out of the claw before any key (40%). | Right: 2. And 40 pencils, which was not foreseen. |
+
+**Why the pencils.** U ends its grab with the elbow at -1.43 rad on every item; `grab_site_b` at -1.05 on the sticks
+and -1.25 on the block; `grab_site_a`, whose holds `carry_arm_site_b` trained on, at -0.95 and -1.06 (read from the
+three files of held states; the website read -1.42 and -1.05). `carry_arm_site_b` drives the arm to one place from any
+start (shoulder 0.65, elbow at its limit -1.92): from U's pose the forearm tips 0.25 rad up in 0.3 s and the pencil
+is on the floor. Kept and lost pencils hand over in the same pose. It is the carry off the starts it trained on, as
+0083 showed the other way round (trained on `grab_site_b`'s holds: 1 stick dropped in the lift, not 5 or 7).
+**A grab and its carry are a pair.** `grab_site_b` with `carry_arm_site_b` stays the website's pair. 0086.
+

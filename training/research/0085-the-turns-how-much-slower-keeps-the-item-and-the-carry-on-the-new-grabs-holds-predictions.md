@@ -84,3 +84,9 @@ of 29: squeezed hard between a fixed jaw and one finger, a thin stick is pushed 
 had from the squeeze alone. What training can still try is where the stick sits: higher in the claw, so that there
 is more finger under it to slide down. Not started.
 
+## Changed 00:35 UTC 11 December, before either had started
+
+`carry_firm_fine_site_b` and `carry_match_site_a` are not run: both train on `grab_site_a`'s holds, a grab the website
+does not use, and 0084 shows a carry is only as good as its fit to the grab it follows. Their two predictions fall
+away. The lanes go to 0086. Y runs on.
+
