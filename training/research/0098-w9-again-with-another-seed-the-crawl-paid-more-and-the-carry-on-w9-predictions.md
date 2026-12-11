@@ -31,3 +31,13 @@ and the stop. All trained 5 updates with 512 robots.
 **What would count as wrong.** W11 back on three feet after a stop: W9 is a lucky seed and not yet a recipe. W10
 crawling and no longer resting: a walk that is paid to creep at a tenth of a mile an hour does not want to stop, and
 the floor of the commands is to be left where the live walk has it.
+
+## Added 15:45 UTC, before any result: a fourth run, queued behind W10
+
+- **W12. `flat_rest2_site_a2`**: W9 trained on from 1,500 for 1,500 more updates of its unchanged task, seed 1. Starts by
+  itself when W10's lane is done.
+
+| Prediction | How sure |
+|---|---|
+| W12 at its 1,500 keeps the stop (350 of 384 or more) and the whole flat test. | 65% |
+| W12 on the house ground falls more than W9's 750, by 100 or more (3,000 updates off it). | 55% |
