@@ -538,3 +538,39 @@ class RemoteRest2SiteCrawl2CalmPairedEnvCfg(RemoteRest2SiteCrawl2CalmEnvCfg):
         super().__post_init__()
         _paired(self)
 
+
+# ── the asked speed and no more (research 0101) ───────────────────────────
+def near_asked_speed(env, command_name: str = "base_velocity", asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
+    """Told to walk: 1 at the asked speed along the asked direction, falling in a straight line to 0 at standing still and at three times the asked speed.
+
+    `share_of_asked_speed` pays the same at twice the asked speed as at the asked speed, and the walks trained on it
+    crawl at 1.5 to 2.3 times what the website asks (research 0101). Zero only at three times, not twice: a walk at 2.3 times
+    the asked has to be paid more for slowing down, or standing still is as good.
+    """
+    command = env.command_manager.get_command(command_name)[:, :2]
+    asked = command.norm(dim=1)
+    along = (env.scene[asset_cfg.name].data.root_lin_vel_b.torch[:, :2] * command).sum(dim=1) / asked.clamp(min=1e-6).square()
+    return torch.where(along < 1.0, along, 1.0 - (along - 1.0) / 2.0).clamp(0.0, 1.0) * (asked > 1e-6)
+
+
+def near_asked_turn(env, command_name: str = "base_velocity", asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
+    """Told to turn: 1 at the asked turn rate, falling to 0 at no turn and at three times the asked rate. `near_asked_speed` for the turn."""
+    asked = env.command_manager.get_command(command_name)[:, 2]
+    turned = env.scene[asset_cfg.name].data.root_ang_vel_b.torch[:, 2] * torch.sign(asked) / asked.abs().clamp(min=1e-6)
+    return torch.where(turned < 1.0, turned, 1.0 - (turned - 1.0) / 2.0).clamp(0.0, 1.0) * (asked.abs() > 1e-6)
+
+
+@configclass
+class RemoteRest2SiteCrawl2CalmExactEnvCfg(RemoteRest2SiteCrawl2CalmEnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm-Exact``: Rest2-Site-Crawl2-Calm with the two shares of the asked
+    replaced by `near_asked_speed` and `near_asked_turn` at the same 2 a second, and the crawl's turns drawn from 0.07 rad/s, not 0.1
+    (the website asks for 0.1, which was the edge of the range)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.share_of_asked_speed = None
+        self.rewards.share_of_asked_turn = None
+        self.rewards.near_asked_speed = RewTerm(func=near_asked_speed, weight=2.0)
+        self.rewards.near_asked_turn = RewTerm(func=near_asked_turn, weight=2.0)
+        self.commands.base_velocity.crawl_turn = (0.07, 0.3)
+
