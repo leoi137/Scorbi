@@ -94,3 +94,22 @@ Wrong would say that T3 needed T1's rough sit first, and the recipe is two steps
   folded the legs into. A get-up trained from such poses would be sturdier. Not started.
 - My tests could not have seen this: they test the sit alone, and the fault is in two networks handing the legs over
   during a fall, which only the website's test has.
+
+## T4's result, 11 December 09:40 UTC
+
+`2026-12-11_08-38-33_sit_tidy_b`, 1,500 updates in one step, seed 2. Sat (mean of 1,024): fl -0.03 1.14 2.18,
+fr -0.01 1.15 2.13, rl 0.00 1.12 2.17, rr 0.02 1.16 2.16; the furthest joint 0.08 rad from the pose, every robot
+within 0.2. Holds 99.8 to 100%; first stand within 0.1 rad 97.7% (elliptic 95.6%), later 100%; fastest joint
+4.9 rad/s standing up, 6.2 sitting down.
+
+| Prediction | How sure | Result |
+|---|---|---|
+| T4 sits within 0.2 rad of the fitted pose and passes as T3 does. | 50% | **Right**, and nearer the pose than T3. |
+
+- The recipe works in one step and with another seed.
+- **But the pose is 14 mm too high, and T4 shows it by reaching it**: T4 rests level with the body at 42 mm, T3
+  level at 28 mm (both within 1 degree of level; `sit_a` sat tilted 9 degrees at 39 mm). 28 mm is the belly on the
+  floor. At 42 mm T4 holds itself on its four feet: a crouch, not a sit. T1 was propped at 42 mm by one low leg, and
+  I fitted the pose to that. For a robot that should rest its motors when sat, T3 is the sit; it is the one the
+  website tested. A one-step recipe for T3's sit would use the pose for a body at 28 mm (hip lift about 1.3, knee
+  about 2.1); not run.

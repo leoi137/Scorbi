@@ -372,3 +372,36 @@ class RoughRestEvenEnvCfg(RoughRestEnvCfg):
         super().__post_init__()
         self.rewards.uneven_feet = RewTerm(func=uneven_feet, weight=-2.0)
 
+
+# ── at rest, the least loaded foot carries its share (research 0094) ──────
+def feet_share_at_rest(env, sensor_cfg: SceneEntityCfg = FEET_SENSOR, command_name: str = "base_velocity") -> torch.Tensor:
+    """Told to stand: the least loaded foot's force as a share of a quarter of what the four carry together, up to 1.
+
+    `feet_down_at_rest` counted a foot that presses with 0.3 N as down: both walks trained with it still stood on
+    three feet in the test, the fourth foot touching or hovering (research 0092). A foot that carries nothing pays
+    nothing here.
+    """
+    force = env.scene.sensors[sensor_cfg.name].data.net_forces_w_history.torch[:, 0, sensor_cfg.body_ids].norm(dim=-1)
+    quarter = force.sum(dim=1).clamp(min=1e-3) / 4.0
+    return (force.amin(dim=1) / quarter).clamp(max=1.0) * _told_to_stand(env, command_name)
+
+
+@configclass
+class RoughRest2EnvCfg(RoughEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Rest2``: Rough, told to stand 20% of the time, and paid there 2 a second for a least loaded foot that carries its share and 1 for the stance."""
+
+    standing_share: float = 0.2
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.commands.base_velocity.rel_standing_envs = self.standing_share
+        self.rewards.feet_share_at_rest = RewTerm(func=feet_share_at_rest, weight=2.0)
+        self.rewards.stance_at_rest = RewTerm(func=stance_at_rest, weight=1.0)
+
+
+@configclass
+class RoughRest2RareEnvCfg(RoughRest2EnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Rest2-Rare``: Rough-Rest2 told to stand 10% of the time, as the kept walk was."""
+
+    standing_share: float = 0.1
+
