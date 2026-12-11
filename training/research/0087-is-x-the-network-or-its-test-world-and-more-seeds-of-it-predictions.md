@@ -27,3 +27,30 @@ On the lane Y leaves (about 02:35 UTC), in this order:
 
 **What would count as wrong.** S reaches 87% in X's world: the gain was the test world, training on the stiffer
 contacts adds nothing, and X on the website will sit at S's 161. Seed 2 lands near 78%: X was a lucky seed.
+
+## The website's test of X `carry_match_siteb_a` (about 02:10 UTC 11 December; `grab_site_b` grabbing, 64 tries an item, 8 a key)
+
+| | Block | Pen | Pencil | All | A and D | Other keys | Out of the claw before any key |
+|---|---|---|---|---|---|---|---|
+| X `carry_match_siteb_a` | 51 of 63 | 57 of 64 | 54 of 64 | 162 of 191 | 28 of 48 | 134 of 143 | 4 (3 blocks, 1 pen) |
+| `carry_arm_site_b` | 53 of 63 | 60 of 64 | 54 of 64 | **167 of 191** | 32 of 48 | 135 of 143 | 11 (4 blocks, 2 pens, 5 pencils) |
+| S `carry_firm_fine_siteb_a` | 52 of 63 | 56 of 64 | 53 of 64 | 161 of 191 | 27 of 48 | 134 of 143 | 5 (4 blocks, 1 pen) |
+
+X's drops pass on all three items (51 of 51, 57 of 57, 52 of 54). A and D only at 0.5 rad/s: 166 of 191, which is 166
+of the 185 in the claw at the key (`carry_arm_site_b`: 167 of 178).
+
+| Prediction | Result |
+|---|---|
+| X on the website with `grab_site_b`: more than 167 of 191 (55%). | **Wrong: 162.** |
+| X on the website: 3 or fewer sticks dropped standing before the key (65%). | Right: 1 pen, no pencil. |
+
+**What this says.** The website's items have had the 0.006 s contacts all along, and there S and X differ by one
+item: the 9 points between them here are this test's world, as written above under "wrong". Five carries of four
+recipes now stand at 161 to 167 of 191 on the website, beside the script's 161. **The carry's recipe is no longer what
+decides the count; the turn rate is** (0085). What the recipes do change is where the items go: trained on the holds
+of its own grab, a carry stops dropping sticks in the lift and passes the drops, and then loses as many more in the
+turns.
+
+`carry_match_siteb_c` (seed 3) is not run: a third seed of a recipe that ties cannot move the count. Seed 2 was
+45 minutes in and runs on, for the spread. The cross-tests stay.
+
