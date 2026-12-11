@@ -76,3 +76,30 @@ W17b (B's line with steps that last) stays.
 pull against each other at the bottom, and the site is better served by B's overshoot than by a dead zone. No
 change in the overshoot: 2 a second is too little beside what the faster gait earns elsewhere, and the tracking
 reward's width is the lever.
+
+## Results, 11 December 21:36 UTC
+
+`near` is the count of the 16 slow commands whose middle robot moves at 0.75 to 1.25 times the asked.
+
+| Run | walked, of 16 | near, of 16 | multiples of the asked | 0.06 / 0.12 m/s forward | sidestep 0.08 | turn 1.0 rad/s | Flat | Cone, of 288 | Stop, of 384 | House falls |
+|---|---|---|---|---|---|---|---|---|---|---|
+| live walk | 12 | 13 | 0.8 to 1.2 | | | | | | 0 | 846 |
+| B (W15b) | 16 | 0 | 1.5 to 2.6 | 0.090 / 0.135 | 0.114 | 1.16 | 736 | 288 | 369 | 627 |
+| W19 `..._calm_exact_a` | 13 | 8 | 1.1 to 1.6 | 0.070 / 0.121 | 0.092 | 1.04 | 736 | 288 | 384 | **553** |
+| W20 `..._calm_exact_b` | 15 | 8 | 1.0 to 1.6 | 0.069 / 0.120 | 0.089 | 1.07 | 736 | 288 | 384 | 715 |
+
+W19 does not walk left or right at 0.02 m/s (6 and 0 robots of 32); W20 misses backward at 0.02 (17). Told 0.8 mph
+both walk 0.33 m/s, told 0.7 mph 0.28.
+
+| Prediction | How sure | Held? |
+|---|---|---|
+| W19 near the asked on 10 of the 16 or more. | 50% | **No**: 8. |
+| W19 walks 14 of the 16 or more. | 55% | **No**: 13. |
+| W19 keeps the flat test whole and the stop at 350 or more. | 55% | **Yes**: 736 and 384. |
+| W19's sidestep at 0.08 m/s within 20% of the asked. | 50% | **Yes**: 0.092, 15% over. |
+| W20 within 3 of W19 on "near the asked". | 50% | **Yes**: 8 and 8. |
+
+**Read.** Paying for the asked speed and no more halves the overshoot everywhere in 1,000 updates and costs nothing
+else: the ordinary commands are on the asked (the turn 4 to 7% over, the sidestep 11 to 15%), the stop is whole, and
+W19 falls less on the house ground than any walk of the session. What it began to give back is the bottom: W19
+stands again at a sidestep of 0.02 m/s, the "wrong" this note named. **W20 is the walk to offer.**

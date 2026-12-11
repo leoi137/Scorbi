@@ -36,3 +36,29 @@ before W16 starts.
 **What would count as wrong.** `paired_steps` above zero and the walk no better to look at: then the measure is not
 what the owner sees, and a clip beside the live walk has to say what is. `paired_steps` still below zero after 2,000
 updates: 15 is too little beside 2 a second for the share of the asked speed.
+
+## Results, 11 December 21:36 UTC
+
+W16b was not run (0101). `paired` is the measured `paired_steps` at 0.12 m/s in the website cone.
+
+| Run | paired | 16 slow commands walked | Flat test | Website cone, of 288 | Stop, of 384 | House falls |
+|---|---|---|---|---|---|---|
+| W14b (parent of W16, W18) | -0.008 | 15 | 736 | 288 | 384 | 1,252 |
+| W16 `..._crawl2_paired_a` | -0.004 | 15 | **713** (23 wander) | **237** (51 wander) | 384 | **1,751** |
+| W18 `..._crawl2_b3` (control) | -0.011 | 15 | 736 | 288 | 340 | 1,421 |
+| W15b (B, parent of W17) | -0.005 | 16 | 736 | 288 | 369 | 627 |
+| W17 `..._crawl2_calm_paired_a` | -0.000 | 16 | 736 | 288 | 357 | 807 |
+| W17b `..._crawl2_calm_paired_a2` | -0.000 | 15 | 736 | 288 | 384 | 894 |
+
+| Prediction | How sure | Held? |
+|---|---|---|
+| W16's `paired_steps` above zero, and W18's not. | 55% | **No**: -0.004. |
+| W16 walks 13 of the 16 or more. | 50% | **Yes**: 15. |
+| W16 passes the whole flat test and keeps the stop. | 45% | **No**: 713 of 736; the stop 384. |
+| W17: above zero, 13 of 16 or more, flat test and stop. | 30% | **No**: -0.000 is not above zero; the rest held. |
+| W18 walks 15 or 16 and passes the whole flat test. | 55% | **Yes**: 15 and 736. |
+
+**Read.** 2,000 updates of `paired_steps` at 15 took the measure from -0.005 to zero and no further: the swings
+stopped costing and did not start paying. The walk wanders with it on A's line and falls more on the house ground
+on both lines. **Closed for this session**: the steps do not get longer at this price, and a higher price is paid
+for in falls. The lever, if there is one, is a walk taught long steps from its first update, not one touched up.
