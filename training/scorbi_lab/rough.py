@@ -414,3 +414,12 @@ class RoughRest2RareEvenEnvCfg(RoughRest2RareEnvCfg):
         super().__post_init__()
         self.rewards.uneven_feet = RewTerm(func=uneven_feet, weight=-2.0)
 
+
+@configclass
+class RoughRest2RareEven3EnvCfg(RoughRest2RareEvenEnvCfg):
+    """Task ``Scorbi-Velocity-Rough-Rest2-Rare-Even3``: Rest2-Rare-Even with three times the cost on uneven feet, 6 a second (research 0096)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.uneven_feet.weight = -6.0
+
