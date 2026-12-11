@@ -98,6 +98,7 @@ _VARIANTS += [("Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm", "rough:Remo
 _VARIANTS += [("Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Paired", "rough:RemoteRest2SiteCrawl2PairedEnvCfg"), ("Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm-Paired", "rough:RemoteRest2SiteCrawl2CalmPairedEnvCfg")]  # swings that last, after a stance as long (research 0100)
 _VARIANTS += [("Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm-Exact", "rough:RemoteRest2SiteCrawl2CalmExactEnvCfg")]  # paid for the asked speed and turn rate and no more (research 0101)
 _VARIANTS += [("Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm-Exact4", "rough:RemoteRest2SiteCrawl2CalmExact4EnvCfg")]  # the two near-the-asked terms paid 4 a second (research 0102)
+_VARIANTS += [("Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm-Exact-Low", "rough:RemoteRest2SiteCrawl2CalmExactLowEnvCfg")]  # 35 commands in 100 a crawl (research 0103)
 # Sit and stand up (sit.py): the get-up, told which to do.
 _VARIANTS += [("Scorbi-Sit", "sit:SitEnvCfg")]  # research 0076
 _VARIANTS += [("Scorbi-Sit-Site", "sit:SitSiteEnvCfg"), ("Scorbi-Sit-Site-Stance", "sit:SitSiteStanceEnvCfg")]  # the website's contacts; and a stand that ends in the walk's stance (research 0078)

@@ -77,3 +77,39 @@ stand on** and no upright gate.
 - **What to fix to take the stand off:** a right turn at 1.0 rad/s started from the walk's own rest stance on the rug.
   With the two holes at the bottom (left sidestep at 0.03 m/s, right turn of 0.10 rad/s from standing) that makes
   three, and two of the three are right turns from rest.
+
+## Results, 11 December 23:40 UTC
+
+All six trained and tested by 23:17 UTC. `near` as in 0101.
+
+| Run | walked, of 16 | near, of 16 | Flat, of 736 | Cone, of 288 | Stop, of 384 | House falls | Does not walk (robots of 32) |
+|---|---|---|---|---|---|---|---|
+| C (W20 `..._calm_exact_b`), live | 15 | 8 | 736 | 288 | 384 | 715 | backward 0.02 (17) |
+| W20b `..._exact_b2` | 13 | 7 | 736 | 288 | 384 | 777 | backward, left, right 0.02 (5, 6, 0) |
+| W20c `..._exact_b3` | 12 | 6 | 736 | 287 | 384 | 985 | backward, left, right 0.02 (6, 1, 1); right turn 0.15 (27) |
+| W19 `..._exact_a` | 13 | 8 | 736 | 288 | 384 | 553 | left, right 0.02 (6, 0); backward 0.02 (28) |
+| W19b `..._exact_a2` | 12 | 9 | 736 | 288 | 384 | 542 | forward, backward, left 0.02 (19, 26, 1); right turn 0.15 (26) |
+| W19c `..._exact_a3` | 14 | 10 | 736 | 288 | 384 | **506** | left 0.02 (0); left turn 0.15 (26) |
+| W21 `..._exact4_b` | 10 | 5 | **704** | **254** | 376 | 939 | every 0.02 m/s; turns of 0.15 (0, 18) |
+| W21b `..._exact4_b2` | 13 | 9 | 736 | 288 | 382 | 1,110 | forward, left 0.02 (0, 0); right turn 0.15 (23) |
+
+W19c fails the flat test in training's own contacts (672 of 736, 64 off course); the others pass it.
+
+| Prediction | How sure | Held? |
+|---|---|---|
+| W20b walks 15 of the 16 or more and is near the asked on 10 or more. | 50% | **No**: 13 and 7. |
+| W19b walks 14 of the 16 or more. | 50% | **No**: 12. |
+| W21 is near the asked on 2 commands more than W20b, or more. | 45% | **No**: 5 against 7. |
+| W21 walks fewer of the 16 than W20b. | 45% | **Yes**: 10 against 13. |
+| All three keep the flat test whole and the stop at 350 or more. | 55% | **No**: W21 704 of 736. |
+| Each second stage is near the asked on as many as its first, or more. | 60% | **No**: W20c 6 against 7; the other two yes. |
+
+**Read.**
+
+- **Nothing here beats C; C stays the walk.** More of the same task does not bring the crawl nearer the asked (1.1 to
+  1.5 times where it walks) and takes the bottom away: each line stops walking one or more of the 0.02 m/s
+  commands. It is the "wrong" 0101 named: being exact and crawling pull against each other at the bottom, since
+  standing still at 0.02 m/s loses little and a step that overshoots loses too.
+- **Paying 4 a second is worse on every count** (W21): the crawl goes, the flat test breaks, the house ground too.
+- W19's line falls least on the house ground of any walk of the session (553, 542, 506) and misses the left
+  sidestep at 0.02 m/s throughout. That is the very hole the website found in C at 0.03.

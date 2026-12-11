@@ -585,3 +585,13 @@ class RemoteRest2SiteCrawl2CalmExact4EnvCfg(RemoteRest2SiteCrawl2CalmExactEnvCfg
         self.rewards.near_asked_speed.weight = 4.0
         self.rewards.near_asked_turn.weight = 4.0
 
+
+@configclass
+class RemoteRest2SiteCrawl2CalmExactLowEnvCfg(RemoteRest2SiteCrawl2CalmExactEnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm-Exact-Low``: -Calm-Exact with 35 commands in 100 a crawl, not 20.
+    Trained on with 20, the walks paid for the asked speed stop walking at 0.02 m/s again (research 0102)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.commands.base_velocity.rel_crawl_envs = 0.35
+
