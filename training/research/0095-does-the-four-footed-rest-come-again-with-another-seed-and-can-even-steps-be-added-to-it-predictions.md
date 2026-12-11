@@ -27,3 +27,14 @@ and 0.12 m/s the feet's shares of the floor are 0.41 and 0.28 apart (the website
 **What would count as wrong.** W5 on three feet: the rest is luck of the seed or of when training stops, and W4 is a
 checkpoint to keep, not a recipe. W6 back on three feet or without its fast walk: the two rewards pull apart, and the
 walk to offer the website is W4 as it is.
+
+## Added 11:45 UTC, before any result: a third run, queued behind W5
+
+- **W7. `rough_rest2_rare_a2`**: W4 trained on from 1,500 for 1,500 more updates of its unchanged task, seed 1. Starts
+  by itself when W5's lane is done, so that lane does not wait for the next check.
+
+| Prediction | How sure |
+|---|---|
+| W7 at its 1,500 (W4's 3,000) rests on four feet in 29 of 32 or more. | 75% |
+| W7 there passes the whole flat test. | 55% |
+| W7 rests nearer the stance than W4 (body over 66 mm; W4 63.8). | 45% |
