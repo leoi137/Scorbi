@@ -30,3 +30,31 @@ task and seed (W20c, W19c, W21b).
 
 **What would count as wrong.** W20b no nearer and W21 standing still at the bottom: the last of the overshoot is
 not a matter of pay, and 1.2 to 1.4 times at a crawl is where this walk's shortest step puts it.
+
+## Added 22:00 UTC, before any result: the website orb measured C (W20, `flat_rest2_site_crawl2_calm_exact_b` at 1,000)
+
+Nothing shipped. **Its read: C over B.**
+
+- **Full site test: passes (exit 0).** Speed against asked, live / B / C: W 97 / 104 / 95%, S 102 / 111 / 105%, turn
+  keys 101 to 103 / 116 to 127 / 106 to 107%, sidestep 98 to 108 / 127 to 128 / 105 to 114%; with Shift, C is within
+  6% on every key. No falls. Sit, sit then W, bow, wave, dance, get-up 32 of 32. At the door frame C slides along it
+  as the live walk does (0.86 and 1.38 m); B walked into it and stood.
+- **192 stops, idle stand off, four feet 3 s after:** live 5, B 182, C 183, in a median of 0.54 s (B 0.72 s). Stand
+  on: 175, 177, 178. No falls. The idle stand still adds nothing.
+- **Slow commands from standing:** crawls at 1.2 to 1.4 times the asked (B 1.5 to 2.3), slow turns at 1.3 to 1.5 (B 2
+  to 3). A turn of 0.15 rad/s walks both ways and 0.10 walks to the left. **Two holes:** a left sidestep at
+  0.030 m/s stands still in 8 of 8 tries (B walked it at 0.055; the live walk moves 0.005), and a right turn of
+  0.10 rad/s stands still in 4 of 4.
+- **Fluidity at W, live / B / C:** leg joint acceleration 77 / 89 / 79 rad/s²; body bounce 2.65 / 2.19 / 2.08 mm; side
+  sway 0.028 / 0.018 / 0.015 m/s; pitch 1.67 / 0.87 / 1.39°; step timing's variation 0.39 / 0.30 / 0.42. At
+  0.06 m/s the legs accelerate as the live walk's (47). Shift+W still drives them about 25% harder (102 against 82).
+- **Scripted grab, carry, drop:** all pass their bars but one pencil drop line (28 of 31): the dropped pencil leans
+  on a wall or a leg of furniture, its test's setup and not the walk.
+- **If the owner approves C:** it would ship it with the idle stand off after one more full test and stop test in
+  that setup; the tidy sit's upright gate is then not needed.
+
+**Where my test and the website's part.** My 16 commands have C walking left at 0.02 m/s with 30 of 32 robots; on
+the site it stands at 0.030 from standing, 8 of 8. Mine does not see that hole, so the three runs in training can
+only be sorted by it, not passed. A version is sent on only if it beats C on mine (more of the 16 walked or nearer
+the asked, with the stop, the flat test and the house ground kept); whether it closes the two holes is the
+website's to say.
