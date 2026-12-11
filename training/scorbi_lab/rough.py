@@ -511,3 +511,30 @@ class RemoteRest2SiteCrawl2CalmEnvCfg(RemoteRest2SiteCrawl2EnvCfg):
         super().__post_init__()
         self.rewards.action_rate.weight = -0.2
 
+
+# ── steps that last (research 0100) ───────────────────────────────────────
+def _paired(cfg) -> None:
+    from .ladder import paired_steps
+
+    cfg.rewards.paired_steps = RewTerm(func=paired_steps, weight=15.0, params={"sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_foot")})
+
+
+@configclass
+class RemoteRest2SiteCrawl2PairedEnvCfg(RemoteRest2SiteCrawl2EnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Paired``: Rest2-Site-Crawl2 with `ladder.paired_steps` paid at 15: each
+    touchdown pays for a swing longer than 0.1 s (up to 0.2 s) that followed a stance at least as long, and costs for a shorter one.
+    Every walk of December swings its feet for under 0.1 s on average (research 0100)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        _paired(self)
+
+
+@configclass
+class RemoteRest2SiteCrawl2CalmPairedEnvCfg(RemoteRest2SiteCrawl2CalmEnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm-Paired``: Rest2-Site-Crawl2-Calm with `paired_steps` at 15 (research 0100)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        _paired(self)
+

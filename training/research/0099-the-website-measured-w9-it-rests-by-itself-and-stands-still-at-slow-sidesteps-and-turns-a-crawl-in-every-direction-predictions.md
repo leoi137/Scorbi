@@ -118,3 +118,52 @@ The run records of W13, W14 and W15 say research 0098; they belong to this note.
 | Each walks as many of the 16 commands at 2,000 as at 1,000, or more. | 65% |
 | One of the three or more walks 15 of the 16 at 2,000. | 35% |
 | Each passes the whole flat test at its 2,000. | 60% |
+
+## Results, 11 December 19:45 UTC
+
+All six trained and tested by 19:11 UTC. `site_crawl2` is the 16 slow commands; the stop is four feet 3 s after.
+
+| Run | 16 commands walked | Robots walking, of 512 | Not walked (robots of 32) | Flat test | Website cone, 9 commands | Stop, of 384 | House falls |
+|---|---|---|---|---|---|---|---|
+| live walk | 12 | 408 | forward 0.02 (0), left 0.02, 0.04 (0, 0), backward 0.02 (27) | | | 0 | 846 |
+| W9 `flat_rest2_site_a` 1,500 | 4 | 189 | | 736 | 288 | 384 | 750 |
+| W13 `flat_rest2_site_crawl2_a` 1,000 | 13 | 458 | backward 0.02 (6), left 0.02 (19), right 0.02 (17) | 736 | 288 | 384 | test crashed |
+| W14 `flat_rest2_site_crawl2_b` 1,000 | 14 | 483 | backward 0.02 (19), left 0.02 (17) | 736 | **266** (22 off course) | 384 | test crashed |
+| W15 `flat_rest2_site_crawl2_calm_a` 1,000 | 14 | 485 | backward 0.02 (24), right 0.02 (13) | 736 | 288 | 384 | 893 |
+| W13b `..._crawl2_a2` (W13's 2,000) | 14 | 489 | left 0.02 (20), right 0.02 (21) | **672** (64 off course) | 288 | 384 | test crashed |
+| **W14b `..._crawl2_b2` (W14's 2,000)** | 15 | 487 | backward 0.02 (7) | 736 | 288 | 384 | test crashed |
+| **W15b `..._crawl2_calm_a2` (W15's 2,000)** | **16** | **512** | none | 736 | 288 | **369** (fast left turn 17 of 32) | **627** |
+
+- Every one of the six walks every turn (0.15 and 0.25 rad/s, both ways, 32 of 32) and every 0.04 m/s command.
+- Told 0.02 m/s forward they walk at 0.037 to 0.047 m/s: they overshoot twice over. `share_of_asked_speed` stops
+  paying at the asked speed and the tracking reward is too wide to mind.
+- W15b told 0.8 mph walks 0.32 m/s (the others 0.35 to 0.36) and 0.29 at 0.7 mph: the calm one gives up top speed.
+- The four house tests that crashed ran two at a time (W13 with W14, W13b with W14b): `Warp CUDA error 700`. The
+  calm lane's ran alone and passed. Run again one at a time (0100).
+- The action's flip rate at 0.14 m/s in the website cone: W9 0.057, W13 0.075, W14 0.061, W15 0.070, W13b 0.061,
+  W14b 0.044, W15b 0.059.
+
+| Prediction | How sure | Held? |
+|---|---|---|
+| W13 walks 14 of the 16 commands or more. | 50% | **No**: 13. |
+| W13 walks all four turns. | 65% | **Yes**, 32 of 32 each. |
+| W13 walks all four of the 0.02 m/s commands. | 30% | **No**: only forward. |
+| W13 keeps W9's stop: 350 of 384 or more. | 55% | **Yes**: 384. |
+| W13 passes the whole flat test at 1,000 and the 288. | 60% | **Yes.** |
+| W14 within 2 commands of W13. | 55% | **Yes**: 14. |
+| W15's flip rate at 0.14 m/s lower than W13's by a fifth or more. | 60% | **No**: 0.070 against 0.075. |
+| W15 passes the whole flat test at 1,000. | 60% | **Yes.** |
+| W15 walks 2 or more commands fewer than W13. | 45% | **No**: one more. |
+| Each trained on walks as many of the 16 at 2,000 or more. | 65% | **Yes**: 14, 15, 16. |
+| One of the three or more walks 15 of the 16 at 2,000. | 35% | **Yes**: two do. |
+| Each passes the whole flat test at its 2,000. | 60% | **No**: W13b 672 of 736. |
+
+**Read.**
+
+- **Asking for the crawl in every direction and paying the slow turn is what was missing.** 4 commands of 16 became
+  13 to 16, with the rest after a stop kept (384 of 384 in five of six).
+- **The cost on the action's change did not calm the action** (0.070 against 0.075). What it did, over 2,000 updates:
+  the only walk at all 16 commands, the fewest falls on the house ground of any walk this session (627), a slower
+  top speed, and a worse stop out of a fast left turn. One seed.
+- **Two walks to offer the website:** W14b (15 of 16, everything else whole, top speed kept) and W15b (16 of 16, house
+  627, stop 369, top speed 7 to 10% under). Its test decides.
