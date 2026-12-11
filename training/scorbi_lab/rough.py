@@ -471,3 +471,13 @@ class RemoteRest2SiteEnvCfg(RemoteEnvCfg):
         self.rewards.feet_share_at_rest = RewTerm(func=feet_share_at_rest, weight=2.0)
         self.rewards.stance_at_rest = RewTerm(func=stance_at_rest, weight=1.0)
         self.rewards.share_of_asked_speed = RewTerm(func=share_of_asked_speed, weight=0.5)
+
+
+@configclass
+class RemoteRest2SiteCrawlEnvCfg(RemoteRest2SiteEnvCfg):
+    """Task ``Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl``: Rest2-Site with the share of the asked speed paid 2 a second, not 0.5 (research 0098)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.share_of_asked_speed.weight = 2.0
+

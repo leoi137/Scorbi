@@ -73,3 +73,41 @@ house ground, and the look and the stop in the website's cone, at 1,500. 5 updat
 in turns, or the rough task is to be made to run in this cone, which is the real repair. Still three feet after a
 stop: then it is not the cone but the stop itself (a foot caught in the air when the command ends), and the reward is
 to be paid in the seconds after a command ends, which this task does only for the tenth told to stand.
+
+## Result, 11 December 15:40 UTC: W9 rests on four feet after every stop, in the website's cone
+
+`2026-12-11_14-54-55_flat_rest2_site_a`. It trained in 35 minutes alone on the GPU.
+
+| | Live walk | W4 | W9 at 1,500 |
+|---|---|---|---|
+| **Stopped after 12 commands in the website's cone: four feet down 3 s after, of 384** | 0 | 112 | **384** |
+| over the last 5 of the 10 s | 0 | 236 | 384 |
+| Told to stand from the stance, in either cone, shoved or not | 0 of 32 | 32 | 32 |
+| Flat test in training's cone, of 736 (W9 at 500 / 1,000 / 1,500) | 736 | 736 | 736 / 736 / 736 |
+| The same commands in the website's cone, of 288 | 253 | 224 | **288** |
+| Forward 0.8 mph (0.36 m/s): got, training's cone / the website's | 0.33 / 0.28 off course | 0.32 / 0.28 off course | **0.36 / 0.35** |
+| Backward 0.7 mph: got | 0.27 | 0.23 | 0.29 |
+| Told 0.02 m/s in the website's cone | stands | stands | stands, 0 of 32 |
+| Told 0.03 m/s | 12 of 32 walk | 0 | 17 of 32 |
+| Told 0.045 m/s | 32, at 0.043 | 30 | 32, at 0.056 |
+| House ground: falls of 4,096 in 20 s, mean speed told 0.18 | 846, 0.161 | 846, 0.149 | **750**, 0.145 |
+| Feet's shares apart at 0.06 / 0.12 m/s | 0.45 / 0.21 | 0.41 / 0.28 | 0.24 / 0.18 |
+| Body at rest | 62.2 mm | 63.8 mm | 63.1 mm |
+
+| Prediction | How sure | Result |
+|---|---|---|
+| Stopped in the website's cone: four feet in 300 of 384 or more. | 50% | **Right.** 384 of 384, after every command. |
+| Told 0.03 m/s: 24 of 32 or more walk. | 55% | **Wrong.** 17. |
+| Told 0.02 m/s: 16 of 32 or more. | 35% | **Wrong.** None. |
+| The whole flat test at 1,500. | 45% | **Right**, at all three points and in both cones. |
+| House ground: 100 falls or more over W4's 846. | 60% | **Wrong.** 750: fewer than W4 and than the live walk, after 1,500 updates off it. |
+
+- **In my tests W9 is better than the live walk on every line but the body's speed on the house ground** (10% slower)
+  **and no worse at a crawl.** It rests on four feet after every stop in the cone the website runs, walks its fast
+  commands straight there (the live walk drifts off course at 0.8 mph in that cone), and its feet share a slow walk
+  more evenly than any walk today, without being asked: training in the cone that holds a foot did what three runs
+  of `uneven_feet` did not.
+- **The crawl is half mended**: 0.045 m/s walks (where the website's bumper stalled W4), 0.03 m/s walks in half the
+  tries, 0.02 m/s in none. The sidestep at a crawl is not in my sweep; the website's test has it.
+- It still rests 10 mm under the stance.
+- One seed. My tests have been wrong about a walk three times today; the website's test decides. Sent for measurement.
