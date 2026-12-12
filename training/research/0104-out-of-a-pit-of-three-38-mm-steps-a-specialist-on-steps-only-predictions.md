@@ -41,3 +41,16 @@ against the servo's 9.6 rad/s (the simulator already holds the torque to the mod
 practice that is missing. The policy does not see the step (only the critic has the ground scan), and a blind
 foot has to find 38 mm by hitting it; the next thing to try is a policy that is given the scan, or a taller
 default stance, and that is a new session.
+
+## Added 12 December 00:05 UTC, before any result: one run, tested stage by stage, stopped by the clock
+
+- **P2 is not run.** A house test takes 7.4 GB and a pit run 5.7 of the GPU's 16.3: two pit runs leave no room to
+  record either.
+- **P1 will not reach 4,500 updates.** Beside the carry and W22 it trains at 4.1 s an update; the session ends at
+  04:05 UTC. Its training is stopped at 03:00 UTC wherever it is, so the last recordings and the copy to Drive fit.
+- **The stages are recorded while it trains** (`pit_watch.sh`, the same house test as `run_rough.sh`, one at a time):
+  updates 0, 500, 1,000 and so on as each checkpoint appears, from when the carry and W22 are done (about
+  01:10 UTC). `run_rough.sh` was taken off the run, so there is no flat test and no `eval_done.json`; the flat test
+  of a walk that is only told to go forward says nothing.
+- The first 5-update trial failed on the command ranges (the sampler refuses a range that does not reach below
+  zero); fixed before P1 started at 23:58 UTC.
