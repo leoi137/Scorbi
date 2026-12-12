@@ -70,3 +70,49 @@ of 1.0 m or more:
 Level 7 (three steps of about 30 mm) is left from update 1,000 on, which no recording of the 40 runs before did.
 Levels 8 and 9 are not. Falls on the whole house ground: 1,698, 1,268, 1,157, 1,167 (the parent's own task: 846 at
 its 2,000; this test starts every robot on a tile, the specialist no longer walks the other pieces as well).
+
+## Results, 12 December 03:45 UTC
+
+P1 `rough_pit_a` (run folder `2026-12-11_23-58-38_rough_pit_a`) reached its 4,500 updates at about 02:40 UTC, before
+the clock stopped it; all ten stages were recorded. W22's house test, run again alone: 782 falls (C: 715).
+
+The pit of episode 196 (`steps_inv`, level 9, three steps of 37.5 mm; the robot starts at the bottom, told 0.18 m/s):
+
+| Stage | `moved_m` | fell | Pits left (recorded walk of each level) | Forward speed in all pits of levels 7, 8, 9 | House falls |
+|---|---|---|---|---|---|
+| 0 (the parent) | 0.155 | no | 0 to 4, 6 | 0.036, 0.019, 0.026 | 1,698 |
+| 500 | 0.137 | no | 0 to 6 | 0.043, 0.034, 0.026 | 1,268 |
+| 1,000 | 0.299 | yes | 0 to 7 | 0.113, 0.061, 0.055 | 1,157 |
+| 1,500 | 0.308 | no | 0 to 7 | 0.130, 0.058, 0.039 | 1,167 |
+| 2,000 | 0.527 | yes | 0 to 7 | 0.131, 0.082, 0.064 | 1,054 |
+| 2,500 | 0.592 | no | 0 to 7 | 0.096, 0.060, 0.072 | 1,106 |
+| 3,000 | 0.507 | yes, at 6.3 s | 0 to 7 | 0.133, 0.125, 0.081 | 1,170 |
+| **3,500** | **1.556** | yes, at 15.8 s | **0 to 9** | 0.131, 0.112, 0.091 | 1,043 |
+| 4,000 | 0.718 | yes, at 11.0 s | 0 to 8 | 0.138, 0.132, 0.112 | 967 |
+| **4,500** | **2.511** | **no** | **0 to 9** | 0.139, 0.133, 0.094 | 957 |
+
+- **At 4,500 it climbs out and walks on.** Read from the recording (`poses.npz` over `ground.npz`): the ground under
+  the body rises 37, 75 and 113 mm by 6, 8 and 10 s, the body is 1.0 m from its start at 10.3 s, and it walks the
+  rim to 2.51 m by 20 s without a fall. No jump in the path: the largest move in one 0.02 s step is 7.6 mm.
+- **At 3,500 it first gets out**, by the same three steps and at the same 10.3 s, then walks onto the next tile's
+  step (ground at 149 mm) and falls there at 15.8 s, 1.56 m from the start.
+- **At 4,000 it is back in the pit**: two steps up (body 94 mm higher at most), a fall at 11.0 s, 0.72 m.
+- **Within the motors' rating, as far as the recording says.** Leg joint speeds from the recorded poses (50 a second,
+  so the mean over each 0.02 s, not a peak inside it): at 4,500 the fastest is 9.1 rad/s, under the servo's 9.6;
+  at 3,500 the fastest is 10.4 rad/s, with 2 joint-steps in 10,000 over 9.6. The torque is held to the model's
+  1.18 N·m by the simulator.
+- It is one recorded robot in one pit. Over all robots in level-9 pits the speed is 0.094 m/s of the 0.18 told at
+  4,500: most get out or part of the way, not all.
+
+| Prediction | How sure | Held? |
+|---|---|---|
+| P1 gets out of the pit of episode 196 at one stage or more. | 25% | **Yes**: at 3,500 and at 4,500. |
+| P1 gets out of a pit of level 7 or higher in one recorded walk or more. | 50% | **Yes**, from 1,000 on. |
+| P1 at its last stage gets out of every recorded level-6 pit. | 55% | **Yes.** |
+| P2 gets out of a pit one level higher than P1's highest. | 30% | **Not run.** |
+
+**Read.** What was missing was practice: a walk whose training ground is one tile in twenty a pit never learns the
+top levels, and the same walk given nothing but steps leaves a 30 mm pit after 1,000 updates and a 38 mm pit after
+3,500. I gave it one chance in four. It does it blind (the policy has no ground scan). It is a specialist: it was
+not asked to walk backward, sideways or to spin and has no flat test; it is footage and a starting point, not a
+walk for the remote control. Whether the house walk can be given the pits without losing the rest is not known.
