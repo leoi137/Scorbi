@@ -54,3 +54,19 @@ default stance, and that is a new session.
   of a walk that is only told to go forward says nothing.
 - The first 5-update trial failed on the command ranges (the sampler refuses a range that does not reach below
   zero); fixed before P1 started at 23:58 UTC.
+
+## Read at 01:40 UTC, the run at update 2,058 of 4,500 (1.5 s an update since the carry ended)
+
+The pit of episode 196 (`steps_inv`, level 9), and every pit the house test records (one walk a level), `moved_m`
+of 1.0 m or more:
+
+| Stage | Episode 196 `moved_m` | fell | Pits left, by level | Forward speed in the pits of levels 7, 8, 9 (all robots, told 0.18 m/s) |
+|---|---|---|---|---|
+| 0 (the parent) | 0.155 | no | 0 to 4 and 6 | 0.036, 0.019, 0.026 |
+| 500 | 0.137 | no | 0 to 6 | 0.043, 0.034, 0.026 |
+| 1,000 | 0.299 | yes | 0 to 7 | 0.113, 0.061, 0.055 |
+| 1,500 | 0.308 | no | 0 to 7 | 0.130, 0.058, 0.039 |
+
+Level 7 (three steps of about 30 mm) is left from update 1,000 on, which no recording of the 40 runs before did.
+Levels 8 and 9 are not. Falls on the whole house ground: 1,698, 1,268, 1,157, 1,167 (the parent's own task: 846 at
+its 2,000; this test starts every robot on a tile, the specialist no longer walks the other pieces as well).
