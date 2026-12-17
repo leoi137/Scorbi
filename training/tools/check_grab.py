@@ -72,6 +72,7 @@ parser.add_argument("--record", type=int, default=64, help="robots kept for rend
 parser.add_argument("--record_for_carry", action="store_true", help="record the robots check_carry.py --from_state records (every item with every one of its eight commands), so a try's grab and its carry can be shown as one")
 parser.add_argument("--from_approach", default=None, help="start where a walk up to the item stopped (the .npz of check_approach.py, the same number of robots): the item where the point truly was, the remembered place what the robot believed, the body at the height and the joints in the pose the walk stopped in. For a blind task (research 0111)")
 parser.add_argument("--own_pose", action="store_true", help="with --from_approach: the grab's own start pose in place of the walk's; the item and the remembered place stay the approach's")
+parser.add_argument("--by_robot", default=None, help="write each robot's own servos and weight beside how its try went (.npz): which robots of a task with randomised robots drop (research 0114)")
 parser.add_argument("--save_state", default=None, help="write every robot's and item's state at the last step (.npz), for check_carry.py --from_state")
 add_launcher_args(parser)
 parser.set_defaults(device=None, visualizer=["newton_gl"])
@@ -397,6 +398,13 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                            "dropped": share(dropped[which == k]), "fell": share(fell[which == k]), "knocked_away": share(away[which == k]), "share_of_time_held": round(float((held_steps / STEPS)[which == k].mean()), 4),
                            "claw_torque_n_m_while_held": mean_of((claw_sum / n_held)[which == k], picked[which == k])} for k in range(len(items))]
 
+    if args.by_robot:
+        cpu = lambda t: t.detach().cpu().numpy()  # noqa: E731
+        late = u.__dict__.get("_scorbi_sensing", {}).get("late")
+        np.savez_compressed(args.by_robot, picked_up=cpu(picked), dropped=cpu(dropped), held_to_the_end=cpu(alive & (run_now > 0)), fell=cpu(fell), knocked_away=cpu(away), holds_started=cpu(holds),
+                            joint_names=np.array(names), torque_limit=cpu(d.joint_effort_limits.torch), stiffness=cpu(d.joint_stiffness.torch), damping=cpu(d.joint_damping.torch),
+                            base_mass=cpu(d.body_mass.torch[:, list(robot.body_names).index("base")]), claw_torque_while_held=cpu(claw_sum / n_held), item_ahead=cpu(start_b[:, 0]), item_side=cpu(start_b[:, 1]),
+                            joints_read_late=cpu(late) if late is not None else np.zeros(N, dtype=bool))
     if args.save_state:  # the hand-over to check_carry.py: where everything is and how fast it moves, at the last step
         state = {"alive": alive, "held": held, "joint_pos": d.joint_pos.torch, "joint_vel": d.joint_vel.torch,
                  "root_pose": torch.cat([d.root_link_pos_w.torch - origin, d.root_link_quat_w.torch], dim=1), "root_vel": d.root_com_vel_w.torch,

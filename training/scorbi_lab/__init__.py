@@ -109,6 +109,7 @@ _VARIANTS += [(f"Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm-Exact-{n}", 
 _VARIANTS += [("Scorbi-Sit-Tidy-Close-Held", "sit:SitTidyCloseHeldEnvCfg")]  # something in the claw: it is stopped open, and the finger is heavier (research 0107)
 _VARIANTS += [("Scorbi-Grab-Site-Blind", "grab:GrabSiteBlindEnvCfg"), ("Scorbi-Grab-Site-Blind-Wide", "grab:GrabSiteBlindWideEnvCfg"), ("Scorbi-Grab-Site-Blind-Approach", "grab:GrabSiteBlindApproachEnvCfg"), ("Scorbi-Grab-Site-Blind-Reach", "grab:GrabSiteBlindReachEnvCfg")]  # the camera does not see the grab: only where the item was when the try began (research 0107)
 _VARIANTS += [("Scorbi-Grab-Site-Blind-Reach-Real", "real:GrabSiteBlindReachRealEnvCfg")]  # the blind grab on a heavier body, weaker servos and wrong, late readings (research 0113)
+_VARIANTS += [("Scorbi-Sit-Tidy-Close-Held-Real", "real:SitTidyCloseHeldRealEnvCfg")]  # the sit and stand on the same robots (research 0114)
 for _id, _cfg in _VARIANTS:
     gym.register(
         id=_id,

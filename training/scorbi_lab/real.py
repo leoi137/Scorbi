@@ -31,6 +31,7 @@ from isaaclab.utils import configclass
 from .grab import GrabSiteBlindReachEnvCfg
 from .production import scale_motor_strength
 from .rough import RemoteRest2SiteCrawl2CalmExactEnvCfg, _one_step_old
+from .sit import SitTidyCloseHeldEnvCfg
 
 GYRO_OFF = 0.1  # rad/s: a cheap gyro's bias after a still start, on each axis
 TILT_OFF = 0.03  # of gravity's length, on the two level axes: an IMU glued in 1.7 degrees out of true
@@ -159,6 +160,16 @@ def off_model_robot(cfg) -> None:
 @configclass
 class GrabSiteBlindReachRealEnvCfg(GrabSiteBlindReachEnvCfg):
     """Task ``Scorbi-Grab-Site-Blind-Reach-Real``: Grab-Site-Blind-Reach on robots that are not the model. Also the world of the grab's tolerance test."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        off_model_robot(self)
+
+
+# ── the sit on a robot that is not the model (research 0114) ──────────────
+@configclass
+class SitTidyCloseHeldRealEnvCfg(SitTidyCloseHeldEnvCfg):
+    """Task ``Scorbi-Sit-Tidy-Close-Held-Real``: Sit-Tidy-Close-Held on robots that are not the model. Also the world of the sit's tolerance test."""
 
     def __post_init__(self):
         super().__post_init__()
