@@ -1,6 +1,6 @@
 # 0114 · The off-model grab twice more, which robots drop, and the sit on a robot that is not the model; predictions
 
-17 December 2026, 23:00 UTC. Instance 64350780, on for 15.3 of the session's 30 hours. Written after the sixth wave
+17 December 2026, 22:50 UTC. Instance 64350780, on for 15.1 of the session's 30 hours. Written after the sixth wave
 (0113) was read, and before any run or test below. Its results are in 0108.
 
 ## Why

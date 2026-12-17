@@ -324,3 +324,49 @@ held to the end / fell, the model robot grabbing from the walk's pose.
 | `wide_d2` picks up 92% or more at 30 mm. | 50% | **Right.** 97%. |
 
 Four right, four wrong.
+
+## The sixth wave: the grab on a robot that is not the model (20:19 to 22:20 UTC), added 17 December 23:05 UTC
+
+Code `6a7b46e` in `/workspace/Scorbi_c6`. Predictions: 0113. The instance has been on 15.1 hours of the session's 30.
+
+Picked up / held to the end / dropped / knocked away, in %. "Tolerance" is the reach test with an off-model robot
+grabbing (1.20 to 1.60 kg, servo gain 0.6 to 1.25, damping 0.75 to 1.6, torque limit 0.6 to 1.2, wrong and late
+readings). End to end is picked up / held to the end / fell; "both" has the off-model robots' stops and an off-model
+robot grabbing.
+
+| Network | 30 | Reach | Tolerance | End to end: model approach | Off-model approach | Both off-model |
+|---|---|---|---|---|---|---|
+| `grab_site_blind_wide_b2` | 96/91/6/1 | 91/87/7/2 | 87/75/23/3 | 93/90/6 | 81/78/5 | 70/61/12 |
+| `grab_site_blind_reach_a` | 97/89/14/1 | 96/88/16/1 | 92/80/31/2 | 96/88/2 | 86/78/2 | 79/67/5 |
+| `grab_site_blind_reach_d` | 94/88/5/3 | 94/89/5/4 | 91/73/28/5 | 95/92/2 | 93/88/1 | 88/71/3 |
+| `grab_site_blind_reach_d2` (the control) | 96/90/10/1 | 94/90/10/2 | 92/78/30/3 | 94/90/2 | 91/86/1 | 80/70/4 |
+| `grab_site_blind_reach_e` (`reach_d`'s step, seed 2) | 94/85/8/1 | 91/81/11/2 | 87/67/29/2 | 86/80/12 | 90/81/8 | 83/65/14 |
+| `grab_site_blind_reach_real_d` (`reach_d`, 1,000 off-model) | 94/90/14/5 | 93/91/11/4 | 93/89/16/4 | 92/89/2 | 96/93/2 | 89/86/6 |
+| `grab_site_blind_reach_real_a` (`reach_a`, 1,000 off-model) | 99/89/16/0 | 95/84/16/2 | 97/89/13/1 | 96/83/3 | 86/78/2 | 87/81/3 |
+
+- **An off-model robot picks the item up nearly as often as the model robot, and then drops it.** Every grab trained
+  on the model robot picks up 87 to 92% in the tolerance test and holds 67 to 80% to the end; it drops in 23 to 31%
+  of tries, the model robot in 5 to 16%. This had not been measured for any grab of the project.
+- **1,000 updates on off-model robots end most of it, in both lineages**: held to the end goes from 73 to 89% (d) and
+  from 80 to 89% (a), with nothing lost on the model robot (reach test 93/91 against 94/89). The control gains 5
+  points, so 11 of d's 16 are the training on such robots.
+- **The whole of it with both halves off-model: `reach_real_d` picks up 89% and holds 86% to the end.** Walk up by a
+  simulated camera on a robot that is not the model, stop, grab blind on a robot that is not the model. Before this
+  wave the best was 88% and 71%.
+- `reach_d`'s step repeats from a second seed in pick-up (90% end to end against 93%) and less well in holding (81
+  against 88%); `reach_e` falls in 8 to 14% of tries.
+- **Candidate keeper: `grab_site_blind_reach_real_d` at 1,000** for a camera that does not see the grab. One run;
+  0114 repeats it twice.
+
+| Prediction of 0113 | How sure | Result |
+|---|---|---|
+| `reach_d` picks up under 85% in the tolerance reach test. | 60% | **Wrong.** 91%. It is the holding that goes: 73% against 89%. |
+| `reach_d`, end to end with both halves off-model: under 80%. | 55% | **Wrong.** 88% picked up (71% held to the end). |
+| `reach_real_d` picks up 5 points more than `reach_d` in the tolerance reach test. | 55% | **Wrong** in pick-up (93 against 91); 16 points more held to the end. |
+| `reach_real_d` within 3 points of `reach_d` in the reach test on the model robot. | 55% | **Right.** 93 against 94. |
+| `reach_real_d`, end to end with both halves off-model: 85% or more. | 40% | **Right.** 89%. |
+| `reach_e`, end to end after the off-model approach: 88% or more. | 50% | **Right.** 90%. |
+| `reach_d2`, the same test: within 4 points of `reach_d`. | 55% | **Right.** 91 against 93. |
+| `reach_d2` drops in 10% of tries or more at 30 mm. | 30% | **Right**, barely: 10.4%. |
+
+Five right, three wrong. The three wrong ones were all written about picking up, and the loss is in holding.
