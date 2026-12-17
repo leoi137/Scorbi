@@ -225,6 +225,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
         last_frame_at = z(N)  # s: when the frame behind the last belief was taken
         last_frame_far = start_far.clone()  # m: how far ahead the item truly was then
         true_end, believed_end, path = z(N, 3), z(N, 3), z(N)
+        joints_end, height_end = z(N, len(names)), z(N)  # the pose the walk stopped in, for check_grab.py --from_approach
         obs = env.get_observations()
         record(0, belief, asked)
         for t in range(STEPS):
@@ -254,7 +255,9 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
             if due.any():
                 true_end[due] = quat_apply_inverse(q, item_mid - after)[due]
                 believed_end[due, :2] = belief[due]
-                believed_end[due, 2] = ITEM / 2 - STAND_HEIGHT
+                believed_end[due, 2] = ITEM / 2 - (h_lens - LENS[2])  # from the body height the robot takes itself to have
+                joints_end[due] = torch.nan_to_num(d.joint_pos.torch, nan=0.0)[due]
+                height_end[due] = (after[:, 2] - origin[:, 2])[due]
                 measured |= due
             record(t + 1, belief, asked)
             if bool(measured.all()):
@@ -296,7 +299,8 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     np.savez_compressed(os.path.abspath(args.out).replace(".json", ".npz"), true_end=true_end.cpu().numpy(), believed_end=believed_end.cpu().numpy(), stopped=stopped.cpu().numpy(),
                         fell=fell.cpu().numpy(), seconds=seconds.cpu().numpy(), start_far=start_far.cpu().numpy(), start_side=start_side.cpu().numpy(), tilt=tilt.cpu().numpy(),
-                        late=late.cpu().numpy(), path=path.cpu().numpy(), blind_seconds=blind_s.cpu().numpy())
+                        late=late.cpu().numpy(), path=path.cpu().numpy(), blind_seconds=blind_s.cpu().numpy(),
+                        joint_pos_end=joints_end.cpu().numpy(), height_end=height_end.cpu().numpy(), joint_names=np.array(names))
     if K:
         os.makedirs(args.record_dir, exist_ok=True)
         length = np.full(K, STEPS)
