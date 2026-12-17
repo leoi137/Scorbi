@@ -5,7 +5,7 @@ Scorbi v0.8, simulated only. One rented RTX 5060 Ti (vast.ai instance 64350780),
 [`research/`](research/), which is the record. Notes 0107 to 0114 are this session's; 0108 holds the results of every
 wave, 0110 the walk-up.
 
-**State of this page:** written 17 December 2026 at 23:15 UTC, the instance on for 15.5 hours, with the last wave
+**State of this page:** written 17 December 2026 at 22:52 UTC, the instance on for 15.1 hours, with the last wave
 (0114) running. "The last wave" below is empty until it is read.
 
 Nothing here is a product claim. The robot has not been built. No servo has been measured and the build has not

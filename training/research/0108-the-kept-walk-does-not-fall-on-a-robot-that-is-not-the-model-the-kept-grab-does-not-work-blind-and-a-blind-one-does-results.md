@@ -325,7 +325,7 @@ held to the end / fell, the model robot grabbing from the walk's pose.
 
 Four right, four wrong.
 
-## The sixth wave: the grab on a robot that is not the model (20:19 to 22:20 UTC), added 17 December 23:05 UTC
+## The sixth wave: the grab on a robot that is not the model (20:19 to 22:20 UTC), added 17 December 22:51 UTC
 
 Code `6a7b46e` in `/workspace/Scorbi_c6`. Predictions: 0113. The instance has been on 15.1 hours of the session's 30.
 
