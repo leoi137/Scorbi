@@ -1,6 +1,6 @@
 # 0113 · The grab on a robot that is not the model, and whether the best run repeats; predictions
 
-17 December 2026, 20:30 UTC. Instance 64350780. Session 2026-12-c: 10.7 of 30 GPU hours used. Written after the fifth
+17 December 2026, 20:20 UTC. Instance 64350780. Session 2026-12-c: 10.7 of 30 GPU hours used. Written after the fifth
 wave (0112) was read, and before any run or test below. Its results are in 0108.
 
 ## Why

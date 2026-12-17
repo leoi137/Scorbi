@@ -277,3 +277,50 @@ again to save the stops). Picked up / held to the end / fell, in %.
 
 Six right, six wrong. Three of the wrong ones expected training on to cost something, as it did for a; for b's
 lineage it was the largest gain of the session.
+
+## The fifth wave (17:50 to 19:49 UTC, 2.0 GPU hours), added 17 December 20:30 UTC
+
+Code `efe9f76` in `/workspace/Scorbi_c5`. Predictions: 0112. The GPU has been busy 10.7 hours of the 12.6 since the
+session began.
+
+Picked up / held to the end / dropped / knocked away, in %. "Reach" is the new task's test: the item 110 to 210 mm
+ahead and up to 55 mm to either side, the remembered place off by up to 50 / 40 / 20 mm. End to end is picked up /
+held to the end / fell, the model robot grabbing from the walk's pose.
+
+| Network | 30 | 80 | Approach | Reach | Sees it | End to end, model robot's approach | End to end, off-model robots' approach |
+|---|---|---|---|---|---|---|---|
+| `grab_site_blind_wide_d` | 87/80/5/1 | 77/71/8/2 | 82/76/6/3 | 66/59/7/6 | 82/76/5/7 | 82/75/1 | 57/51/1 |
+| `grab_site_blind_wide_b2` | 96/91/6/1 | 93/89/7/2 | 93/90/7/1 | 91/87/7/2 | 94/89/7/1 | 93/90/6 | 81/78/5 |
+| `grab_site_blind_approach_a` | 97/94/11/1 | 95/92/12/1 | 95/92/10/2 | 92/89/11/4 | 70/66/7/0 | 98/96/2 | 77/75/2 |
+| `grab_site_blind_reach_a` (`wide_b2`, 1,000 reach) | 97/89/14/1 | 97/88/13/1 | 97/87/14/1 | 96/88/16/1 | 26/23/2/0 | 96/88/2 | 86/78/2 |
+| `grab_site_blind_wide_b3` (`wide_b2`, 1,000 more wide: the control) | 99/88/6/0 | 93/81/6/0 | 93/83/5/0 | 94/81/7/0 | 36/33/1/0 | 96/81/2 | 87/74/2 |
+| `grab_site_blind_reach_d` (`wide_d`, 1,000 reach) | 94/88/5/3 | 93/88/7/4 | 95/88/6/2 | 94/89/5/4 | 53/51/2/35 | 95/92/2 | 93/88/1 |
+| `grab_site_blind_wide_d2` (`wide_d`, 1,000 more wide: the control) | 97/92/5/1 | 86/81/5/5 | 90/84/6/4 | 87/82/7/6 | 73/69/6/8 | 90/86/3 | 82/76/1 |
+
+- **`grab_site_blind_reach_d` does as well after the off-model robots' approach as after the model robot's: 93% and
+  95% picked up, 88% and 92% held to the end.** The best before it was 81%. Its parent had 57%. Its control has 82%:
+  of the 36 points, 25 come with 1,000 more updates and 11 with the wider box.
+- **In b's lineage the wider box adds nothing end to end**: 86% against its control's 87%. `wide_b2` already picked
+  up 91% in the reach test, so where the item lies was not what it lacked. Both pick up more than `wide_b2` and hold
+  no more to the end (78 and 74% against 78%): `reach_a` drops in 13 to 16% of tries, and `wide_b3` holds 88% of the
+  99% it picks up at 30 mm.
+- **Trained on, the grabs are blind grabs only.** With sight on every step `reach_a` picks up 26%, `wide_b3` 36%,
+  `reach_d` 53% (it knocks the item away in 35%). `wide_b2` has 94%. A grab for a camera that sees the item and a
+  grab for one that does not are now two networks.
+- 0112's "what would count as wrong" is half met: `reach_a` passes the reach test (96%) and has 86% end to end. For
+  that lineage a bank of the approach's own stops is the next thing; for d's it is not needed.
+- **Candidate keeper: `grab_site_blind_reach_d` at 1,000**, with `grab_site_blind_wide_b2` at 1,000 where the item is
+  seen. Both are one run. Every one of these numbers is the model robot grabbing: 0113.
+
+| Prediction of 0112 | How sure | Result |
+|---|---|---|
+| `wide_b2` picks up under 85% in the reach test. | 55% | **Wrong.** 91%. |
+| `reach_a` picks up 90% or more in the reach test. | 55% | **Right.** 96%. |
+| `reach_a`, end to end after the off-model robots' approach: 88% or more. | 45% | **Wrong.** 86%. |
+| `reach_a` at 30 mm within 3 points of `wide_b2`. | 60% | **Right.** 97 against 96. |
+| `wide_b3`, end to end after the off-model robots' approach: within 4 points of `wide_b2`. | 55% | **Wrong**: 6 points better, 87%. |
+| `wide_b3` drops in 10% of tries or more at 30 mm. | 30% | **Wrong.** 6%. |
+| `reach_d`, end to end after the off-model robots' approach: 75% or more. | 50% | **Right.** 93%. |
+| `wide_d2` picks up 92% or more at 30 mm. | 50% | **Right.** 97%. |
+
+Four right, four wrong.
