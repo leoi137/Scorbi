@@ -12,7 +12,11 @@ starts as the get-up: it stands whatever it is told.
     still gets up from its back.
 """
 
+import math
+
 import torch
+
+import isaaclab_tasks.core.velocity.mdp as base_mdp
 
 from isaaclab.managers import EventTermCfg as EventTerm
 from isaaclab.managers import ObservationTermCfg as ObsTerm
@@ -20,8 +24,8 @@ from isaaclab.managers import RewardTermCfg as RewTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.utils import configclass
 
-from .getup import LIE, UP, GetUpLieRatedSelfEnvCfg, base_height, in_stance, risen, standing, upness
-from .grab import ALL_JOINTS, BELLY, all_torque
+from .getup import LIE, UP, GetUpLieRatedSelfEnvCfg, LetLieJointPositionAction, LetLieJointPositionActionCfg, base_height, in_stance, risen, standing, upness
+from .grab import ALL_JOINTS, BELLY, LEGS_AND_ARM, all_torque
 from .robot import LEG_JOINTS, STAND, STAND_HEIGHT
 
 SAT = BELLY + 0.008  # m: the body's origin under this, and upright, is sitting. The belly is on the floor at about 45 mm.
@@ -246,3 +250,69 @@ class SitTidyCloseEnvCfg(SitTidyEnvCfg):
         self.rewards.sat_tidy.params["pose"] = SIT_POSE_RESTING
         self.rewards.sat_close = RewTerm(func=sat_close, weight=3.0, params={"asset_cfg": LEGS, "pose": SIT_POSE_RESTING})
 
+
+
+# ── something in the claw (research 0107) ─────────────────────────────────
+CLAW_STOPS = (-0.38, 0.15)  # rad: shut, to as far open as the widest box (30 mm) holds it. The website's block holds it at -0.05, its pen at -0.31.
+HELD_SHARE = 0.7  # of the tries have something in the claw
+HELD_MASS = 0.05  # kg: the heaviest item of grab.ITEMS
+
+
+class HeldClawAction(LetLieJointPositionAction):
+    """In `share` of the tries something is in the claw: its target is never further shut than an angle drawn for the try.
+
+    The live sit read the claw's angle and had only seen it shut. On the website the block holds the claw at -0.05 rad,
+    and reading that, the stand folded the legs (research 0102). An item is not simulated here: the claw is stopped
+    where an item would stop it, so the policy reads a claw that does not go where it is sent. What is left out is
+    the torque of the squeeze, which the real claw's servo pays and this one does not.
+    """
+
+    cfg: "HeldClawActionCfg"
+
+    def __init__(self, cfg, env):
+        super().__init__(cfg, env)
+        self._claw = list(self._joint_names).index("claw")
+        self.stop = torch.full((self.num_envs,), -math.inf, device=self.device)
+        """The angle each robot's claw is stopped at [rad]; -inf with nothing in it."""
+
+    def process_actions(self, actions: torch.Tensor):
+        super().process_actions(actions)
+        sent = self._processed_actions
+        sent[:, self._claw] = torch.maximum(sent[:, self._claw], self.stop)
+        self._last[:, self._claw] = sent[:, self._claw]
+
+    def reset(self, env_ids=None) -> None:
+        super().reset(env_ids)
+        ids = slice(None) if env_ids is None else env_ids
+        n = len(self.stop[ids])
+        low, high = self.cfg.stops
+        stop = low + (high - low) * torch.rand(n, device=self.device)
+        held = torch.rand(n, device=self.device) < self.cfg.share
+        self.stop[ids] = torch.where(held, stop, torch.full_like(stop, -math.inf))
+
+
+@configclass
+class HeldClawActionCfg(LetLieJointPositionActionCfg):
+    class_type: type = HeldClawAction
+    share: float = HELD_SHARE
+    stops: tuple[float, float] = CLAW_STOPS
+
+
+@configclass
+class SitTidyCloseHeldEnvCfg(SitTidyCloseEnvCfg):
+    """Task ``Scorbi-Sit-Tidy-Close-Held``: Sit-Tidy-Close, the live sit's task, with something in the claw in 7 tries of 10.
+
+    The claw is stopped at an angle between shut and 0.15 rad, the finger carries up to 50 g more, and the stance a
+    stand is paid for is the legs' and the arm's: a claw around an item cannot be at the stance's shut.
+    """
+
+    def __post_init__(self):
+        super().__post_init__()
+        old = self.actions.joint_pos
+        self.actions.joint_pos = HeldClawActionCfg(**{k: getattr(old, k) for k in ("asset_name", "joint_names", "preserve_order", "scale", "use_default_offset", "offset", "smoothing", "max_rate", "hold_s")})
+        self.rewards.in_stance.params["asset_cfg"] = LEGS_AND_ARM
+        self.events.item_in_claw = EventTerm(
+            func=base_mdp.randomize_rigid_body_mass,
+            mode="startup",
+            params={"asset_cfg": SceneEntityCfg("robot", body_names="finger"), "mass_distribution_params": (0.0, HELD_MASS), "operation": "add", "distribution": "uniform", "min_mass": 1e-6},
+        )

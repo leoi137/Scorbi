@@ -76,13 +76,16 @@ def item_pos_b(env) -> torch.Tensor:
     return torch.nan_to_num(quat_apply_inverse(robot.root_link_quat_w.torch, item_pos_w(env) - robot.root_link_pos_w.torch), nan=0.0)
 
 
-def reset_sight(env, env_ids: torch.Tensor, off_by: float) -> None:
-    """Each try, the place the item is seen at is off by a fixed amount, up to `off_by` on each axis [m]: a camera a little out of true."""
+def reset_sight(env, env_ids: torch.Tensor, off_by: float | tuple[float, float, float]) -> None:
+    """Each try, the place the item is seen at is off by a fixed amount, up to `off_by` on each axis [m]: a camera a little out of true.
+
+    Three numbers are ahead, to the side and up, in the body's frame.
+    """
     if not hasattr(env, "sight_error"):
         env.sight_error = torch.zeros(env.num_envs, 3, device=env.device)
     if not isinstance(env_ids, torch.Tensor):
         env_ids = torch.arange(env.num_envs, device=env.device)[env_ids]
-    env.sight_error[env_ids] = (2.0 * torch.rand(len(env_ids), 3, device=env.device) - 1.0) * off_by
+    env.sight_error[env_ids] = (2.0 * torch.rand(len(env_ids), 3, device=env.device) - 1.0) * torch.tensor(off_by, device=env.device)
 
 
 def item_pos_seen(env) -> torch.Tensor:
@@ -1311,3 +1314,49 @@ class GrabSiteFineEnvCfg(GrabSiteEnvCfg):
         if getattr(self.scene, "contact_forces", None) is not None:
             self.scene.contact_forces.update_period = self.sim.dt
 
+
+
+# ── a camera that cannot see the grab (research 0107) ─────────────────────
+BLIND_OFF = (0.03, 0.015, 0.01)  # m ahead, to the side, up: how wrong the remembered place is when the grab starts
+"""The lens is 105 mm over the floor and level, and sees no floor nearer than 230 mm (research 0106). The claw takes an
+item 70 to 220 mm ahead of the body's origin: all of it under the view. So the grab starts from the last sighting,
+carried over the last steps of the walk without odometry. A distance read from where a box's foot is in the picture is
+off by 6% for a degree of tilt at 0.3 m (18 mm), and the steps after it add their own; the direction is good to a
+fraction of a degree. Hence more ahead than to the side."""
+
+
+def item_pos_blind(env, asset_cfg: SceneEntityCfg, covered: float = 0.04) -> torch.Tensor:
+    """Where the item was seen when the try began, in the body's frame, for the whole try [m]; the grip point once the claw is around it.
+
+    `item_pos_seen` follows the item and the body on every step, with a fixed error: a camera that sees the grab.
+    This one does not see it. The place does not move when the body leans or the claw pushes the item.
+    As `item_pos_seen_or_grip`, which robots are "covered" is decided by the true distance.
+    """
+    seen = item_pos_seen(env)
+    kept = getattr(env, "_item_first_seen", None)
+    kept = seen.clone() if kept is None else torch.where((env.episode_length_buf == 0)[:, None], seen, kept)
+    env._item_first_seen = kept
+    robot = env.scene[asset_cfg.name].data
+    grip_b = torch.nan_to_num(quat_apply_inverse(robot.root_link_quat_w.torch, grip_pos_w(env, asset_cfg) - robot.root_link_pos_w.torch), nan=0.0)
+    hidden = (grip_to_item(env, asset_cfg).norm(dim=1) < covered) & (env.episode_length_buf > 0)
+    return torch.where(hidden[:, None], grip_b, kept)
+
+
+@configclass
+class GrabBlindObservationsCfg(GrabSeenObservationsCfg):
+    @configclass
+    class PolicyCfg(GrabSeenObservationsCfg.PolicyCfg):
+        item_pos = ObsTerm(func=item_pos_blind, params={"asset_cfg": FOREARM})
+
+    policy: PolicyCfg = PolicyCfg()
+
+
+@configclass
+class GrabSiteBlindEnvCfg(GrabSiteEnvCfg):
+    """Task ``Scorbi-Grab-Site-Blind``: Grab-Site told only where the item was seen when the try began, off by up to 30 mm ahead, 15 mm to the side and 10 mm up."""
+
+    observations: GrabBlindObservationsCfg = GrabBlindObservationsCfg()
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.events.sight.params["off_by"] = BLIND_OFF

@@ -104,6 +104,10 @@ _VARIANTS += [("Scorbi-Velocity-Rough-Pit", "rough:RoughPitEnvCfg"), ("Scorbi-Ve
 _VARIANTS += [("Scorbi-Sit", "sit:SitEnvCfg")]  # research 0076
 _VARIANTS += [("Scorbi-Sit-Site", "sit:SitSiteEnvCfg"), ("Scorbi-Sit-Site-Stance", "sit:SitSiteStanceEnvCfg")]  # the website's contacts; and a stand that ends in the walk's stance (research 0078)
 _VARIANTS += [("Scorbi-Sit-Site-Soon", "sit:SitSiteSoonEnvCfg")]  # the stance pays most in the first second after being told to stand (research 0080)
+# The kept walk for a robot that is not the model (real.py, research 0107): weaker servos, a heavier body, wrong and late readings, and all three.
+_VARIANTS += [(f"Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm-Exact-{n}", f"real:Walk{n}EnvCfg") for n in ("Motors", "Heavy", "Sensing", "Real")]
+_VARIANTS += [("Scorbi-Sit-Tidy-Close-Held", "sit:SitTidyCloseHeldEnvCfg")]  # something in the claw: it is stopped open, and the finger is heavier (research 0107)
+_VARIANTS += [("Scorbi-Grab-Site-Blind", "grab:GrabSiteBlindEnvCfg")]  # the camera does not see the grab: only where the item was when the try began (research 0107)
 for _id, _cfg in _VARIANTS:
     gym.register(
         id=_id,

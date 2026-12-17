@@ -103,7 +103,8 @@ for pair in filter(None, args.contacts.split(",")):
         if hasattr(env_cfg.events, "item_friction"):  # a task that draws the item's friction: every robot gets this one
             env_cfg.events.item_friction.params["static_friction_range"] = env_cfg.events.item_friction.params["dynamic_friction_range"] = (float(value), float(value))
     elif key == "sight":  # for a task with wrong sight (Scorbi-Grab-Seen and after): how far off on each axis [m]; 0 is right sight but for the jitter
-        env_cfg.events.sight.params["off_by"] = float(value)
+        off = [float(v) for v in value.split("/")]  # one number, or ahead/side/up as 0.03/0.015/0.01
+        env_cfg.events.sight.params["off_by"] = off[0] if len(off) == 1 else tuple(off)
     else:
         raise SystemExit(f"--contacts: unknown setting {key}")
 
