@@ -26,7 +26,7 @@ from isaaclab.utils import configclass
 
 from .getup import LIE, UP, GetUpLieRatedSelfEnvCfg, LetLieJointPositionAction, LetLieJointPositionActionCfg, base_height, in_stance, risen, standing, upness
 from .grab import ALL_JOINTS, BELLY, LEGS_AND_ARM, all_torque
-from .robot import LEG_JOINTS, STAND, STAND_HEIGHT
+from .robot import JOINTS, LEG_JOINTS, STAND, STAND_HEIGHT
 
 SAT = BELLY + 0.008  # m: the body's origin under this, and upright, is sitting. The belly is on the floor at about 45 mm.
 EASE = 0.2  # N^2 m^2: the torques' squares summed at which `at_rest` pays 37%. Standing takes about that; lying on the belly, none.
@@ -291,6 +291,13 @@ class HeldClawAction(LetLieJointPositionAction):
         self.stop[ids] = torch.where(held, stop, torch.full_like(stop, -math.inf))
 
 
+def in_stance_but_claw_if_told(env, asset_cfg: SceneEntityCfg, width: float = 0.5) -> torch.Tensor:
+    """`in_stance_if_told` over the legs and the arm: a claw around an item cannot be at the stance's shut."""
+    q = torch.nan_to_num(env.scene[asset_cfg.name].data.joint_pos.torch[:, asset_cfg.joint_ids], nan=0.0)
+    stance = torch.tensor([STAND[j] for j in JOINTS if j != "claw"], device=q.device)
+    return torch.exp(-(q - stance).square().sum(dim=1) / width) * standing(env) * (1.0 - sit(env))
+
+
 @configclass
 class HeldClawActionCfg(LetLieJointPositionActionCfg):
     class_type: type = HeldClawAction
@@ -310,7 +317,7 @@ class SitTidyCloseHeldEnvCfg(SitTidyCloseEnvCfg):
         super().__post_init__()
         old = self.actions.joint_pos
         self.actions.joint_pos = HeldClawActionCfg(**{k: getattr(old, k) for k in ("asset_name", "joint_names", "preserve_order", "scale", "use_default_offset", "offset", "smoothing", "max_rate", "hold_s")})
-        self.rewards.in_stance.params["asset_cfg"] = LEGS_AND_ARM
+        self.rewards.in_stance = RewTerm(func=in_stance_but_claw_if_told, weight=3.0, params={"asset_cfg": LEGS_AND_ARM})
         self.events.item_in_claw = EventTerm(
             func=base_mdp.randomize_rigid_body_mass,
             mode="startup",
