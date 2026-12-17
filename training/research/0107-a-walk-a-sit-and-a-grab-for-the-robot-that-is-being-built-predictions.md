@@ -88,7 +88,7 @@ learned and the walk needs a bench-measured servo, not wider guesses. If the bli
 after training, a remembered place is not enough and the camera has to see the grab: tilted down, or a second
 sensor at the claw. That is a decision about the build, and the owner needs it before the head is printed.
 
-## Added 17 December 10:25 UTC, after the first six runs were read (results in 0108), before any of these
+## Added 17 December 10:20 UTC, after the first six runs were read (results in 0108), before any of these
 
 The six runs and their tests were done by 09:56 UTC: 2.2 GPU hours, not 8. What they ask for:
 
