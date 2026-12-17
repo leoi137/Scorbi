@@ -109,3 +109,66 @@ network already tolerates: the walk more than predicted, the grab far less.
   item, as in every grab since 0059. The real robot would have to decide it from the claw's own readings.
 - One seed of everything. Second seeds, the walk's control and the remembered place further off are running (0107,
   added 10:20 UTC).
+
+## The second wave (10:20 to 12:19 UTC, 2.0 GPU hours), added 17 December 12:55 UTC
+
+Code `9f90b0b` in `/workspace/Scorbi_c2`. Predictions: 0107, "Added 17 December 10:20 UTC". 5.1 of 30 GPU hours used.
+
+### Walk: the control changes the reading of the first wave
+
+| Walk | Tolerance test, of 736 | Nominal flat, of 736 | `site_stop`, of 384 | `site_crawl2`, of 512 | House falls |
+|---|---|---|---|---|---|
+| walk C (kept) | 669 | 736 | 384 | 493 | 715 |
+| `walk_c_on_a` (walk C's own task, 1,000 more) | 663 | 736 | 384 | 446 | 735 |
+| `walk_motors_a` (seed 1) | 703 | 736 | 384 | 468 | 663 |
+| `walk_motors_b` (seed 2) | 676 | 736 | 384 | 479 | 717 |
+
+- **1,000 more updates of walk C's own task lose 47 slow commands** and gain nothing in the tolerance test. The
+  slow commands lost by three runs of the first wave (18 to 25) are less than that: they are what training on costs,
+  not what the changes cost. Walk C at 1,000 was picked for its crawl; a run that goes on leaves it.
+- **Weak servos in training are worth 7 to 34 tries of 736**, by seed, against walk C; 13 and 40 against the
+  control. The second seed stands worse in the tolerance test (23 of 32) than walk C does (27).
+- **No walk of this session is kept. Walk C stays.** It does not fall on any robot in the ranges, and nothing here
+  is better than it by more than a seed is from the next. What it is short of on such a robot is 0.7 to 0.8 mph, and
+  whether the real servos are that weak is what a bench test says. No more walk runs until then.
+
+### Sit: two seeds agree
+
+`sit_close_held_b` (seed 2): claw free 99.7 / 100 for the first stand, 100 after; claw stopped at -0.05 rad 99.9 /
+100, 100 after; at 0.10 rad 99.9 / 100, 100 after. **Kept: `sit_close_held_a` at 1,000.**
+
+### Grab: one seed is ten points worse, and the wide one takes more error but drops more
+
+Picked up / held to the end / dropped / knocked away, in %, by how far off the remembered place may be (ahead, mm;
+to the side it is half of it from 50 on, 15 mm before, 10 at 10; up 10 mm).
+
+| Network | 0 | 10 | 20 | 30 | 40 | 50 | 60 | 80 | Sees it |
+|---|---|---|---|---|---|---|---|---|---|
+| `grab_site_blind_a` | 92/88/6/2 | 93/88/6/2 | 91/87/6/3 | 92/88/5/3 | 87/82/5/3 | 79/74/5/5 | 70/67/5/8 | 58/54/6/12 | 84/79/6/0 |
+| `grab_site_blind_b` | 93/89/5/5 | 90/87/4/6 | 87/82/5/7 | 82/77/5/9 | 79/75/5/11 | 67/63/4/18 | 57/54/5/23 | 42/40/4/28 | 80/76/5/0 |
+| `grab_site_blind_wide_a` | 93/87/12/4 | 92/87/12/4 | 90/82/12/5 | 90/85/11/5 | 90/84/11/4 | 87/80/12/6 | 81/75/12/9 | 73/68/12/14 | 81/76/10/5 |
+
+- The two seeds are alike with the place right (92 and 93%) and 10 points apart at 30 mm: b knocks the item away
+  three times as often. A blind grab is "82 to 92% at 30 mm" until a third seed says which is usual.
+- Trained with the place up to 50 mm off, the grab holds 90% out to 40 mm and 81% at 60 mm, where a has 70%. It
+  drops 11 to 12% of tries at every error, a 5%. It had 1,000 more updates than a, and the walk's control says that
+  alone can be the cause. 0109 has the control.
+- Past about 40 mm of error ahead no blind grab here reaches 90%.
+
+### The predictions of 0107's added section, scored
+
+| Prediction | How sure | Result |
+|---|---|---|
+| `walk_c_on_a` passes 483 or more slow commands. | 60% | **Wrong.** 446. |
+| `walk_c_on_a` passes 659 to 679 of the tolerance test. | 70% | **Right.** 663. |
+| `walk_motors_b` passes 695 or more of the tolerance test. | 65% | **Wrong.** 676. |
+| `walk_motors_b` passes under 485 slow commands. | 55% | **Right.** 479. |
+| `grab_site_blind_b` picks up 88% or more at 30/15/10 mm. | 65% | **Wrong.** 81.7%. |
+| `grab_site_blind_a` at 60/30/10 mm picks up 70% or more. | 50% | **Right**, barely: 70.4%. |
+| `grab_site_blind_a` at 80/40/10 mm picks up under 60%. | 65% | **Right.** 58.2%. |
+| The wide one at 60/30/10 mm picks up 5 points more than a. | 55% | **Right.** 80.8 against 70.4. |
+| The wide one at 30/15/10 mm is within 3 points of a. | 60% | **Right.** 90.3 against 91.7. |
+| `sit_close_held_b`, claw at -0.05 rad: 99% or more at 2 s, every phase. | 80% | **Right.** |
+
+Seven right, three wrong. All three wrong ones took one seed's result for the method's. The first wave's sentence
+"The servos are what it is short of" stands for seed 1 only.

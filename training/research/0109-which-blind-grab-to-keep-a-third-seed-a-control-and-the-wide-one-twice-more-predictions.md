@@ -1,6 +1,6 @@
 # 0109 · Which blind grab to keep: a third seed, a control, and the wide one twice more; predictions
 
-17 December 2026, 12:55 UTC. Instance 64350780. Session 2026-12-c: 5.2 of 30 GPU hours used. Written after the
+17 December 2026, 12:49 UTC. Instance 64350780. Session 2026-12-c: 5.1 of 30 GPU hours used. Written after the
 second wave (0107, added 10:20 UTC) was read and before any of these runs; its results go into 0108.
 
 ## Why
