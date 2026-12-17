@@ -172,3 +172,34 @@ to the side it is half of it from 50 on, 15 mm before, 10 at 10; up 10 mm).
 
 Seven right, three wrong. All three wrong ones took one seed's result for the method's. The first wave's sentence
 "The servos are what it is short of" stands for seed 1 only.
+
+## The third wave (12:49 to 15:10 UTC, 2.4 GPU hours), added 17 December 15:35 UTC
+
+Code `9f90b0b`. Predictions: 0109. 6.6 of 30 GPU hours used. Picked up / held to the end / dropped / knocked away,
+in %, by how far off the remembered place may be ahead [mm], as the table above.
+
+| Network | 0 | 10 | 20 | 30 | 40 | 50 | 60 | 80 | Sees it |
+|---|---|---|---|---|---|---|---|---|---|
+| `grab_site_blind_c` (seed 3) | 91/85/7/7 | 90/84/7/8 | 85/80/8/11 | 86/81/7/10 | 87/80/8/11 | 75/69/8/19 | 67/60/8/22 | 52/48/6/28 | 82/75/8/1 |
+| `grab_site_blind_a2` (a, 1,000 more in its own task) | 95/89/21/2 | 92/87/19/3 | 92/86/20/3 | 91/84/20/4 | 87/82/17/7 | 79/73/16/11 | 74/68/16/13 | 61/57/12/20 | 81/73/18/0 |
+| `grab_site_blind_wide_b` (b, then 1,000 wide) | 96/93/6/1 | 93/90/7/1 | 92/88/7/1 | 91/88/6/1 | 93/89/8/1 | 89/86/7/1 | 86/82/7/2 | 80/76/7/2 | 85/82/5/2 |
+| `grab_site_blind_wide_c` (wide in one step) | 82/79/6/15 | 80/76/7/17 | 79/75/7/16 | 80/77/6/15 | 78/74/5/16 | 75/71/5/16 | 68/66/4/17 | 63/60/6/14 | 75/72/4/4 |
+
+- **Three seeds of the blind grab pick up 92, 82 and 86% at 30 mm.** A blind grab in one step is an 82 to 92% grab.
+- **The dropping comes with training on, not with the wider error.** a's control picks up as a does and drops in 20%
+  of tries (a: 5%); the wide run from a drops in 11%. Both went 1,000 updates past a.
+- **`grab_site_blind_wide_b` is the best grab of the session at every error**: 91% at 30 mm, 86% at 60, 80% at 80,
+  knocks the item away in 1 to 2% and drops in 6 to 8%. It came from the worse of the first two seeds. It is one run.
+- Wide in one step from the kept grab is worse than either two-step run: 80% at 30 mm, 15% knocked away at every error.
+- **Candidate keeper: `grab_site_blind_wide_b` at 1,000.** Whether the second step repeats is `grab_site_blind_wide_d`
+  (0111).
+
+| Prediction of 0109 | How sure | Result |
+|---|---|---|
+| `grab_site_blind_c` picks up 85% or more at 30 mm. | 50% | **Right.** 86%. |
+| `grab_site_blind_a2` within 3 points of a at 30 mm. | 60% | **Right.** 91 against 92. |
+| `grab_site_blind_a2` drops 8% or more at 30 mm. | 40% | **Right.** 20%. |
+| `grab_site_blind_a2` 5 points under the wide one at 60 mm. | 70% | **Right.** 74 against 81. |
+| `grab_site_blind_wide_b` picks up 88% or more at 30 mm. | 50% | **Right.** 91%. |
+| `grab_site_blind_wide_b` picks up 75% or more at 60 mm. | 55% | **Right.** 86%. |
+| `grab_site_blind_wide_c` within 3 points of the wide one at 30 mm. | 50% | **Wrong.** 80 against 90. |

@@ -53,3 +53,26 @@ picture. Which of gain, mass or the late readings spreads the off-model robots i
 | `fitted_tilt0` | `fitted` with a perfect detector: no tilt error, jitter, bearing error or lost frames | Off ahead: 95% within 15 mm (what is left is the blind walk). | 60% |
 | `fitted_tilt2` | `fitted` with the mount up to 2 degrees out of true | Off ahead: 95% within 22 to 32 mm (at 0.19 m from the lens 2 degrees is 15 mm). | 55% |
 | `real_tilt0` | `fitted_real` with a perfect detector | Off ahead: 95% within 30 mm or more still, and to the side 25 mm or more: the spread is the robots, not the detector. | 70% |
+
+## The three runs, added 17 December 15:35 UTC
+
+| Run | Off ahead: mean, sd, 95% within, most [mm] | Off to the side: 95% within, most [mm] | Within 30 / 15 mm | Within 50 / 25 mm | Item truly in the grab's start box |
+|---|---|---|---|---|---|
+| `fitted_tilt0` (the model, a perfect detector) | +10.3, 4.0, 16.4, 19.6 | 4.6, 6.8 | 100% | 100% | 100% |
+| `fitted_tilt2` (the model, mount up to 2 degrees out) | +10.1, 10.8, 28.1, 38.7 | 6.0, 10.0 | 96.7% | 100% | 100% |
+| `real_tilt0` (off-model robots, a perfect detector) | -14.4, 15.2, 36.9, 57.9 | 35.1, 66.1 | 48.3% | 84.0% | 68.9% |
+
+| Prediction | How sure | Result |
+|---|---|---|
+| `fitted_tilt0`: off ahead, 95% within 15 mm. | 60% | **Wrong**, by 1.4 mm: 16.4. |
+| `fitted_tilt2`: off ahead, 95% within 22 to 32 mm. | 55% | **Right.** 28.1. |
+| `real_tilt0`: 95% within 30 mm or more ahead and 25 mm or more to the side. | 70% | **Right.** 36.9 and 35.1. |
+
+- **The detector is the small part.** A perfect one takes the model robot from 21.5 to 16.4 mm, and changes nothing
+  for the off-model robots (36.9 against 39.2 mm ahead, 35.1 against 34.9 to the side). A mount 2 degrees out of true
+  costs the model robot 7 mm.
+- **The spread is the blind walk on a robot that is not the model**: it goes a different distance for the same
+  asked speeds, and drifts to the side, and reckoning by what was asked sees neither. The robot has a gyro, which
+  this reckoning does not use for the turn; that is the next thing to try in the tool, and it is not tried.
+- The 10 mm mean on the model robot is the controller: it stops as soon as the believed place is within 10 mm of
+  145 mm, which coming from far is 10 mm early.
