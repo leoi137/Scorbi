@@ -1384,3 +1384,16 @@ class GrabSiteBlindApproachEnvCfg(GrabSiteBlindEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         self.events.sight.params["off_by"] = BLIND_OFF_APPROACH
+
+
+REACH_AHEAD, REACH_SIDE = (0.11, 0.21), (-0.055, 0.055)  # m: where the walk up to the item leaves it on robots that are not the model: 129 to 204 mm ahead and 53 mm right to 35 mm left in 98 tries of 100 (research 0111, results in 0108)
+
+
+@configclass
+class GrabSiteBlindReachEnvCfg(GrabSiteBlindApproachEnvCfg):
+    """Task ``Scorbi-Grab-Site-Blind-Reach``: Grab-Site-Blind-Approach with the item 110 to 210 mm ahead and up to 55 mm to either side, not 110 to 180 and 40 (research 0112)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.events.reset_item.params["ahead"] = REACH_AHEAD
+        self.events.reset_item.params["side"] = REACH_SIDE
