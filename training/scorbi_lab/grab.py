@@ -1372,3 +1372,15 @@ class GrabSiteBlindWideEnvCfg(GrabSiteBlindEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         self.events.sight.params["off_by"] = BLIND_OFF_WIDE
+
+
+BLIND_OFF_APPROACH = (0.05, 0.04, 0.02)  # m ahead, to the side, up: what a walk up to the item by a simulated detector leaves on robots that are not the model (research 0110)
+
+
+@configclass
+class GrabSiteBlindApproachEnvCfg(GrabSiteBlindEnvCfg):
+    """Task ``Scorbi-Grab-Site-Blind-Approach``: Grab-Site-Blind with the remembered place off by up to 50 mm ahead, 40 mm to the side and 20 mm up (research 0111)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.events.sight.params["off_by"] = BLIND_OFF_APPROACH
