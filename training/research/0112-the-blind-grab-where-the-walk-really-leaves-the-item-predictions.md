@@ -1,6 +1,6 @@
 # 0112 · The blind grab where the walk really leaves the item; predictions
 
-17 December 2026, 17:58 UTC. Instance 64350780. Session 2026-12-c: 8.7 of 30 GPU hours used. Written after the fourth
+17 December 2026, 17:50 UTC. Instance 64350780. Session 2026-12-c: 8.7 of 30 GPU hours used. Written after the fourth
 wave and the end-to-end tests (0111) were read, and before any run or test below. Their results are in 0108.
 
 ## Why

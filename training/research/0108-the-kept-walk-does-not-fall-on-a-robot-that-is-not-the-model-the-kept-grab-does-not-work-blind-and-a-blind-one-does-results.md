@@ -203,3 +203,77 @@ in %, by how far off the remembered place may be ahead [mm], as the table above.
 | `grab_site_blind_wide_b` picks up 88% or more at 30 mm. | 50% | **Right.** 91%. |
 | `grab_site_blind_wide_b` picks up 75% or more at 60 mm. | 55% | **Right.** 86%. |
 | `grab_site_blind_wide_c` within 3 points of the wide one at 30 mm. | 50% | **Wrong.** 80 against 90. |
+
+## The fourth wave and the walk and the grab end to end (15:20 to 17:28 UTC, 2.1 GPU hours), added 17 December 18:05 UTC
+
+Code `874dd84` (runs) and `878f049` (end to end). Predictions: 0111. 8.7 of 30 GPU hours used.
+
+### The grabs
+
+Picked up / held to the end / dropped / knocked away, in %. "Approach" is the remembered place off by up to 50 mm
+ahead, 40 to the side, 20 up.
+
+| Network | 0 | 30 | 40 | 50 | 60 | 80 | Approach | Sees it |
+|---|---|---|---|---|---|---|---|---|
+| `grab_site_blind_a` | 92/88/5/2 | 92/88/5/3 | 87/81/5/3 | 79/74/5/5 | 70/67/5/8 | 58/54/6/12 | 64/60/5/9 | 84/79/6/0 |
+| `grab_site_blind_wide_a` | 93/87/12/4 | 90/85/11/5 | 90/84/11/4 | 87/80/12/6 | 81/75/12/9 | 73/68/12/14 | 75/71/9/11 | 81/76/10/4 |
+| `grab_site_blind_wide_b` | 96/93/6/1 | 91/88/6/1 | 93/89/8/1 | 89/86/7/1 | 86/82/7/2 | 80/76/7/2 | 81/78/6/4 | 85/82/5/2 |
+| `grab_site_blind_wide_d` (c, then 1,000 wide) | 91/84/6/1 | 87/80/5/1 | 88/81/6/1 | 88/82/5/1 | 83/75/7/2 | 77/71/8/2 | 82/76/6/3 | 82/76/5/7 |
+| `grab_site_blind_wide_b2` (`wide_b`, 1,000 more wide) | 97/94/6/1 | 96/91/6/1 | 97/92/7/1 | 96/92/5/1 | 96/91/7/0 | 93/89/7/2 | 93/90/7/1 | 94/89/7/1 |
+| `grab_site_blind_approach_a` (`wide_b`, 1,000 approach) | 96/93/11/1 | 97/94/11/1 | 96/93/11/1 | 96/94/10/1 | 96/93/11/1 | 95/92/12/1 | 95/92/10/2 | 70/66/7/0 |
+| `grab_site_blind_approach_b` (`wide_a`, 1,000 approach) | 91/87/9/8 | 91/88/7/8 | 91/87/9/8 | 88/85/8/11 | 87/83/8/12 | 81/77/9/18 | 88/83/9/12 | 83/78/7/0 |
+
+- **The second step repeats.** From the third seed it gives 87% at 30 mm and 77% at 80, and knocks the item away in
+  1 to 2%, as from the second.
+- **1,000 more updates of the wide task are worth more than the change of task.** The control picks up 96% at 30 mm
+  and 93% at 80, drops in 6 to 7%, and is the first blind grab that is as good with sight on every step (94%). The
+  approach task from the same parent is 2 points better in its own test (95 against 93), drops in 10 to 12%, and
+  falls to 70% with sight.
+- From a's lineage the same step gives 88% and 12% knocked away. Lineages differ by more than tasks do.
+
+### End to end
+
+1,024 robots each: the grab starts where an approach stopped (0110's two with the robot's two numbers fitted; run
+again to save the stops). Picked up / held to the end / fell, in %.
+
+| Network | Model robot's approach, the walk's pose | The same, the grab's own pose | Off-model robots' approach, the walk's pose | The same, the grab's own pose |
+|---|---|---|---|---|
+| `grab_site_blind_a` | 73/69/1 | | | |
+| `grab_site_blind_wide_a` | 75/70/2 | 75/70/3 | 47/42/2 | |
+| `grab_site_blind_wide_b` | 89/87/5 | 82/80/8 | 67/62/4 | 68/65/6 |
+| `grab_site_blind_wide_d` | 82/75/1 | | 57/51/1 | |
+| `grab_site_blind_wide_b2` | 93/90/6 | | 81/78/5 | |
+| `grab_site_blind_approach_a` | 98/96/2 | | 77/75/2 | |
+| `grab_site_blind_approach_b` | 89/84/2 | | 74/71/2 | |
+
+- **Walk up by the camera, then grab blind: 93 to 98% on the model robot.** This is the first number for the whole
+  of it. Not in it: a real item during the walk (it is a point until the grab starts), a real detector, the arm
+  during the walk.
+- **The hand-off is not a fault.** From the pose and height the walk stops in (body at 63 mm, not 73.5) the grab
+  does as well as from its own, or better (89 against 82; 67 against 68).
+- **After the off-model robots' approach it is 77 to 81% for the best two, and 47 to 67% for the others.** Those
+  robots stop with the item 129 to 204 mm ahead (98 of 100) and up to 53 mm to the side; every grab trained with it
+  110 to 180 mm ahead and within 40. 31% are outside that box. Of 64 recorded tries `approach_a` picks up 93% of the
+  43 inside and 43% of the 21 outside; `wide_b2` 81% and 76%. 0112 trains for it, with controls.
+- **Candidate keeper: `grab_site_blind_wide_b2` at 1,000**, in place of `wide_b`: best with sight and without, fewest
+  drops, 93% and 81% end to end. One run of its lineage.
+
+### The predictions of 0111, scored
+
+| Prediction | How sure | Result |
+|---|---|---|
+| `wide_d` picks up 88% or more at 30 mm. | 60% | **Wrong**, by a point: 87%. |
+| `wide_d` picks up 80% or more at 60 mm. | 55% | **Right.** 83%. |
+| `wide_d` drops under 9% at 30 mm. | 55% | **Right.** 5%. |
+| `wide_b2` within 3 points of `wide_b` at 30 mm. | 60% | **Wrong**: 5 points better, 96%. |
+| `wide_b2` drops 10% or more at 30 mm. | 40% | **Wrong.** 6%. |
+| `wide_b` picks up 80% or more in the approach test. | 50% | **Right.** 81%. |
+| `approach_a` 4 points over `wide_b` in the approach test. | 50% | **Right**, 95 against 81; 12 of the 14 points are the control's too. |
+| `approach_a` within 3 points of `wide_b` at 30 mm. | 60% | **Wrong**: 6 points better, 97%. |
+| `approach_b` within 5 points of `approach_a` in the approach test. | 50% | **Wrong.** 88 against 95. |
+| End to end, `wide_b`, model robot's approach, the walk's pose: 80% or more. | 40% | **Right.** 89%. |
+| The same with the grab's own pose: 88% or more. | 60% | **Wrong.** 82%. |
+| End to end, `wide_b`, off-model robots' approach: 8 points fewer or more. | 55% | **Right.** 67 against 89. |
+
+Six right, six wrong. Three of the wrong ones expected training on to cost something, as it did for a; for b's
+lineage it was the largest gain of the session.
