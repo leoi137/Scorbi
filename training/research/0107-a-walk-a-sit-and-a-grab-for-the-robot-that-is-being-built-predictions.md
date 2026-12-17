@@ -87,3 +87,30 @@ does best, a second seed of anything that is to be kept, and the simulated appro
 learned and the walk needs a bench-measured servo, not wider guesses. If the blind grab stays under 70% at 30 mm
 after training, a remembered place is not enough and the camera has to see the grab: tilted down, or a second
 sensor at the claw. That is a decision about the build, and the owner needs it before the head is printed.
+
+## Added 17 December 10:25 UTC, after the first six runs were read (results in 0108), before any of these
+
+The six runs and their tests were done by 09:56 UTC: 2.2 GPU hours, not 8. What they ask for:
+
+- **A control for the walk.** `walk_motors_a` passes 703 of 736 in the tolerance test (walk C 669) and all of the
+  nominal flat test, but 468 of 512 slow commands (walk C 493). `walk_heavy_a` lost 18 slow commands with nothing
+  gained. No run trained walk C on for 1,000 updates in its own task, so what 1,000 more updates cost by themselves is
+  not known. `walk_c_on_a`: walk C's task unchanged, from walk C at 1,000, 1,000 updates, seed 1.
+- **A second seed** of the two that would be kept: `walk_motors_b` (seed 2), `grab_site_blind_b` (seed 2),
+  `sit_close_held_b` (seed 2).
+- **How wrong the remembered place may be.** `grab_site_blind_a` picks up 92% at 30/15/10 mm and 87% at 40/15/10.
+  Tested on at 50/25/10, 60/30/10 and 80/40/10 mm. New task `Scorbi-Grab-Site-Blind-Wide` (50/25/10 mm in
+  training); `grab_site_blind_wide_a`: from `grab_site_blind_a` at 1,500, 1,000 updates, seed 1.
+
+| Prediction | How sure |
+|---|---|
+| `walk_c_on_a` passes 483 or more of the 512 slow commands (within 10 of walk C). | 60% |
+| `walk_c_on_a` passes 659 to 679 of the tolerance test (within 10 of walk C). | 70% |
+| `walk_motors_b` passes 695 or more of the tolerance test. | 65% |
+| `walk_motors_b` passes under 485 slow commands. | 55% |
+| `grab_site_blind_b` picks up 88% or more at 30/15/10 mm. | 65% |
+| `grab_site_blind_a` at 60/30/10 mm picks up 70% or more. | 50% |
+| `grab_site_blind_a` at 80/40/10 mm picks up under 60%. | 65% |
+| `grab_site_blind_wide_a` at 60/30/10 mm picks up 5 points more than `grab_site_blind_a` does there. | 55% |
+| `grab_site_blind_wide_a` at 30/15/10 mm is within 3 points of `grab_site_blind_a`. | 60% |
+| `sit_close_held_b`, claw stopped at -0.05 rad: standing 2 s after told in 99% or more, every phase. | 80% |

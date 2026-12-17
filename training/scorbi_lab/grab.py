@@ -1360,3 +1360,15 @@ class GrabSiteBlindEnvCfg(GrabSiteEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         self.events.sight.params["off_by"] = BLIND_OFF
+
+
+BLIND_OFF_WIDE = (0.05, 0.025, 0.01)  # m ahead, to the side, up
+
+
+@configclass
+class GrabSiteBlindWideEnvCfg(GrabSiteBlindEnvCfg):
+    """Task ``Scorbi-Grab-Site-Blind-Wide``: Grab-Site-Blind with the remembered place off by up to 50 mm ahead and 25 mm to the side (research 0107, added)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.events.sight.params["off_by"] = BLIND_OFF_WIDE
