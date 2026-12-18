@@ -266,3 +266,17 @@ class GrabRoundBlindReachLateEnvCfg(GrabRoundBlindReachRealEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         late_readings(self)
+
+
+# ── a late walk with more of its commands a crawl (research 0122) ─────────
+@configclass
+class WalkLateCrawlEnvCfg(WalkLateEnvCfg):
+    """Task ``...-Calm-Exact-Late-Crawl``: the walk's -Late task with 50 commands in 100 a crawl, not 20.
+
+    Trained with readings up to 0.1 s late, the walk follows its commands late and loses a fifth of the slow ones
+    on the model robot at every checkpoint (research 0121, 0123).
+    """
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.commands.base_velocity.rel_crawl_envs = 0.5

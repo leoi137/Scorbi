@@ -112,7 +112,7 @@ _VARIANTS += [("Scorbi-Grab-Site-Blind-Reach-Real", "real:GrabSiteBlindReachReal
 _VARIANTS += [("Scorbi-Sit-Tidy-Close-Held-Real", "real:SitTidyCloseHeldRealEnvCfg")]  # the sit and stand on the same robots (research 0114)
 _VARIANTS += [("Scorbi-Grab-Round-Blind-Reach", "grab:GrabRoundBlindReachEnvCfg"), ("Scorbi-Grab-Round-Blind-Reach-Real", "real:GrabRoundBlindReachRealEnvCfg"), ("Scorbi-Grab-Round-Blind-Reach-Late", "real:GrabRoundBlindReachLateEnvCfg")]  # the blind grab with balls and rods (research 0116)
 # Joint readings 0 to 0.1 s late, where the -Real tasks have 0 or 0.02 s (research 0115).
-_VARIANTS += [("Scorbi-Grab-Site-Blind-Reach-Late", "real:GrabSiteBlindReachLateEnvCfg"), ("Scorbi-Sit-Tidy-Close-Held-Late", "real:SitTidyCloseHeldLateEnvCfg"), ("Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm-Exact-Late", "real:WalkLateEnvCfg")]
+_VARIANTS += [("Scorbi-Grab-Site-Blind-Reach-Late", "real:GrabSiteBlindReachLateEnvCfg"), ("Scorbi-Sit-Tidy-Close-Held-Late", "real:SitTidyCloseHeldLateEnvCfg"), ("Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm-Exact-Late", "real:WalkLateEnvCfg"), ("Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm-Exact-Late-Crawl", "real:WalkLateCrawlEnvCfg")]
 for _id, _cfg in _VARIANTS:
     gym.register(
         id=_id,

@@ -59,6 +59,7 @@ parser.add_argument("--out", required=True)
 parser.add_argument("--record_dir", default=None)
 parser.add_argument("--record", type=int, default=32)
 parser.add_argument("--as_trained", action="store_true", help="the robots the task trains on, as evaluate.py --as_trained")
+parser.add_argument("--late", default=None, help="with --as_trained in a -Real task: the share of robots that read their joints late / by how many control steps, as 1.0/5 (research 0115)")
 parser.add_argument("--stop_ahead", type=float, default=0.145)
 parser.add_argument("--tilt_deg", type=float, default=1.0)
 parser.add_argument("--jitter_deg", type=float, default=0.5)
@@ -78,6 +79,11 @@ env_cfg, agent_cfg = resolve_task_config(TASK, "rsl_rl_cfg_entry_point")
 env_cfg.scene.num_envs = N
 env_cfg.seed = 0
 env_cfg.observations.policy.enable_corruption = args.as_trained
+if args.late:
+    assert args.as_trained, "--late is for the robots a -Real task trains on: with --as_trained"
+    from scorbi_lab.real import set_late
+
+    set_late(env_cfg, args.late)
 env_cfg.events.reset_base.params["pose_range"] = {}
 env_cfg.events.reset_robot_joints.params["position_range"] = (0.0, 0.0)
 for name, event in list(vars(env_cfg.events).items()):
@@ -292,7 +298,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                "first_look_off_mm": {"ahead_abs_p90": mm(torch.quantile(first_off[:, 0].abs(), 0.9) * 1000), "side_abs_p90": mm(torch.quantile(first_off[:, 1].abs(), 0.9) * 1000)},
                "all_that_stopped": spread(ok), "started_under_0.8_m": spread(ok & (start_far < 0.8)), "started_0.8_m_or_more": spread(ok & (start_far >= 0.8)),
                "those_that_did_not_stop": spread(~stopped)}
-    out = {"task": TASK, "run": os.path.basename(run), "iteration": iteration, "num_envs": N, "as_trained": args.as_trained, "seconds": args.seconds,
+    out = {"task": TASK, "run": os.path.basename(run), "iteration": iteration, "num_envs": N, "as_trained": args.as_trained, "late": args.late, "seconds": args.seconds,
            "detector": {"frames_a_second": 10, "late_s": [0.1, 0.2], "lost": args.lost, "tilt_deg": args.tilt_deg, "jitter_deg": args.jitter_deg, "bearing_deg": args.bearing_deg,
                         "lens_m": LENS, "fov_deg": [FOV_X, FOV_Y]},
            "controller": {"stop_ahead_m": args.stop_ahead, "top_speed_m_s": args.top_speed, "lens_height_taken_m": round(args.lens_height or STAND_HEIGHT + LENS[2], 4), "walked_per_asked_taken": args.walked_per_asked, "stops_within_mm": [10, 10]}, "off_is": "believed minus true, in the body's frame", "summary": summary}

@@ -94,7 +94,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     names = list(robot.joint_names)
     term = u.action_manager.get_term("joint_pos")
     action_joints = [names[i] for i in term._joint_ids]
-    walk = hasattr(getattr(u.cfg, "commands", None), "base_velocity")
+    walk = any(c.func.__name__ == "generated_commands" for c in u.observation_manager._group_obs_term_cfgs["policy"])  # a sit and a grab are told no speed
     if walk:
         for limit, trained in zip(SITE_LIMITS.values(), (u.cfg.commands.base_velocity.ranges.lin_vel_x, u.cfg.commands.base_velocity.ranges.lin_vel_y, u.cfg.commands.base_velocity.ranges.ang_vel_z)):
             assert trained[0] <= limit[0] and limit[1] <= trained[1], f"the website's limit {limit} is outside the trained range {trained}"
