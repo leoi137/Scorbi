@@ -9,4 +9,4 @@ its run; a correction is a new entry that names the one it corrects.
 
 Nothing here is a product claim. Every number is from simulation of a robot that has not been built.
 
-A session's summary, with the kept checkpoints and where their files are, is one folder up: [`SESSION-2026-12-a.md`](../SESSION-2026-12-a.md) for notes 0036 on.
+A session's summary, with the kept checkpoints and where their files are, is one folder up: [`SESSION-2026-12-a.md`](../SESSION-2026-12-a.md) for notes 0036 on, [`SESSION-2026-12-b.md`](../SESSION-2026-12-b.md) and [`SESSION-2026-12-c.md`](../SESSION-2026-12-c.md) for notes 0107 to 0114.

@@ -50,6 +50,7 @@ parser.add_argument("--record_dir", default=None)
 parser.add_argument("--record", type=int, default=64)
 parser.add_argument("--cone", default=None, help="the friction cone in place of the task's: pyramidal or elliptic")
 parser.add_argument("--impratio", type=float, default=None)
+parser.add_argument("--claw_stop", type=float, default=None, help="for Scorbi-Sit-Tidy-Close-Held: every robot's claw is stopped at this angle [rad], such as -0.05 for the website's block. Without it no robot's claw is stopped")
 add_launcher_args(parser)
 parser.set_defaults(device=None, visualizer=["newton_gl"])
 args, hydra_args = setup_preset_cli(parser, sys.argv[1:])
@@ -63,6 +64,11 @@ env_cfg.observations.policy.enable_corruption = False
 env_cfg.episode_length_s = 1000.0
 env_cfg.events.flip_posture = None  # the test says what is told
 env_cfg.events.reset_posture.params = {"share": 0.0}
+if hasattr(env_cfg.actions.joint_pos, "stops"):  # the test says what is in the claw: nothing, or the same for every robot
+    env_cfg.actions.joint_pos.share = 0.0 if args.claw_stop is None else 1.0
+    if args.claw_stop is not None:
+        env_cfg.actions.joint_pos.stops = (args.claw_stop, args.claw_stop)
+    env_cfg.events.item_in_claw = None
 if args.cone:
     env_cfg.sim.physics.solver_cfg.cone = args.cone
 if args.impratio is not None:
@@ -73,7 +79,7 @@ for _, seconds in PHASES:
     t0 += int(round(seconds / 0.02))
     ENDS.append(t0)
 STEPS = ENDS[-1]
-out = {"task": TASK, "num_envs": args.num_envs, "phases": [{"told": k, "seconds": v} for k, v in PHASES], "let_lie_seconds": HOLD * 0.02,
+out = {"task": TASK, "claw_stopped_at_rad": args.claw_stop, "num_envs": args.num_envs, "phases": [{"told": k, "seconds": v} for k, v in PHASES], "let_lie_seconds": HOLD * 0.02,
        "cone": env_cfg.sim.physics.solver_cfg.cone, "impratio": env_cfg.sim.physics.solver_cfg.impratio}
 
 with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:

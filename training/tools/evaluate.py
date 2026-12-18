@@ -128,6 +128,7 @@ parser.add_argument("--detail_seeds", type=int, default=4, help="clean seeds per
 parser.add_argument("--crawl", action="store_true", help="the slow commands the website asks for and no others: 0.02 and 0.04 m/s each way, two diagonals, two of its bumper's slides along a door frame, and turns of 0.15 and 0.25 rad/s (research 0099); needs --batch")
 parser.add_argument("--stop_at", type=float, default=None, help="seconds into the try after which every command is zero: a walk that is stopped, to read from the recorded foot contacts how it comes to rest (research 0097). A try of such a batch passes when it has not fallen and every foot is on the floor 3 s after the stop.")
 parser.add_argument("--skip_done", action="store_true", help="skip checkpoints that already have episodes.json")
+parser.add_argument("--as_trained", action="store_true", help="the robots the task trains on, not the nominal one: its randomised masses, foot grip and servos, its delay and zero offsets, and its noise on the readings stay. Shoves, hand-offs and arm moves are still off, so a cell is still one command (research 0107)")
 parser.add_argument("--task", default=None, help="roll the policy out in another task's world (its ground and physics), such as Scorbi-Velocity-Flat-Remote for a run trained on terrain; needs --batch; only the policy is loaded")
 add_launcher_args(parser)
 parser.set_defaults(device=None, visualizer=["newton_gl"])
@@ -208,15 +209,17 @@ ROWS = 2 * STEPS + 1
 env_cfg, agent_cfg = resolve_task_config(TASK, "rsl_rl_cfg_entry_point")
 env_cfg.scene.num_envs = N
 env_cfg.seed = 0
-env_cfg.observations.policy.enable_corruption = False
+env_cfg.observations.policy.enable_corruption = args.as_trained
 env_cfg.events.reset_base.params["pose_range"] = {}
 env_cfg.events.reset_robot_joints.params["position_range"] = (0.0, 0.0)
 for name, event in list(vars(env_cfg.events).items()):  # no random shoves and no randomised robot: the nominal one
-    if getattr(event, "mode", None) in ("interval", "startup"):
+    if getattr(event, "mode", None) in (("interval",) if args.as_trained else ("interval", "startup")):
         setattr(env_cfg.events, name, None)
 action_cfg = env_cfg.actions.joint_pos  # and nothing between the policy and the servos: no arm moves, hand-offs, delay or zero offset
 if hasattr(action_cfg, "handoff_every_s"):
-    action_cfg.arm_poses, action_cfg.handoff_every_s, action_cfg.delay_steps, action_cfg.zero_offset = None, 0.0, 0, 0.0
+    action_cfg.arm_poses, action_cfg.handoff_every_s = None, 0.0
+    if not args.as_trained:
+        action_cfg.delay_steps, action_cfg.zero_offset = 0, 0.0
 env_cfg.commands.base_velocity.resampling_time_range = (1.0e6, 1.0e6)
 env_cfg.commands.base_velocity.rel_standing_envs = 0.0
 # A fall does not end the episode here. It is timed with the task's own rule instead (below).

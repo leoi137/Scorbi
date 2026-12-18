@@ -70,6 +70,9 @@ parser.add_argument("--contacts", default="", help="for --driver hand: try other
 parser.add_argument("--in_hand", type=float, default=0.0, help="for a task whose tries can start with the item in the claw (Scorbi-Grab-Hand): the share that do. 0: all start on the floor")
 parser.add_argument("--record", type=int, default=64, help="robots kept for render.py: the first ones")
 parser.add_argument("--record_for_carry", action="store_true", help="record the robots check_carry.py --from_state records (every item with every one of its eight commands), so a try's grab and its carry can be shown as one")
+parser.add_argument("--from_approach", default=None, help="start where a walk up to the item stopped (the .npz of check_approach.py, the same number of robots): the item where the point truly was, the remembered place what the robot believed, the body at the height and the joints in the pose the walk stopped in. For a blind task (research 0111)")
+parser.add_argument("--own_pose", action="store_true", help="with --from_approach: the grab's own start pose in place of the walk's; the item and the remembered place stay the approach's")
+parser.add_argument("--by_robot", default=None, help="write each robot's own servos and weight beside how its try went (.npz): which robots of a task with randomised robots drop (research 0114)")
 parser.add_argument("--save_state", default=None, help="write every robot's and item's state at the last step (.npz), for check_carry.py --from_state")
 add_launcher_args(parser)
 parser.set_defaults(device=None, visualizer=["newton_gl"])
@@ -103,7 +106,8 @@ for pair in filter(None, args.contacts.split(",")):
         if hasattr(env_cfg.events, "item_friction"):  # a task that draws the item's friction: every robot gets this one
             env_cfg.events.item_friction.params["static_friction_range"] = env_cfg.events.item_friction.params["dynamic_friction_range"] = (float(value), float(value))
     elif key == "sight":  # for a task with wrong sight (Scorbi-Grab-Seen and after): how far off on each axis [m]; 0 is right sight but for the jitter
-        env_cfg.events.sight.params["off_by"] = float(value)
+        off = [float(v) for v in value.split("/")]  # one number, or ahead/side/up as 0.03/0.015/0.01
+        env_cfg.events.sight.params["off_by"] = off[0] if len(off) == 1 else tuple(off)
     else:
         raise SystemExit(f"--contacts: unknown setting {key}")
 
@@ -207,6 +211,29 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     holds, held_before = z(N), torch.zeros(N, dtype=torch.bool, device=device)
     before_steps, before_v, before_w, before_w_most, leg_over = z(N), z(N), z(N), z(N), z(N)
     with torch.inference_mode():
+        if args.from_approach:
+            s = np.load(args.from_approach)
+            assert list(s["joint_names"]) == names and len(s["true_end"]) == N, "the approach's robots are not this test's"
+            load = lambda k: torch.tensor(s[k], dtype=torch.float32, device=device)  # noqa: E731
+            true_end, believed, stopped_at = load("true_end"), load("believed_end"), load("height_end")
+            ids = torch.arange(N, device=device)
+            if not args.own_pose:
+                pose = d.default_root_pose.torch.clone()
+                pose[:, :3] += origin
+                pose[:, 2] = origin[:, 2] + stopped_at
+                robot.write_root_pose_to_sim_index(root_pose=pose, env_ids=ids)
+                robot.write_root_velocity_to_sim_index(root_velocity=z(N, 6), env_ids=ids)
+                robot.write_joint_position_to_sim_index(position=load("joint_pos_end"), env_ids=ids)
+                robot.write_joint_velocity_to_sim_index(velocity=z(N, len(names)), env_ids=ids)
+            at = torch.cat([item.data.root_link_pos_w.torch, item.data.root_link_quat_w.torch], dim=1).clone()  # the height and the turn the reset gave it stay
+            at[:, :2] = origin[:, :2] + true_end[:, :2]
+            item.write_root_pose_to_sim_index(root_pose=at, env_ids=ids)
+            item.write_root_velocity_to_sim_index(root_velocity=z(N, 6), env_ids=ids)
+            # the remembered place is what the robot believed; in height, as far off as it is from the walk's pose, in either pose
+            u.sight_error[:, :2] = believed[:, :2] - true_end[:, :2]
+            u.sight_error[:, 2] = believed[:, 2] - (at[:, 2] - origin[:, 2] - stopped_at)
+            out["from_approach"] = {"file": os.path.basename(args.from_approach), "pose": "the grab's own" if args.own_pose else "the walk's", "body_height_mm_mean": round(float(stopped_at.mean()) * 1000, 1),
+                                    "remembered_off_mm_abs_p95": [round(float(torch.quantile(u.sight_error[:, k].abs(), 0.95)) * 1000, 1) for k in range(3)]}
         obs = env.get_observations()
         start_b = grab.item_pos_b(u).clone()  # where the item lay, from the body
         record(0)
@@ -371,6 +398,13 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                            "dropped": share(dropped[which == k]), "fell": share(fell[which == k]), "knocked_away": share(away[which == k]), "share_of_time_held": round(float((held_steps / STEPS)[which == k].mean()), 4),
                            "claw_torque_n_m_while_held": mean_of((claw_sum / n_held)[which == k], picked[which == k])} for k in range(len(items))]
 
+    if args.by_robot:
+        cpu = lambda t: t.detach().cpu().numpy()  # noqa: E731
+        late = u.__dict__.get("_scorbi_sensing", {}).get("late")
+        np.savez_compressed(args.by_robot, picked_up=cpu(picked), dropped=cpu(dropped), held_to_the_end=cpu(alive & (run_now > 0)), fell=cpu(fell), knocked_away=cpu(away), holds_started=cpu(holds),
+                            joint_names=np.array(names), torque_limit=cpu(d.joint_effort_limits.torch), stiffness=cpu(d.joint_stiffness.torch), damping=cpu(d.joint_damping.torch),
+                            base_mass=cpu(d.body_mass.torch[:, list(robot.body_names).index("base")]), claw_torque_while_held=cpu(claw_sum / n_held), item_ahead=cpu(start_b[:, 0]), item_side=cpu(start_b[:, 1]),
+                            joints_read_late=cpu(late) if late is not None else np.zeros(N, dtype=bool))
     if args.save_state:  # the hand-over to check_carry.py: where everything is and how fast it moves, at the last step
         state = {"alive": alive, "held": held, "joint_pos": d.joint_pos.torch, "joint_vel": d.joint_vel.torch,
                  "root_pose": torch.cat([d.root_link_pos_w.torch - origin, d.root_link_quat_w.torch], dim=1), "root_vel": d.root_com_vel_w.torch,
