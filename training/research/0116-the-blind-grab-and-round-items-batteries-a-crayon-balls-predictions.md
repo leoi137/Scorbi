@@ -1,6 +1,6 @@
 # 0116 · The blind grab and round items: batteries, a crayon, balls; predictions
 
-18 December 2026, 11:00 UTC. Instance 64350780, session 2026-12-d. Written while 0115's first wave runs and before
+18 December 2026, 10:50 UTC. Instance 64350780, session 2026-12-d. Written while 0115's first wave runs and before
 any run or test below; queued to start when 0115's lane A ends, so that the GPU is not idle. Results go in a
 results note.
 
