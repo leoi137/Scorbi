@@ -1,6 +1,6 @@
 # 0117 · A walk for joint readings up to 0.1 s late; predictions
 
-18 December 2026, 12:45 UTC. Instance 64350780, session 2026-12-d. Written after 0115's ladder was read (its results
+18 December 2026, 12:37 UTC. Instance 64350780, session 2026-12-d. Written after 0115's ladder was read (its results
 are 0118) and before any run or test below.
 
 ## Why
