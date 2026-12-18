@@ -110,7 +110,7 @@ _VARIANTS += [("Scorbi-Sit-Tidy-Close-Held", "sit:SitTidyCloseHeldEnvCfg")]  # s
 _VARIANTS += [("Scorbi-Grab-Site-Blind", "grab:GrabSiteBlindEnvCfg"), ("Scorbi-Grab-Site-Blind-Wide", "grab:GrabSiteBlindWideEnvCfg"), ("Scorbi-Grab-Site-Blind-Approach", "grab:GrabSiteBlindApproachEnvCfg"), ("Scorbi-Grab-Site-Blind-Reach", "grab:GrabSiteBlindReachEnvCfg")]  # the camera does not see the grab: only where the item was when the try began (research 0107)
 _VARIANTS += [("Scorbi-Grab-Site-Blind-Reach-Real", "real:GrabSiteBlindReachRealEnvCfg")]  # the blind grab on a heavier body, weaker servos and wrong, late readings (research 0113)
 _VARIANTS += [("Scorbi-Sit-Tidy-Close-Held-Real", "real:SitTidyCloseHeldRealEnvCfg")]  # the sit and stand on the same robots (research 0114)
-_VARIANTS += [("Scorbi-Grab-Round-Blind-Reach", "grab:GrabRoundBlindReachEnvCfg"), ("Scorbi-Grab-Round-Blind-Reach-Real", "real:GrabRoundBlindReachRealEnvCfg")]  # the blind grab with balls and rods (research 0116)
+_VARIANTS += [("Scorbi-Grab-Round-Blind-Reach", "grab:GrabRoundBlindReachEnvCfg"), ("Scorbi-Grab-Round-Blind-Reach-Real", "real:GrabRoundBlindReachRealEnvCfg"), ("Scorbi-Grab-Round-Blind-Reach-Late", "real:GrabRoundBlindReachLateEnvCfg")]  # the blind grab with balls and rods (research 0116)
 # Joint readings 0 to 0.1 s late, where the -Real tasks have 0 or 0.02 s (research 0115).
 _VARIANTS += [("Scorbi-Grab-Site-Blind-Reach-Late", "real:GrabSiteBlindReachLateEnvCfg"), ("Scorbi-Sit-Tidy-Close-Held-Late", "real:SitTidyCloseHeldLateEnvCfg"), ("Scorbi-Velocity-Flat-Remote-Rest2-Site-Crawl2-Calm-Exact-Late", "real:WalkLateEnvCfg")]
 for _id, _cfg in _VARIANTS:

@@ -256,3 +256,13 @@ class GrabRoundBlindReachRealEnvCfg(GrabRoundBlindReachEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         off_model_robot(self)
+
+
+# ── round items with late readings (research 0119) ────────────────────────
+@configclass
+class GrabRoundBlindReachLateEnvCfg(GrabRoundBlindReachRealEnvCfg):
+    """Task ``Scorbi-Grab-Round-Blind-Reach-Late``: Grab-Round-Blind-Reach-Real with joint readings 0 to 5 control steps late."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        late_readings(self)
