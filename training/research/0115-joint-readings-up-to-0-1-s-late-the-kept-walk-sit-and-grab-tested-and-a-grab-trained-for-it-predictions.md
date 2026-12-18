@@ -1,6 +1,6 @@
 # 0115 · Joint readings up to 0.1 s late: the kept walk, sit and grab tested, and a grab trained for it; predictions
 
-18 December 2026, 11:05 UTC. Instance 64350780. Session 2026-12-d begins with this note: the owner builds the robot
+18 December 2026, 10:45 UTC. Instance 64350780. Session 2026-12-d begins with this note: the owner builds the robot
 (v0.92, on the bench supply) from 19 December and asked that the idle GPU be used for everything that needs nothing
 from him. Written before any run or test below. Results go in a results note of their own.
 
