@@ -28,7 +28,7 @@ from isaaclab.managers import EventTermCfg as EventTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.utils import configclass
 
-from .grab import GrabSiteBlindReachEnvCfg
+from .grab import GrabRoundBlindReachEnvCfg, GrabSiteBlindReachEnvCfg
 from .production import scale_motor_strength
 from .rough import RemoteRest2SiteCrawl2CalmExactEnvCfg
 from .sit import SitTidyCloseHeldEnvCfg
@@ -246,3 +246,13 @@ class WalkLateEnvCfg(WalkRealEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         late_readings(self)
+
+
+# ── round items on a robot that is not the model (research 0116) ──────────
+@configclass
+class GrabRoundBlindReachRealEnvCfg(GrabRoundBlindReachEnvCfg):
+    """Task ``Scorbi-Grab-Round-Blind-Reach-Real``: Grab-Round-Blind-Reach on the robots of Grab-Site-Blind-Reach-Real."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        off_model_robot(self)
