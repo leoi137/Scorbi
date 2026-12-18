@@ -5,8 +5,8 @@ Scorbi v0.8, simulated only. One rented RTX 5060 Ti (vast.ai instance 64350780),
 [`research/`](research/), which is the record. Notes 0107 to 0114 are this session's; 0108 holds the results of every
 wave, 0110 the walk-up.
 
-**State of this page:** written 17 December 2026 at 22:52 UTC, the instance on for 15.1 hours, with the last wave
-(0114) running. "The last wave" below is empty until it is read.
+**State of this page:** finished 18 December 2026 at 01:00 UTC. The last wave ended at 00:05 UTC with the instance on
+for 16.3 hours of the 30 allowed; nothing was queued after it and the GPU has been idle since.
 
 Nothing here is a product claim. The robot has not been built. No servo has been measured and the build has not
 been weighed: every "off-model robot" is a guess at ranges (1.20 to 1.60 kg; servo gain 0.6 to 1.25, damping 0.75 to
@@ -21,8 +21,8 @@ Drive under `Autonomous-Robotics/runs/<walk|sit|grab>/<run>/`. Nothing of this s
 | Skill | Run, checkpoint | Why |
 |---|---|---|
 | Walk | walk C, unchanged: `2026-12-11_20-30-41_flat_rest2_site_crawl2_calm_exact_b` at 1,000 | It does not fall on any of 736 off-model robots. No run of this session beat it by more than one seed differs from the next. |
-| Sit and stand | `2026-12-17_09-00-05_sit_close_held_a` at 1,000 | Stands 99.8 to 100% of the time with the claw held open by an item; the live sit is down again within the phase. Two seeds agree. |
-| Grab, the camera does not see it | `2026-12-17_20-21-54_grab_site_blind_reach_real_d` at 1,000 (candidate: one run until 0114 is read) | Walk up by a simulated camera, then grab blind: picks up 92% after the model robot's walk-up, 96% after the off-model robots', 89% with an off-model robot grabbing too. |
+| Sit and stand | `2026-12-17_09-00-05_sit_close_held_a` at 1,000 | Stands 99.8 to 100% of the time with the claw held open by an item; the live sit is down again within the phase. Two seeds agree. On off-model robots it stands 99.2% at the first stand and 100% after. |
+| Grab, the camera does not see it | `2026-12-17_20-21-54_grab_site_blind_reach_real_d` at 1,000 | Walk up by a simulated camera, then grab blind: picks up 92% after the model robot's walk-up, 96% after the off-model robots', 89% with an off-model robot grabbing too. Two repeats (another seed, another parent) have 87 and 88% there; `2026-12-17_23-23-52_grab_site_blind_reach_real_e` at 1,000 is as good and drops least. |
 | Grab, the camera sees it | `2026-12-17_16-22-37_grab_site_blind_wide_b2` at 1,000 | The one grab that works both ways: 94% with sight on every step, 96% blind with the place up to 30 mm off. On an off-model robot it holds 75% to the end. |
 
 The blind grab's lineage: `grab_site_b` (the website's) at 1,500, then 1,500 updates told only where the item was
@@ -47,7 +47,9 @@ it, and on off-model robots.
    last 2 to 3 s on a robot that is not the model (95% within 37 mm ahead, 35 mm to the side).
 5. **The hand-off is not a fault.** The grab starts as well from the pose the walk stops in as from its own.
 6. **Off-model robots pick the item up and then drop it** (0113). Grabs trained on the model robot hold 67 to 80%
-   to the end on such robots; 1,000 updates on them bring two lineages to 89%.
+   to the end on such robots; 1,000 updates on them bring three runs to 89 to 90%. **The drops go with joint
+   readings that arrive 0.02 s late (53% of those tries drop, 5% of the on-time ones) and not with the claw's
+   strength, the legs' or the body's mass** (0114, scored in 0108).
 7. **The walk is already tolerant; what it loses is speed.** On off-model robots it passes 669 of 736 tries without
    a fall, short at 0.7 to 0.8 mph and at standing still.
 
@@ -57,6 +59,8 @@ it, and on off-model robots.
   metre asked at a crawl. A ruler and a tape.
 - **A servo on a bench**: torque and speed under load. It decides whether the walk needs retraining at all, and
   replaces the guessed ranges.
+- **How late the servo bus reads positions**, measured on the board. It is what the hold depends on; a stronger
+  claw servo would not help it.
 - **The robot's weight**, and photos of real floors from the lens's height for the detector (0106).
 - The camera can stay level. Tilted down to see the grab it would be worth a few points of pick-up at most.
 
@@ -80,7 +84,13 @@ it, and on off-model robots.
 
 ## The last wave
 
-Not read yet (0114): two repeats of the off-model grab, which robots drop, and the sit on off-model robots.
+22:50 to 00:05 UTC (0114; results in 0108's last section). Seven of its eight predictions were right.
+
+- **The off-model grab repeats.** Three runs hold 89, 89 and 90% to the end on off-model robots, and the whole
+  chain with both halves off-model picks up 87 to 89% and holds 82 to 86%. The keeper stays `reach_real_d`.
+- **Which robots drop: the ones whose joint readings come late.** Not the weak claw, the weak legs or the heavy
+  body. The one prediction that was wrong said the claw.
+- **The kept sit needs nothing**: 99.2% and up on off-model robots without ever having met one.
 
 ## How to pick this up
 

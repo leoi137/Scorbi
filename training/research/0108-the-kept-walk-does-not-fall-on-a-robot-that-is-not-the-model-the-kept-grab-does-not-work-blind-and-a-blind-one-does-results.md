@@ -370,3 +370,80 @@ robot grabbing.
 | `reach_d2` drops in 10% of tries or more at 30 mm. | 30% | **Right**, barely: 10.4%. |
 
 Five right, three wrong. The three wrong ones were all written about picking up, and the loss is in holding.
+
+## The last wave: the off-model grab twice more, which robots drop, and the sit (22:50 to 00:05 UTC), added 18 December 01:00 UTC
+
+Code `1db9bfc` in `/workspace/Scorbi_c7`. Predictions: 0114. Read at 00:55 UTC with the instance on for 17.2 of the
+session's 30 hours; the GPU had been idle since 00:05. Nothing was queued after it.
+
+Columns as in the sixth wave: picked up / held to the end / dropped / knocked away, in %; end to end is picked up /
+held to the end / fell.
+
+| Network | 30 | Reach | Tolerance | End to end: model approach | Off-model approach | Both off-model |
+|---|---|---|---|---|---|---|
+| `grab_site_blind_reach_real_d` (the sixth wave's) | 94/90/14/5 | 93/91/11/4 | 93/89/16/4 | 92/89/2 | 96/93/2 | 89/86/6 |
+| `grab_site_blind_reach_real_d_b` (`reach_d`, 1,000 off-model, seed 2) | 94/90/22/1 | 92/87/21/3 | 93/89/18/2 | 90/83/2 | 84/80/2 | 87/82/5 |
+| `grab_site_blind_reach_real_e` (`reach_e`, 1,000 off-model) | 98/93/7/1 | 94/89/8/2 | 93/90/8/2 | 96/91/3 | 94/89/3 | 88/85/6 |
+
+- **Training on off-model robots repeats.** Three runs from two parents and two seeds hold 89, 89 and 90% to the
+  end in the tolerance test (their parents: 73 and 67%), and end to end with both halves off-model pick up 89, 87
+  and 88% and hold 86, 82 and 85%. `reach_real_d` was not a lucky run.
+- **It also took the falls out of e's lineage**: `reach_e` fell in 8 to 14% of end-to-end tries, `reach_real_e` in 3
+  to 6%. It drops least of the three (7 to 8% of tries; `reach_real_d_b` 18 to 22%).
+- `reach_real_d_b` is the weakest after the off-model robots' walk-up: 84% picked up, and in 11% the item never
+  leaves the floor (`reach_real_d`: 1%). One seed of the same step differs from the next by that much.
+- **The keeper does not change.** The rule written before the wave: a repeat replaces `reach_real_d` only if it
+  holds 3 points more to the end in both the tolerance test and end to end with both halves off-model. Neither does
+  (89 and 82; 90 and 85; against 89 and 86). `grab_site_blind_reach_real_d` at 1,000 is kept, and
+  `reach_real_e` at 1,000 is as good within what one seed differs from the next.
+
+### Which robots drop
+
+`check_grab.py --by_robot` on the tolerance reach test, 2,048 off-model robots each. Of the robots that picked the
+item up, the share that then dropped it, by thirds of each range, weakest (or lightest) third first:
+
+| | Claw torque limit | Claw gain | Claw damping | Legs torque limit | Legs gain | Body mass | Joints read 0.02 s late | Read on time |
+|---|---|---|---|---|---|---|---|---|
+| `reach_d` (1,863 picked up) | 27/30/28 | 29/28/27 | 28/28/28 | 29/29/27 | 26/27/32 | 28/28/28 | **53** | **5** |
+| `reach_real_d` (1,886 picked up) | 15/18/20 | 18/19/16 | 20/17/17 | 21/16/16 | 17/18/19 | 17/19/17 | 22 | 13 |
+
+- **The drops go with the late joint readings and with nothing else measured.** A grab trained on the model robot
+  drops in 53% of the tries whose joint readings arrive one policy step (0.02 s) late, and in 5% of those that
+  arrive on time, which is what it does on the model robot. The claw's torque limit, its gain and damping, the
+  legs' and the body's mass make no difference: every third is within 3 points of the others but for the legs' gain
+  (26/27/32), and that goes the other way: the stiffest third drops most.
+- 1,000 updates on off-model robots bring the late tries from 53 to 22% and cost the on-time tries 8 points (5 to
+  13%).
+- For the build this says: **a stronger claw servo would not help the hold; reading the servos' positions without
+  delay would.** How late the real bus reads is not known, and 0.02 s in half the tries is a guess like the other
+  ranges. The gyro and tilt errors and the wrong readings are also in these robots and were not split out here.
+
+### The sit
+
+Standing 2 s after told to stand, first / second / third stand, on off-model robots (`check_sit.py` in
+`Scorbi-Sit-Tidy-Close-Held-Real`); every sit was down in 100%.
+
+| Network | Claw free | Claw stopped at -0.05 rad |
+|---|---|---|
+| `sit_close_held_a` (kept) | 99.2 / 100 / 100% | 99.6 / 100 / 100% |
+| `sit_close_held_real_a` (it, 1,000 off-model) | 99.9 / 100 / 100% | 99.8 / 100 / 100% |
+
+- **The kept sit is tolerant as it is.** Trained only on the model robot it stands on off-model robots as on the
+  model. Training on such robots adds 0.2 to 0.7 points at the first stand and nothing after; on the model robot
+  the new one has 99.9 to 100% with the claw free, stopped and wide.
+- The keeper does not change (rule: only if the kept sit were under 95% here): `sit_close_held_a` at 1,000.
+
+| Prediction of 0114 | How sure | Result |
+|---|---|---|
+| `reach_real_d_b` holds 85% or more to the end in the tolerance reach test. | 60% | **Right.** 89%. |
+| `reach_real_d_b`, end to end with both halves off-model: picks up 85% or more. | 55% | **Right.** 87%. |
+| `reach_real_e`, end to end with both halves off-model: picks up 85% or more. | 50% | **Right.** 88%. |
+| `reach_real_e` falls in under 8% of those tries. | 50% | **Right.** 6%. |
+| The kept sit in its tolerance test, claw free: 95% or more, every stand. | 55% | **Right.** 99.2% at the first, 100% after. |
+| The same with the claw stopped at -0.05 rad: 95% or more. | 50% | **Right.** 99.6%, then 100%. |
+| `sit_close_held_real_a` in the tolerance test: 98% or more, both claws, every stand. | 55% | **Right.** 99.8% at the least. |
+| Of `reach_d`'s off-model robots, the weakest-claw third drops twice as often as the strongest. | 60% | **Wrong.** 27 against 28%. The drops go with late joint readings: 53 against 5%. |
+
+Seven right, one wrong. The seven were each given 50 to 60%: I was less sure than the results warranted, and the
+one I was surest of with a cause in it was wrong. "What would count as wrong" in 0114 is met in its second half: the
+cause is not the claw's strength.
