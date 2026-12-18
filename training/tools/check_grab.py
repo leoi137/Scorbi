@@ -73,6 +73,7 @@ parser.add_argument("--record_for_carry", action="store_true", help="record the 
 parser.add_argument("--from_approach", default=None, help="start where a walk up to the item stopped (the .npz of check_approach.py, the same number of robots): the item where the point truly was, the remembered place what the robot believed, the body at the height and the joints in the pose the walk stopped in. For a blind task (research 0111)")
 parser.add_argument("--own_pose", action="store_true", help="with --from_approach: the grab's own start pose in place of the walk's; the item and the remembered place stay the approach's")
 parser.add_argument("--by_robot", default=None, help="write each robot's own servos and weight beside how its try went (.npz): which robots of a task with randomised robots drop (research 0114)")
+parser.add_argument("--late", default=None, help="for a task with late joint readings (the -Real tasks): the share of robots that read late / by how many control steps, as 1.0/5 for every robot 0.1 s late. Without it, the task's own (half, one step)")
 parser.add_argument("--save_state", default=None, help="write every robot's and item's state at the last step (.npz), for check_carry.py --from_state")
 add_launcher_args(parser)
 parser.set_defaults(device=None, visualizer=["newton_gl"])
@@ -113,8 +114,12 @@ for pair in filter(None, args.contacts.split(",")):
 
 if hasattr(env_cfg.events, "in_hand"):
     env_cfg.events.in_hand.params["share"] = args.in_hand
+if args.late:
+    from scorbi_lab.real import set_late
 
-out = {k: getattr(args, k) for k in ("task", "driver", "seconds", "num_envs", "contacts", "in_hand")}
+    set_late(env_cfg, args.late)
+
+out = {k: getattr(args, k) for k in ("task", "driver", "seconds", "num_envs", "contacts", "in_hand", "late")}
 
 with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     import gymnasium as gym
@@ -404,7 +409,8 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
         np.savez_compressed(args.by_robot, picked_up=cpu(picked), dropped=cpu(dropped), held_to_the_end=cpu(alive & (run_now > 0)), fell=cpu(fell), knocked_away=cpu(away), holds_started=cpu(holds),
                             joint_names=np.array(names), torque_limit=cpu(d.joint_effort_limits.torch), stiffness=cpu(d.joint_stiffness.torch), damping=cpu(d.joint_damping.torch),
                             base_mass=cpu(d.body_mass.torch[:, list(robot.body_names).index("base")]), claw_torque_while_held=cpu(claw_sum / n_held), item_ahead=cpu(start_b[:, 0]), item_side=cpu(start_b[:, 1]),
-                            joints_read_late=cpu(late) if late is not None else np.zeros(N, dtype=bool))
+                            joints_read_late=cpu(late) if late is not None else np.zeros(N, dtype=bool),
+                            joints_read_late_steps=cpu(u.__dict__["_scorbi_sensing"]["late_steps"]) if late is not None else np.zeros(N, dtype=int))
     if args.save_state:  # the hand-over to check_carry.py: where everything is and how fast it moves, at the last step
         state = {"alive": alive, "held": held, "joint_pos": d.joint_pos.torch, "joint_vel": d.joint_vel.torch,
                  "root_pose": torch.cat([d.root_link_pos_w.torch - origin, d.root_link_quat_w.torch], dim=1), "root_vel": d.root_com_vel_w.torch,

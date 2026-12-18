@@ -128,6 +128,7 @@ parser.add_argument("--detail_seeds", type=int, default=4, help="clean seeds per
 parser.add_argument("--crawl", action="store_true", help="the slow commands the website asks for and no others: 0.02 and 0.04 m/s each way, two diagonals, two of its bumper's slides along a door frame, and turns of 0.15 and 0.25 rad/s (research 0099); needs --batch")
 parser.add_argument("--stop_at", type=float, default=None, help="seconds into the try after which every command is zero: a walk that is stopped, to read from the recorded foot contacts how it comes to rest (research 0097). A try of such a batch passes when it has not fallen and every foot is on the floor 3 s after the stop.")
 parser.add_argument("--skip_done", action="store_true", help="skip checkpoints that already have episodes.json")
+parser.add_argument("--late", default=None, help="for a task with late joint readings (the -Real tasks): the share of robots that read late / by how many control steps, as 1.0/5 for every robot 0.1 s late. Without it, the task's own (half, one step)")
 parser.add_argument("--as_trained", action="store_true", help="the robots the task trains on, not the nominal one: its randomised masses, foot grip and servos, its delay and zero offsets, and its noise on the readings stay. Shoves, hand-offs and arm moves are still off, so a cell is still one command (research 0107)")
 parser.add_argument("--task", default=None, help="roll the policy out in another task's world (its ground and physics), such as Scorbi-Velocity-Flat-Remote for a run trained on terrain; needs --batch; only the policy is loaded")
 add_launcher_args(parser)
@@ -210,6 +211,11 @@ env_cfg, agent_cfg = resolve_task_config(TASK, "rsl_rl_cfg_entry_point")
 env_cfg.scene.num_envs = N
 env_cfg.seed = 0
 env_cfg.observations.policy.enable_corruption = args.as_trained
+if args.late:
+    assert args.as_trained and args.batch, "--late is for the tolerance test: with --as_trained and a --batch of its own"
+    from scorbi_lab.real import set_late
+
+    set_late(env_cfg, args.late)
 env_cfg.events.reset_base.params["pose_range"] = {}
 env_cfg.events.reset_robot_joints.params["position_range"] = (0.0, 0.0)
 for name, event in list(vars(env_cfg.events).items()):  # no random shoves and no randomised robot: the nominal one
@@ -756,7 +762,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                             "motor_marks": {m: sum(e["motor_mark"] == m for e in rows) for m in ("green", "amber", "red")},
                             "fail_labels": {k: sum(e["fail_label"] == k for e in rows) for k in sorted({e["fail_label"] for e in rows if e["fail_label"]})}})
         meta = {
-            "task": TASK, "trained_on_task": manifest.get("task"), "run": os.path.basename(run), "iteration": iteration, "batch": batch or "seeds",
+            "task": TASK, "late": args.late, "trained_on_task": manifest.get("task"), "run": os.path.basename(run), "iteration": iteration, "batch": batch or "seeds",
             "checkpoint": os.path.basename(checkpoint) if checkpoint else None, "noise_std": noise_std, "noise_from": "training" if NOISE_FROM_TRAINING else "fixed", "seeds_per_cell": args.seeds,
             "rate_hz": 50, "steps": STEPS, "joints": JOINTS, "feet": FEET, "quat_order": quat_order,
             "channels": {"root_pos": "metres; x and y from where the robot started, z above the floor", "root_quat": quat_order, "joint_pos": "radians, in the order of `joints`",
