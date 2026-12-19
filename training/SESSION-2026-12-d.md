@@ -190,6 +190,14 @@ number, the grabs and sits as a table by joint.
   count at seven steps alone; the seeds differ there by four robots. What separates them is on time and in the
   tolerance test, which the rule did not ask about (0134, 0136). A rule that moves a name should ask about what the
   name is for.
+- **I wrote on this page that every run had every file on Drive, and it was not so.** A check of all 200 runs on the
+  GPU at once, on 19 December at 09:19 UTC, found eight with files that were not in their Drive record, about 1.3 GB:
+  recordings that later tests had added to runs already copied (`walk_late_a` 33 files, `walk_real_a` and
+  `walk_c_on_a` 9 each, two runs of earlier sessions, and the stand tests of 0138 in walk C's run, `a2` and `f`). I had
+  checked only the runs each wave trained. All eight were copied and the check at 09:27 UTC shows 200 of 200. A test
+  that writes into an old run's folder means that run is copied again; the check is over every run, not the new ones.
+  The same hour the test output of sessions a and b, the logs and the queue scripts on the GPU, which had no Drive
+  copy, went to `runs/dev/2026-12-19_gpu_64350780_other` (2,676 files, 1.0 GB).
 - **Two streams to Drive timed out** (`walk_late_crawl_still_f3`, `grab_site_blind_reach_late8_d`). `pull_d11.sh`
   now tries each run up to three times and a run counts only when its Drive record has every file on the GPU.
 - The GPU sat idle while each wave was read and the next written: 7 minutes after wave d10 and 15 after d11. I did
