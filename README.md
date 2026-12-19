@@ -123,7 +123,7 @@ The physics runs at 500 Hz (`timestep` 0.002). Control runs at 50 Hz.
 
 ## Training in Isaac Lab
 
-The tasks, tools and results of the training done so far are in [`training/`](training/): each session has a summary ([`SESSION-2026-12-a.md`](training/SESSION-2026-12-a.md), [`-b`](training/SESSION-2026-12-b.md), and the latest, [`-c`](training/SESSION-2026-12-c.md)), and the record of every run is [`training/research/`](training/research/). The guidance below is for starting from the model alone.
+The tasks, tools and results of the training done so far are in [`training/`](training/): each session has a summary ([`SESSION-2026-12-a.md`](training/SESSION-2026-12-a.md), [`-b`](training/SESSION-2026-12-b.md), [`-c`](training/SESSION-2026-12-c.md), and the latest, [`-d`](training/SESSION-2026-12-d.md)), and the record of every run is [`training/research/`](training/research/). The guidance below is for starting from the model alone.
 
 - **Import:**
   - Either importer works.
