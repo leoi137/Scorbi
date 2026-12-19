@@ -3,10 +3,13 @@
 Scorbi v0.8, simulated only. One rented RTX 5060 Ti (vast.ai instance 64350780), Isaac Lab on Newton. The session
 began on 18 December 2026 at 10:45 UTC with note 0115: the owner builds the robot (v0.92) from 19 December and asked
 that the idle GPU be used for everything that needs nothing from him. This page is the summary; every number in it
-comes from a numbered note in [`research/`](research/), which is the record. Notes 0115 to 0136 are this session's.
+comes from a numbered note in [`research/`](research/), which is the record. Notes 0115 to 0136 are this session's;
+0137 and 0138 are tests run after it, on 19 December from 08:37 to 09:00 UTC, with no training.
 
-**State of this page:** written 19 December 2026 at 05:20 UTC. The last wave with training ended at 04:54 UTC and
-the last tests at 05:17 UTC. Nothing is queued and the GPU is idle. The instance was on the clock for about 18.6
+**State of this page:** written 19 December 2026 at 05:20 UTC; the tests after the session (0137, 0138) and the
+clips added at 09:10 UTC. The last wave with training ended at 04:54 UTC and
+the last tests of the session at 05:17 UTC; those after it ran from 08:37 to 09:00 UTC. Nothing is queued and the
+GPU is idle. The instance was on the clock for about 18.6
 hours of this session at $0.097 an hour, about $1.80; the account had $7.82 at 05:19 UTC. No more training is planned until the board's time to
 read 15 servos is measured: what is left to train depends on that number.
 
@@ -101,11 +104,51 @@ Every robot stops in every walk-up and none falls during one. The falls in the t
    updates on them take it to 86 to 89% picked up and 78 to 80% held, for 6 to 8 points of the boxes (0120). One
    grab for both by turns was not kept (0123).
 9. **Taking the pace as 1.0 in place of walk C's 1.23 is worse after every walk** (0126): 4 to 10 points fewer
-   picked up. Each walk's own pace and lens height have not been measured.
+   picked up. Each late walk's own numbers (lens 90.8 mm and pace 1.11 for `a2`, 90.7 mm and 1.14 for `f`) are no
+   better than walk C's: the walk-up reaches the same, and the grab after it picks up up to 5 points less (0138).
 10. **A cost on creeping makes the walk crouch** (0130). See the correction below.
 11. **Two seeds of one recipe differ by more than most changes.** The two Late8 grabs differ by 2 to 12 points on
     time after a walk-up (0136); the seven late-crawl walks split three good and four not (0128). A result of one
     seed is a result of that network.
+
+## After the session: tests of 19 December (0137, 0138)
+
+No training; 1,024 off-model robots a walk-up and 96 a stand cell unless said. Predictions 0137, results 0138.
+
+**Each late walk's own numbers**, measured as 0110 measured walk C's (the model robot, the body's height while
+walking + 31.5 mm, and distance walked over distance asked in the blind end):
+
+| Walk | Body walking | Lens | Pace | Reaches on time / 0.1 s late, own numbers | With walk C's | Kept late grab after, picked up on time / 0.1 s late, own | With walk C's |
+|---|---|---|---|---|---|---|---|
+| walk C | 61.6 mm | 93.5 mm | 1.23 | | 82.8 / 48.4% | | 89.2 / 83.8% |
+| `a2` | 59.3 | 90.8 | 1.11 | 93.1 / 98.7% | 94.0 / 98.9% | 85.7 / 89.8% | 90.9 / 89.3% |
+| `f` | 59.2 | 90.7 | 1.14 | 79.8 / 97.6% | 81.5 / 97.7% | 78.4 / 88.7% | 80.8 / 89.5% |
+
+- Walk C's numbers serve the late walks; the table for the build stands. With its own numbers a robot stops with
+  the item a few millimetres nearer, and the kept late grab holds 63% of items nearest the body against about 90%
+  further out.
+- On off-model robots every walk goes less far for what it asks than on the model robot: 1.0 to 1.1 on time, 0.9
+  to 1.0 at 0.1 s late. The pace measured on the built robot is that robot's.
+
+**The stand, with its numbers** (`evaluate.py` now says which line each try crossed):
+
+| Walk | Stands of 96, on time / 0.1 s late | Median lowest body height | Failed on distance |
+|---|---|---|---|
+| walk C | 80 / 78 | 62.0 mm | none |
+| `a2` | 71 / 67 | 61.2 to 61.3 | none |
+| `f` | 36 / 35 | 60.8 | one try of 192: on time, it crouched to 56.5 mm and slid 126 mm (5 in) in 20 s |
+
+Every other failure is the body under the 60.9 mm line by a millimetre or two. Shoved: 76 / 72, 68 / 63, 33 / 34.
+
+**The trained detector on the lens's pictures of 128 recorded walk-ups** (4,404 frames, a 25 mm block on a floor no
+training picture has; `vision/replay_walkup.py`): `det_b` boxes the block in all but 2 frames, with 17 false boxes
+in all; its direction is within 1° in 99.3% of frames. Its distance is off by 15 mm (the block's near side) when the
+lens's true tilt is known, and a median 25 cm long past 0.8 m when the lens is taken as level, as the walk-up's rule
+takes it: the body rocks while it walks. The stand-in assumed the tilt known to a degree. The session's walk-up
+numbers hold for a robot that reads its tilt from the motion sensor while walking.
+
+Proposed, tests only, not run: the walk-up's stop point (`--stop_ahead`) for each walk and grab; the walk-up with
+`det_b`'s errors and a motion-sensor tilt error of 0.5, 1 and 2 degrees; the replay with clutter and round items.
 
 ## Exports
 
@@ -127,6 +170,9 @@ number, the grabs and sits as a table by joint.
 - **The board's time to read all 15 servos' positions.** It picks the row of the first table. Under 0.06 s nothing
   trained in this session is needed for a fetch.
 - **Photos of real floors from the lens's height**, for the detector (0106). Not started without them.
+- **The body's tilt from the motion sensor while the robot walks.** `det_b` reads an item's direction to 0.1° and its
+  distance to 15 mm when the lens's tilt is known, and a median 25 cm long past 0.8 m when the lens is taken as
+  level (0138). The walk-up numbers of this page assume the tilt is known to within a degree.
 - Still open from session c: the lens's height over the floor while the robot walks and its pace at a crawl, on
   each robot; a servo on a bench; the robot's weight.
 
@@ -157,9 +203,9 @@ number, the grabs and sits as a table by joint.
   walk-up at 0.14 s.
 - Whether a third seed of the Late8 grab would look like seed 2 or seed 1 on time.
 - The grab falls more after a late walk-up or a late walk (7 to 11% against 3%; 0124). Not looked into.
-- Each late walk's own pace and lens height. Every walk-up took walk C's (1.23 and 93.5 mm).
-- The stand test reports pass or fail, not the height and the distance moved apart.
-- The detector against anything real. The carry with a late bus.
+- The detector against anything real, and how well the motion sensor gives the body's tilt while walking, which
+  the detector's distance needs (0138). The carry with a late bus.
+- Where the walk-up should stop for each grab: `--stop_ahead` was set for walk C and never varied (0138).
 
 ## Every run of the session
 
@@ -179,9 +225,31 @@ record under `Autonomous-Robotics/runs/<walk|grab>/<run>/`.
 | `grab_site_blind_reach_late8_d`, `walk_late8_crawl_a3` | 0131, 0132 | A grab and a walk with readings 0 to 8 steps late. |
 | `grab_site_blind_reach_late8_d_b` | 0133, 0134 | The Late8 grab's second seed. Named. |
 | (tests only) | 0135, 0136 | The named Late8 grab after every walk-up; both seeds exported. |
+| (tests only, after the session) | 0137, 0138 | Each late walk's own lens height and pace; the stand with its numbers; `det_b` on recorded walk-ups; recorded late walk-ups for clips. |
 
 Test output of each wave is on Drive under `runs/dev/`, in folders named `<date>_session_d_dN` (d1, d2 and d4 to
 d12).
+
+## Recordings and clips
+
+Every clip is drawn from recorded tries (`episodes.json` and `poses.npz`, 50 poses a second) with
+`tools/render.py --look isaaclab`, except the lens view, which is the detector test's own pictures. Same off-model
+robot and item on both sides of each pair; all are simulation. On Drive under
+`Autonomous-Robotics/runs/dev/2026-12-19_session_d_clips/`.
+
+| Clip | What it shows | Recorded tries it is drawn from (Drive, under `runs/`) |
+|---|---|---|
+| `2026-12-19_blind_grab_round_items_old_vs_new.mp4` | The kept grab, trained on boxes only, against `grab_round_blind_reach_real_d`, blind: a ping-pong ball (falls / holds), an AA battery (knocks it away / holds), an AAA battery (misses / holds), a crayon (drops / holds) | `dev/2026-12-18_session_d_d2/kept/real_round` and `grab/2026-12-18_12-09-30_grab_round_blind_reach_real_d/scorbi/grab/real_round`, tries 1, 29, 32, 57 |
+| `2026-12-19_blind_grab_crayon_new_drops.mp4` | A failure: on the crayon the trained one drops it and the kept one holds it | the same, try 61 |
+| `2026-12-19_grab_readings_late_old_vs_new.mp4` | Every joint read 0.1 s late: `reach_real_d` (trained on time) against `grab_site_blind_reach_late_d`, blind: a 0.6 in cube (falls / holds), a 0.8 in cube (drops / holds), a 5.5 in rod (falls / holds) | `dev/2026-12-18_session_d_d1/grab_site_blind_reach_real_d/real_late5` and `grab/2026-12-18_10-49-10_grab_site_blind_reach_late_d/scorbi/grab/real_late5`, tries 0, 6, 47 |
+| `2026-12-19_grab_readings_late_both_fall.mp4` | A failure: both fall within 0.6 s on a 1.2 in cube | the same, try 21 |
+| `2026-12-19_walk_up_readings_late_c_vs_a2.mp4` | Walk-ups by the simulated camera, readings 0.1 s late: walk C against `a2`. In three, walk C stops with the item 2.8 to 3.7 in to the side of where it believes it and `a2` within 1.1 in of where it believes it; in the fourth (try 19) `a2` stops 2.6 in short and walk C does not | `dev/2026-12-19_session_d_e1/approach_c_late5_rec` and `approach_a2_late5_rec`, tries 29, 13, 7, 19 |
+| `2026-12-19_lens_view_trained_detector.mp4` | What the lens sees on a walk-up, with `det_b`'s boxes: walk C on time, then at 0.1 s late. Frames 0.1 s apart, shown at half speed | `dev/2026-12-19_session_d_e1/detector/pictures/approach_fitted/0` and `approach_c_late5_rec/0`, boxes in `frames.jsonl` |
+
+Good for a video, not rendered: the one `f` robot that crouched and slid 5 in when told to stand (on time, seed 1,
+`walk/2026-12-18_22-17-10_walk_late_crawl_f/scorbi/eval/2000_real_stand_late0_s96_e1`, and its copy in
+`dev/2026-12-19_session_d_e1/stand/f_late0`); the lens pictures of the other six recorded tries a folder in
+`detector/pictures`; the own-number walk-ups, recorded in `dev/2026-12-19_session_d_e1/approach_*_own_*`.
 
 ## How to pick this up
 
