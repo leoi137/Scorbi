@@ -1,6 +1,6 @@
 # 0137 · Each late walk's own lens height and pace, a stand test that gives its numbers, the trained detector against the stand-in, and recorded late walk-ups; predictions
 
-19 December 2026, 08:40 UTC. Instance 64350780, after session 2026-12-d (0136). Tests and renders only: no training.
+19 December 2026, 08:36 UTC (committed then; the tests started 08:37 UTC). Instance 64350780, after session 2026-12-d (0136). Tests and renders only: no training.
 Written before any test below. Everything here is simulation of a robot that has not been built.
 
 ## Why
