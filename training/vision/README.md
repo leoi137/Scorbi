@@ -15,6 +15,7 @@ and a distance on the floor. It is separate from the networks that move the moto
 | `make_coco.py` | The photos and renders as the COCO files YOLOX reads; holds out the val sets |
 | `yolox_exp.py` | YOLOX (Megvii, Apache-2.0) set up for these runs |
 | `test_detector.py` | Scores a detector on a val file |
+| `house_photos.py` | Shows a detector a folder of phone photos, in the robot's picture shape and whole, and draws its boxes (0139, 0140) |
 | `why_missed.py`, `tilt_matters.py` | What is missed and why; what a wrong tilt does to the distance |
 | `to_board.py` | ONNX at 416 by 320, and the 8-bit check for the RK3566 in Rockchip's simulator |
 

@@ -10,13 +10,15 @@ The photos themselves are not in the repository.
 import argparse
 import json
 import pathlib
+import sys
 
 import cv2
 import numpy as np
 import onnxruntime
 
-from classes import CLASSES
-from to_board import boxes_from, shrink
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from classes import CLASSES  # noqa: E402
+from to_board import boxes_from, shrink  # noqa: E402
 
 
 def views(picture: np.ndarray) -> dict[str, np.ndarray]:
