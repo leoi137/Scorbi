@@ -128,6 +128,7 @@ parser.add_argument("--detail_seeds", type=int, default=4, help="clean seeds per
 parser.add_argument("--crawl", action="store_true", help="the slow commands the website asks for and no others: 0.02 and 0.04 m/s each way, two diagonals, two of its bumper's slides along a door frame, and turns of 0.15 and 0.25 rad/s (research 0099); needs --batch")
 parser.add_argument("--stop_at", type=float, default=None, help="seconds into the try after which every command is zero: a walk that is stopped, to read from the recorded foot contacts how it comes to rest (research 0097). A try of such a batch passes when it has not fallen and every foot is on the floor 3 s after the stop.")
 parser.add_argument("--skip_done", action="store_true", help="skip checkpoints that already have episodes.json")
+parser.add_argument("--late", default=None, help="for a task with late joint readings (the -Real tasks): the share of robots that read late / by how many control steps, as 1.0/5 for every robot 0.1 s late. Without it, the task's own (half, one step)")
 parser.add_argument("--as_trained", action="store_true", help="the robots the task trains on, not the nominal one: its randomised masses, foot grip and servos, its delay and zero offsets, and its noise on the readings stay. Shoves, hand-offs and arm moves are still off, so a cell is still one command (research 0107)")
 parser.add_argument("--task", default=None, help="roll the policy out in another task's world (its ground and physics), such as Scorbi-Velocity-Flat-Remote for a run trained on terrain; needs --batch; only the policy is loaded")
 add_launcher_args(parser)
@@ -210,6 +211,11 @@ env_cfg, agent_cfg = resolve_task_config(TASK, "rsl_rl_cfg_entry_point")
 env_cfg.scene.num_envs = N
 env_cfg.seed = 0
 env_cfg.observations.policy.enable_corruption = args.as_trained
+if args.late:
+    assert args.as_trained and args.batch, "--late is for the tolerance test: with --as_trained and a --batch of its own"
+    from scorbi_lab.real import set_late
+
+    set_late(env_cfg, args.late)
 env_cfg.events.reset_base.params["pose_range"] = {}
 env_cfg.events.reset_robot_joints.params["position_range"] = (0.0, 0.0)
 for name, event in list(vars(env_cfg.events).items()):  # no random shoves and no randomised robot: the nominal one
@@ -755,8 +761,26 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                             "measured_terms": {k: sum(e["measured_terms"][k] for e in rows) / len(rows) for k in rows[0]["measured_terms"]},
                             "motor_marks": {m: sum(e["motor_mark"] == m for e in rows) for m in ("green", "amber", "red")},
                             "fail_labels": {k: sum(e["fail_label"] == k for e in rows) for k in sorted({e["fail_label"] for e in rows if e["fail_label"]})}})
+            if not any(cmd):  # a stand passes on three lines at once; say which each try crossed, with its numbers (research 0130)
+                push_cell = bool(cells[c][2])
+                idx = [e["index"] for e in rows]
+                low = lambda i: float(n["height_min"][i]) * 1000  # noqa: E731
+                short = [i for i in idx if not fell[i] and low(i) < 0.85 * STAND_HEIGHT * 1000]
+                tilted = [i for i in idx if not fell[i] and not push_cell and math.degrees(n["tilt_settled"][i]) >= 15.0]
+                moved = [i for i in idx if not fell[i] and drift[i] >= (0.30 if push_cell else 0.10)]
+                pct = lambda v: {"min": round(float(np.min(v)), 1), "p10": round(float(np.percentile(v, 10)), 1), "p50": round(float(np.median(v)), 1), "p90": round(float(np.percentile(v, 90)), 1), "max": round(float(np.max(v)), 1)} if len(v) else None  # noqa: E731
+                up = [i for i in idx if not fell[i]]
+                summary[-1]["stand"] = {
+                    "lines": {"lowest_height_mm": round(0.85 * STAND_HEIGHT * 1000, 1), "tilt_deg": None if push_cell else 15.0, "drift_mm": 300.0 if push_cell else 100.0},
+                    "failed_on": {"fell": int(sum(fell[i] for i in idx)), "height": len(short), "tilt": len(tilted), "drift": len(moved),
+                                  "height_only": len(set(short) - set(tilted) - set(moved)), "drift_only": len(set(moved) - set(short) - set(tilted))},
+                    "lowest_height_mm": pct([low(i) for i in up]), "mean_height_mm": pct([float(n["height_sum"][i] / steps_alive[i]) * 1000 for i in up]),
+                    "drift_mm": pct([float(drift[i]) * 1000 for i in up]),
+                    "tries": [{"seed": int(seed_of[i]), "passed": bool(success[i]), "fell": bool(fell[i]), "lowest_height_mm": round(low(i), 1),
+                               "mean_height_mm": round(float(n["height_sum"][i] / steps_alive[i]) * 1000, 1), "drift_mm": round(float(drift[i]) * 1000, 1),
+                               "settled_tilt_deg": round(math.degrees(float(n["tilt_settled"][i])), 1)} for i in idx]}
         meta = {
-            "task": TASK, "trained_on_task": manifest.get("task"), "run": os.path.basename(run), "iteration": iteration, "batch": batch or "seeds",
+            "task": TASK, "late": args.late, "trained_on_task": manifest.get("task"), "run": os.path.basename(run), "iteration": iteration, "batch": batch or "seeds",
             "checkpoint": os.path.basename(checkpoint) if checkpoint else None, "noise_std": noise_std, "noise_from": "training" if NOISE_FROM_TRAINING else "fixed", "seeds_per_cell": args.seeds,
             "rate_hz": 50, "steps": STEPS, "joints": JOINTS, "feet": FEET, "quat_order": quat_order,
             "channels": {"root_pos": "metres; x and y from where the robot started, z above the floor", "root_quat": quat_order, "joint_pos": "radians, in the order of `joints`",
@@ -802,3 +826,7 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
         for row in result["summary"]:
             print(f"{row['cell']:16} {row['passed']:>5} {row['falls']:>5} {fmt(row['forward_m_s'])} {fmt(row['sideways_m_s'])} {fmt(row['turn_rad_s'])} {fmt(row['parked_share'], 7, 2)}"
                   f" {row['largest_tilt_deg']:>6.1f} {row['reward']:>7.2f}  {row['motor_marks']} {row['fail_labels']}", flush=True)
+            if "stand" in row:
+                st = row["stand"]
+                print(f"{'':16} stand: failed on {st['failed_on']}; lowest height mm {st['lowest_height_mm']} (line {st['lines']['lowest_height_mm']}); "
+                      f"moved mm {st['drift_mm']} (line {st['lines']['drift_mm']})", flush=True)

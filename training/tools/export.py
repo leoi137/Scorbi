@@ -43,6 +43,7 @@ SITE_TERMS = {
 }
 parser = argparse.ArgumentParser()
 parser.add_argument("--out", required=True)
+parser.add_argument("--task", default=TASK, help="the task whose inputs and outputs the policy has: the task it trained in, for a sit or a grab. policy.json then names each input by its function in scorbi_lab")
 parser.add_argument("--run", default=None)
 parser.add_argument("--iteration", type=int, default=None)
 parser.add_argument("--random", action="store_true", help="random weights, no checkpoint")
@@ -52,6 +53,7 @@ parser.set_defaults(device=None, visualizer=["newton_gl"])
 args, hydra_args = setup_preset_cli(parser, sys.argv[1:])
 sys.argv = [sys.argv[0]] + hydra_args
 assert args.random != (args.run is not None and args.iteration is not None), "give --random, or --run and --iteration"
+TASK = args.task
 
 env_cfg, agent_cfg = resolve_task_config(TASK, "rsl_rl_cfg_entry_point")
 env_cfg.scene.num_envs = 8
@@ -92,11 +94,13 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
     names = list(robot.joint_names)
     term = u.action_manager.get_term("joint_pos")
     action_joints = [names[i] for i in term._joint_ids]
-    for limit, trained in zip(SITE_LIMITS.values(), (u.cfg.commands.base_velocity.ranges.lin_vel_x, u.cfg.commands.base_velocity.ranges.lin_vel_y, u.cfg.commands.base_velocity.ranges.ang_vel_z)):
-        assert trained[0] <= limit[0] and limit[1] <= trained[1], f"the website's limit {limit} is outside the trained range {trained}"
+    walk = any(c.func.__name__ == "generated_commands" for c in u.observation_manager._group_obs_term_cfgs["policy"])  # a sit and a grab are told no speed
+    if walk:
+        for limit, trained in zip(SITE_LIMITS.values(), (u.cfg.commands.base_velocity.ranges.lin_vel_x, u.cfg.commands.base_velocity.ranges.lin_vel_y, u.cfg.commands.base_velocity.ranges.ang_vel_z)):
+            assert trained[0] <= limit[0] and limit[1] <= trained[1], f"the website's limit {limit} is outside the trained range {trained}"
     observations = []
     for name, cfg in zip(u.observation_manager.active_terms["policy"], u.observation_manager._group_obs_term_cfgs["policy"]):
-        site = SITE_TERMS[cfg.func.__name__]
+        site = SITE_TERMS.get(cfg.func.__name__, cfg.func.__name__)  # a sit's or a grab's own inputs go by their function's name
         assert cfg.clip is None, f"{name} is clipped, which the website does not do"
         observations.append(site if cfg.scale in (None, 1.0) else {"name": site, "scale": float(cfg.scale)})
     default = robot.data.default_joint_pos.torch[0].tolist()
@@ -107,12 +111,14 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
             "action_joints": action_joints,
             "observation_joints": names,
             "default_joint_pos": {n: round(v, 6) for n, v in zip(names, default)},
-            "action_scale": float(term.cfg.scale),
+            "task": TASK,
+            "action_scale": term.cfg.scale if isinstance(term.cfg.scale, dict) else float(term.cfg.scale),
+            "action_offset": getattr(term.cfg, "offset", None) if isinstance(getattr(term.cfg, "offset", None), (dict, float, int)) else None,
             **({"clip_actions": float(agent_cfg.clip_actions)} if agent_cfg.clip_actions is not None else {}),
             "observations": observations,
+            "observation_dims": [list(d) for d in u.observation_manager.group_obs_term_dim["policy"]],
             "control_dt": round(u.cfg.sim.dt * u.cfg.decimation, 6),
-            "command_limits": SITE_LIMITS,
-            "heading_stiffness": 0.5,
+            **({"command_limits": SITE_LIMITS, "heading_stiffness": 0.5} if walk else {}),
         }, f, indent=2)
     with open(os.path.join(args.out, "vectors.json"), "w") as f:
         json.dump({

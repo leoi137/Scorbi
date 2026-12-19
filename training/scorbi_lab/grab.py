@@ -1397,3 +1397,19 @@ class GrabSiteBlindReachEnvCfg(GrabSiteBlindApproachEnvCfg):
         super().__post_init__()
         self.events.reset_item.params["ahead"] = REACH_AHEAD
         self.events.reset_item.params["side"] = REACH_SIDE
+
+
+# ── the blind grab and round items (research 0116) ────────────────────────
+@configclass
+class GrabRoundBlindReachEnvCfg(GrabSiteBlindReachEnvCfg):
+    """Task ``Scorbi-Grab-Round-Blind-Reach``: Grab-Site-Blind-Reach with the three balls and five rods of `ROUND` in place of the sixteen boxes.
+
+    One run cannot have boxes and capsules (see `ROUND`), so this is a second task and, trained, perhaps a second network.
+    A rod longer than 50 mm lies within 20 degrees of end-on, as the pen does; the shorter ones and the balls any way.
+    """
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.scene.item.spawn = round_spawn()
+        twist_contacts(self.scene.item.spawn)
+        stiff_contacts(self.scene.item.spawn)
