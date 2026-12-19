@@ -25,6 +25,7 @@ import torch
 import isaaclab_tasks.core.velocity.mdp as mdp
 
 from isaaclab.managers import EventTermCfg as EventTerm
+from isaaclab.managers import RewardTermCfg as RewTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.utils import configclass
 
@@ -280,3 +281,30 @@ class WalkLateCrawlEnvCfg(WalkLateEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         self.commands.base_velocity.rel_crawl_envs = 0.5
+
+
+# ── a stand that does not creep (research 0129) ───────────────────────────
+def creep_at_rest(env, command_name: str = "base_velocity", asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"), seconds: float = 1.0, full: float = 0.01) -> torch.Tensor:
+    """Told to stand: how fast the body creeps over the floor, 1 at `full` m/s or more.
+
+    The speed is a running mean of the body's planar velocity over about `seconds`, started at zero when the stand is
+    asked for: a body that sways in place costs little, one that walks away costs. The walks trained with late
+    readings end 10 cm or more from where they stood in 12 to 28 of 32 tries of 20 s on off-model robots (walk C: 5
+    or 6), and nothing they are paid at rest looks at where the body goes (research 0126, 0128).
+    """
+    told = env.command_manager.get_command(command_name).abs().sum(dim=1) < 1e-6
+    v = torch.nan_to_num(env.scene[asset_cfg.name].data.root_lin_vel_b.torch[:, :2], nan=0.0)
+    if not hasattr(env, "_creep"):
+        env._creep = torch.zeros_like(v)
+    env._creep[(env.episode_length_buf <= 1) | ~told] = 0.0
+    env._creep += env.step_dt / seconds * (v - env._creep)
+    return (env._creep.norm(dim=1) / full).clamp(max=1.0) * told
+
+
+@configclass
+class WalkLateCrawlStillEnvCfg(WalkLateCrawlEnvCfg):
+    """Task ``...-Calm-Exact-Late-Crawl-Still``: -Late-Crawl, and told to stand a creep of 0.01 m/s or more costs 2 a second."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.rewards.creep_at_rest = RewTerm(func=creep_at_rest, weight=-2.0)
