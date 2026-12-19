@@ -762,20 +762,20 @@ with launch_simulation(env_cfg, args), contextlib.ExitStack() as cleanup:
                             "motor_marks": {m: sum(e["motor_mark"] == m for e in rows) for m in ("green", "amber", "red")},
                             "fail_labels": {k: sum(e["fail_label"] == k for e in rows) for k in sorted({e["fail_label"] for e in rows if e["fail_label"]})}})
             if not any(cmd):  # a stand passes on three lines at once; say which each try crossed, with its numbers (research 0130)
-                shoved = bool(cells[c][2])
+                push_cell = bool(cells[c][2])
                 idx = [e["index"] for e in rows]
                 low = lambda i: float(n["height_min"][i]) * 1000  # noqa: E731
                 short = [i for i in idx if not fell[i] and low(i) < 0.85 * STAND_HEIGHT * 1000]
-                tilted = [i for i in idx if not fell[i] and not shoved and math.degrees(n["tilt_settled"][i]) >= 15.0]
-                moved = [i for i in idx if not fell[i] and drift[i] >= (0.30 if shoved else 0.10)]
-                q = lambda v: {"min": round(float(np.min(v)), 1), "p10": round(float(np.percentile(v, 10)), 1), "p50": round(float(np.median(v)), 1), "p90": round(float(np.percentile(v, 90)), 1), "max": round(float(np.max(v)), 1)} if len(v) else None  # noqa: E731
+                tilted = [i for i in idx if not fell[i] and not push_cell and math.degrees(n["tilt_settled"][i]) >= 15.0]
+                moved = [i for i in idx if not fell[i] and drift[i] >= (0.30 if push_cell else 0.10)]
+                pct = lambda v: {"min": round(float(np.min(v)), 1), "p10": round(float(np.percentile(v, 10)), 1), "p50": round(float(np.median(v)), 1), "p90": round(float(np.percentile(v, 90)), 1), "max": round(float(np.max(v)), 1)} if len(v) else None  # noqa: E731
                 up = [i for i in idx if not fell[i]]
                 summary[-1]["stand"] = {
-                    "lines": {"lowest_height_mm": round(0.85 * STAND_HEIGHT * 1000, 1), "tilt_deg": None if shoved else 15.0, "drift_mm": 300.0 if shoved else 100.0},
+                    "lines": {"lowest_height_mm": round(0.85 * STAND_HEIGHT * 1000, 1), "tilt_deg": None if push_cell else 15.0, "drift_mm": 300.0 if push_cell else 100.0},
                     "failed_on": {"fell": int(sum(fell[i] for i in idx)), "height": len(short), "tilt": len(tilted), "drift": len(moved),
                                   "height_only": len(set(short) - set(tilted) - set(moved)), "drift_only": len(set(moved) - set(short) - set(tilted))},
-                    "lowest_height_mm": q([low(i) for i in up]), "mean_height_mm": q([float(n["height_sum"][i] / steps_alive[i]) * 1000 for i in up]),
-                    "drift_mm": q([float(drift[i]) * 1000 for i in up]),
+                    "lowest_height_mm": pct([low(i) for i in up]), "mean_height_mm": pct([float(n["height_sum"][i] / steps_alive[i]) * 1000 for i in up]),
+                    "drift_mm": pct([float(drift[i]) * 1000 for i in up]),
                     "tries": [{"seed": int(seed_of[i]), "passed": bool(success[i]), "fell": bool(fell[i]), "lowest_height_mm": round(low(i), 1),
                                "mean_height_mm": round(float(n["height_sum"][i] / steps_alive[i]) * 1000, 1), "drift_mm": round(float(drift[i]) * 1000, 1),
                                "settled_tilt_deg": round(math.degrees(float(n["tilt_settled"][i])), 1)} for i in idx]}
