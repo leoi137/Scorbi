@@ -288,9 +288,12 @@ def creep_at_rest(env, command_name: str = "base_velocity", asset_cfg: SceneEnti
     """Told to stand: how fast the body creeps over the floor, 1 at `full` m/s or more.
 
     The speed is a running mean of the body's planar velocity over about `seconds`, started at zero when the stand is
-    asked for: a body that sways in place costs little, one that walks away costs. The walks trained with late
-    readings end 10 cm or more from where they stood in 12 to 28 of 32 tries of 20 s on off-model robots (walk C: 5
-    or 6), and nothing they are paid at rest looks at where the body goes (research 0126, 0128).
+    asked for: a body that sways in place costs little, one that walks away costs.
+
+    Built on a wrong reading (research 0129): the late walks do not creep. Their failed stands are a body under
+    the test's height line of 60.9 mm by about a millimetre, and none ends more than 26 mm from where it stood.
+    Both walks trained with this term crouch 9 mm lower and lose the fast walk (research 0130). Kept so that
+    those two runs can be replayed; not for new runs.
     """
     told = env.command_manager.get_command(command_name).abs().sum(dim=1) < 1e-6
     v = torch.nan_to_num(env.scene[asset_cfg.name].data.root_lin_vel_b.torch[:, :2], nan=0.0)
@@ -308,3 +311,22 @@ class WalkLateCrawlStillEnvCfg(WalkLateCrawlEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         self.rewards.creep_at_rest = RewTerm(func=creep_at_rest, weight=-2.0)
+
+
+# ── readings up to 0.16 s late (research 0131) ────────────────────────────
+@configclass
+class WalkLate8CrawlEnvCfg(WalkLateCrawlEnvCfg):
+    """Task ``...-Calm-Exact-Late8-Crawl``: -Late-Crawl with joint readings 0 to 8 control steps (0 to 0.16 s) late."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        late_readings(self, (0, LATE_MOST))
+
+
+@configclass
+class GrabSiteBlindReachLate8EnvCfg(GrabSiteBlindReachLateEnvCfg):
+    """Task ``Scorbi-Grab-Site-Blind-Reach-Late8``: Grab-Site-Blind-Reach-Late with joint readings 0 to 8 control steps late."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        late_readings(self, (0, LATE_MOST))
